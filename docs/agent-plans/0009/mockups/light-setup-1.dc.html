@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Setup 1: owner account</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#f3f5f7}
+a{color:#1b5a8c}a:hover{text-decoration:underline}
+:focus-visible{outline:2px solid #1b5a8c;outline-offset:2px}
+input::placeholder{color:#52606c;opacity:1}
+select,input{color-scheme:light}
+.t tbody tr:last-child>*{border-bottom:0!important}
+</style>
+</helmet>
+<div style="min-height: 100vh; box-sizing: border-box; padding: 48px 20px; display: flex; flex-direction: column; align-items: center; gap: 22px; background: #f3f5f7; color: #17212a; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size: 15px; line-height: 1.5"><div style="display: flex; flex-wrap: wrap; align-items: center; gap: 9px; "><div style="width: 26px; height: 26px; border-radius: 6px; background: #1b5a8c; color: #ffffff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px">m</div><span style="font-weight: 600; font-size: 16px">minidns</span></div><main style="box-sizing: border-box; width: 100%; max-width: 560px; padding: 28px; border: 1px solid #d8dfe5; border-radius: 10px; background: #ffffff; display: flex; flex-direction: column; gap: 18px"><div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; "><div style="flex: 1; height: 4px; border-radius: 2px; background: #1b5a8c"></div><div style="flex: 1; height: 4px; border-radius: 2px; background: #d8dfe5"></div><div style="flex: 1; height: 4px; border-radius: 2px; background: #d8dfe5"></div></div><div style="display: flex; flex-direction: column; gap: 4px; "><span style="color: #52606c; font-size: 13px; font-weight: 550">Step 1 of 3</span><h1 style="margin: 0; font-size: 23px; font-weight: 650; line-height: 1.25; letter-spacing: -0.015em; text-wrap: balance">Create the owner account</h1></div><p style="margin: 0; color: #52606c; text-wrap: pretty; ">This account can change everything, including the cluster. Other people can be added later with fewer permissions.</p><div style="display: flex; flex-direction: column; gap: 5px; min-width: 0; "><label style="font-size: 13px; font-weight: 600" for="f40">User name</label><input type="text" value="ada" id="f40" style="box-sizing: border-box; width: 100%; min-height: 36px; padding: 6px 10px; border: 1px solid #8b98a4; border-radius: 6px; background: #ffffff; color: #17212a; font: inherit; font-size: 14px; "></div><div style="display: flex; flex-direction: column; gap: 5px; min-width: 0; "><label style="font-size: 13px; font-weight: 600" for="f41">Password</label><div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; "><div style="flex: 1 1 160px; min-width: 0"><input type="password" value="example-password" id="f41" style="box-sizing: border-box; width: 100%; min-height: 36px; padding: 6px 10px; border: 1px solid #8b98a4; border-radius: 6px; background: #ffffff; color: #17212a; font: inherit; font-size: 14px; "></div><button style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box; min-height: 34px; padding: 6px 13px; border-radius: 6px; font: inherit; font-size: 14px; font-weight: 550; line-height: 1.3; cursor: pointer; text-decoration: none; background: #ffffff; color: #17212a; border: 1px solid #8b98a4;" type="button"><span style="">Show</span></button></div><p style="margin: 0; color: #52606c; text-wrap: pretty; font-size: 13px">At least 12 characters.</p></div><div style="display: flex; flex-direction: column; gap: 5px; min-width: 0; "><label style="font-size: 13px; font-weight: 600" for="f42">Repeat password</label><input type="password" value="example-password" id="f42" style="box-sizing: border-box; width: 100%; min-height: 36px; padding: 6px 10px; border: 1px solid #8b98a4; border-radius: 6px; background: #ffffff; color: #17212a; font: inherit; font-size: 14px; "></div><div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 10px 14px; border: 1px solid #855000; border-radius: 6px; background: #fdf0d8; "><span style="display: inline-flex; align-items: center; gap: 6px; color: #855000; font-weight: 550; align-items: flex-start"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M8 2.2 14.3 13H1.7z"></path><path d="M8 6.4v3M8 11.2v.1"></path></svg><span style="">This page is not encrypted. Anyone who can watch this network could read the password.</span></span><a style="font-weight: 550" href="#">Use HTTPS instead</a></div><div style="display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; padding-top: 4px"><a style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box; min-height: 34px; padding: 6px 13px; border-radius: 6px; font: inherit; font-size: 14px; font-weight: 550; line-height: 1.3; cursor: pointer; text-decoration: none; background: #1b5a8c; color: #ffffff; border: 1px solid #1b5a8c;" href="light-setup-2.dc.html"><span style="">Continue</span></a></div></main><p style="margin: 0; color: #52606c; text-wrap: pretty; max-width: 520px; text-align: center; font-size: 13.5px">Already have a cluster? Start this node with the same cluster key and add it from an existing node. No account is needed here.</p></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":834}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

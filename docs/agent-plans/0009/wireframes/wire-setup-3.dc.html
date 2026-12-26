@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Setup 3: blocklists</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#ffffff}
+a{color:#333333}a:hover{text-decoration:underline}
+:focus-visible{outline:2px solid #333333;outline-offset:2px}
+input::placeholder{color:#555555;opacity:1}
+select,input{color-scheme:light}
+.t tbody tr:last-child>*{border-bottom:0!important}
+</style>
+</helmet>
+<div style="min-height: 100vh; box-sizing: border-box; padding: 48px 20px; display: flex; flex-direction: column; align-items: center; gap: 22px; background: #ffffff; color: #222222; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size: 15px; line-height: 1.5"><div style="display: flex; flex-wrap: wrap; align-items: center; gap: 9px; "><div style="width: 26px; height: 26px; border-radius: 0px; background: #333333; color: #ffffff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px">m</div><span style="font-weight: 600; font-size: 16px">minidns</span></div><main style="box-sizing: border-box; width: 100%; max-width: 560px; padding: 28px; border: 1px solid #9a9a9a; border-radius: 0px; background: #ffffff; display: flex; flex-direction: column; gap: 18px"><div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; "><div style="flex: 1; height: 4px; border-radius: 2px; background: #333333"></div><div style="flex: 1; height: 4px; border-radius: 2px; background: #333333"></div><div style="flex: 1; height: 4px; border-radius: 2px; background: #333333"></div></div><div style="display: flex; flex-direction: column; gap: 4px; "><span style="color: #555555; font-size: 13px; font-weight: 550">Step 3 of 3</span><h1 style="margin: 0; font-size: 23px; font-weight: 650; line-height: 1.25; letter-spacing: -0.015em; text-wrap: balance">Block ads and trackers?</h1></div><div style="display: flex; align-items: flex-start; gap: 9px; "><input type="checkbox" id="f7" style="width: 17px; height: 17px; margin: 2px 0 0; flex: none; accent-color: #333333"><label style="display: flex; flex-direction: column; gap: 2px; cursor: pointer; min-width: 0" for="f7"><span style="">Small list</span><span style="color: #555555; font-size: 13px">Few false alarms. About 90,000 names.</span></label></div><div style="display: flex; align-items: flex-start; gap: 9px; "><input type="checkbox" id="f8" style="width: 17px; height: 17px; margin: 2px 0 0; flex: none; accent-color: #333333"><label style="display: flex; flex-direction: column; gap: 2px; cursor: pointer; min-width: 0" for="f8"><span style="">Large list</span><span style="color: #555555; font-size: 13px">Blocks more, breaks more sites. About 600,000 names.</span></label></div><div style="display: flex; flex-direction: column; gap: 5px; min-width: 0; "><label style="font-size: 13px; font-weight: 600" for="f9">Or add your own list</label><input type="text" placeholder="https://lists.example.com/ads.txt" id="f9" style="box-sizing: border-box; width: 100%; min-height: 36px; padding: 6px 10px; border: 1px solid #6b6b6b; border-radius: 0px; background: #ffffff; color: #222222; font: inherit; font-size: 14px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace; font-size: 13px; "></div><p style="margin: 0; color: #555555; text-wrap: pretty; ">You can change this at any time.</p><div style="display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; padding-top: 4px"><a style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box; min-height: 34px; padding: 6px 13px; border-radius: 0px; font: inherit; font-size: 14px; font-weight: 550; line-height: 1.3; cursor: pointer; text-decoration: none; background: #ffffff; color: #222222; border: 1px solid #6b6b6b;" href="wire-setup-2.dc.html"><span style="">Back</span></a><a style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box; min-height: 34px; padding: 6px 13px; border-radius: 0px; font: inherit; font-size: 14px; font-weight: 550; line-height: 1.3; cursor: pointer; text-decoration: none; background: #ffffff; color: #222222; border: 1px solid #6b6b6b;" href="wire-setup-4.dc.html"><span style="">Skip</span></a><a style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box; min-height: 34px; padding: 6px 13px; border-radius: 0px; font: inherit; font-size: 14px; font-weight: 550; line-height: 1.3; cursor: pointer; text-decoration: none; background: #333333; color: #ffffff; border: 1px solid #333333;" href="wire-setup-4.dc.html"><span style="">Finish</span></a></div></main></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

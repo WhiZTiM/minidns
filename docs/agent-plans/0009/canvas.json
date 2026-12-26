@@ -1,0 +1,1235 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "at": "2026-12-26T14:17:39.409Z",
+  "v": 1
+ },
+ "title": "minidns UI wireframes and mockups",
+ "launch": {
+  "view": "canvas",
+  "page": "overview"
+ },
+ "pages": [
+  {
+   "id": "overview",
+   "name": "Overview"
+  },
+  {
+   "id": "wireframes",
+   "name": "Wireframes"
+  },
+  {
+   "id": "mockups-light",
+   "name": "Mockups, light"
+  },
+  {
+   "id": "mockups-dark",
+   "name": "Mockups, dark"
+  }
+ ],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1280,
+   "h": 1481,
+   "title": "minidns UI: all screens",
+   "page": "overview",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "wireframes/wire-dashboard.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1280,
+   "h": 914,
+   "title": "Dashboard",
+   "page": "wireframes",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "wireframes/wire-dashboard-phone.dc.html": {
+   "x": 1360,
+   "y": 0,
+   "w": 390,
+   "h": 1000,
+   "title": "Dashboard on a phone",
+   "page": "wireframes",
+   "is_interactive": true
+  },
+  "wireframes/wire-shell-states.dc.html": {
+   "x": 1830,
+   "y": 0,
+   "w": 1280,
+   "h": 766,
+   "title": "App shell: status and banners",
+   "page": "wireframes",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "wireframes/wire-setup-1.dc.html": {
+   "x": 0,
+   "y": 1440,
+   "w": 1280,
+   "h": 834,
+   "title": "Setup 1: owner account",
+   "page": "wireframes",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "wireframes/wire-setup-2.dc.html": {
+   "x": 1360,
+   "y": 1440,
+   "w": 1280,
+   "h": 720,
+   "title": "Setup 2: upstream",
+   "page": "wireframes",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "wireframes/wire-setup-3.dc.html": {
+   "x": 2720,
+   "y": 1440,
+   "w": 1280,
+   "h": 720,
+   "title": "Setup 3: blocklists",
+   "page": "wireframes",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "wireframes/wire-setup-4.dc.html": {
+   "x": 4080,
+   "y": 1440,
+   "w": 1280,
+   "h": 720,
+   "title": "Setup done: next steps",
+   "page": "wireframes",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "wireframes/wire-query-log.dc.html": {
+   "x": 0,
+   "y": 2714,
+   "w": 1280,
+   "h": 932,
+   "title": "Query log with \"Why?\"",
+   "page": "wireframes",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "wireframes/wire-lookup.dc.html": {
+   "x": 1360,
+   "y": 2714,
+   "w": 1280,
+   "h": 932,
+   "title": "Lookup",
+   "page": "wireframes",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "wireframes/wire-zones.dc.html": {
+   "x": 0,
+   "y": 4086,
+   "w": 1280,
+   "h": 720,
+   "title": "Zones",
+   "page": "wireframes",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "wireframes/wire-zone-add.dc.html": {
+   "x": 1360,
+   "y": 4086,
+   "w": 1280,
+   "h": 720,
+   "title": "Add zone",
+   "page": "wireframes",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "wireframes/wire-zone.dc.html": {
+   "x": 2720,
+   "y": 4086,
+   "w": 1280,
+   "h": 720,
+   "title": "Names in a zone",
+   "page": "wireframes",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "wireframes/wire-record-simple.dc.html": {
+   "x": 4080,
+   "y": 4086,
+   "w": 1280,
+   "h": 720,
+   "title": "Record editor: simple",
+   "page": "wireframes",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "wireframes/wire-record-answers.dc.html": {
+   "x": 5440,
+   "y": 4086,
+   "w": 1280,
+   "h": 1678,
+   "title": "Record editor: different answers for some clients",
+   "page": "wireframes",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "wireframes/wire-record-public.dc.html": {
+   "x": 6800,
+   "y": 4086,
+   "w": 1280,
+   "h": 720,
+   "title": "Record editor: a name that is also public",
+   "page": "wireframes",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "wireframes/wire-record-helpers.dc.html": {
+   "x": 8160,
+   "y": 4086,
+   "w": 1280,
+   "h": 976,
+   "title": "Record editor: helpers and mistakes",
+   "page": "wireframes",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "wireframes/wire-record-phone.dc.html": {
+   "x": 9520,
+   "y": 4086,
+   "w": 390,
+   "h": 908,
+   "title": "Record editor on a phone",
+   "page": "wireframes",
+   "is_interactive": true
+  },
+  "wireframes/wire-client-groups.dc.html": {
+   "x": 0,
+   "y": 6204,
+   "w": 1280,
+   "h": 720,
+   "title": "Client groups",
+   "page": "wireframes",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "wireframes/wire-upstreams.dc.html": {
+   "x": 1360,
+   "y": 6204,
+   "w": 1280,
+   "h": 909,
+   "title": "Upstreams",
+   "page": "wireframes",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "wireframes/wire-routing-rules.dc.html": {
+   "x": 2720,
+   "y": 6204,
+   "w": 1280,
+   "h": 720,
+   "title": "Routing rules",
+   "page": "wireframes",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "wireframes/wire-blocklists.dc.html": {
+   "x": 0,
+   "y": 7553,
+   "w": 1280,
+   "h": 720,
+   "title": "Blocklists",
+   "page": "wireframes",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "wireframes/wire-blocklist-add.dc.html": {
+   "x": 1360,
+   "y": 7553,
+   "w": 1280,
+   "h": 720,
+   "title": "Add blocklist",
+   "page": "wireframes",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "wireframes/wire-allowed-names.dc.html": {
+   "x": 2720,
+   "y": 7553,
+   "w": 1280,
+   "h": 720,
+   "title": "Allowed and blocked names",
+   "page": "wireframes",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "wireframes/wire-cluster.dc.html": {
+   "x": 0,
+   "y": 8713,
+   "w": 1280,
+   "h": 748,
+   "title": "Cluster: nodes",
+   "page": "wireframes",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "wireframes/wire-node-add.dc.html": {
+   "x": 1360,
+   "y": 8713,
+   "w": 1280,
+   "h": 859,
+   "title": "Add node",
+   "page": "wireframes",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "wireframes/wire-conflicts.dc.html": {
+   "x": 2720,
+   "y": 8713,
+   "w": 1280,
+   "h": 805,
+   "title": "Conflict resolution",
+   "page": "wireframes",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "wireframes/wire-health.dc.html": {
+   "x": 4080,
+   "y": 8713,
+   "w": 1280,
+   "h": 720,
+   "title": "Health",
+   "page": "wireframes",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "wireframes/wire-safe-mode.dc.html": {
+   "x": 5440,
+   "y": 8713,
+   "w": 1280,
+   "h": 720,
+   "title": "Safe mode after a revert",
+   "page": "wireframes",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "wireframes/wire-settings.dc.html": {
+   "x": 0,
+   "y": 10012,
+   "w": 1280,
+   "h": 924,
+   "title": "Settings with node overrides",
+   "page": "wireframes",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "wireframes/wire-users.dc.html": {
+   "x": 1360,
+   "y": 10012,
+   "w": 1280,
+   "h": 720,
+   "title": "Users",
+   "page": "wireframes",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "mockups/light-dashboard.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1280,
+   "h": 935,
+   "title": "Dashboard",
+   "page": "mockups-light",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "mockups/light-dashboard-phone.dc.html": {
+   "x": 1360,
+   "y": 0,
+   "w": 390,
+   "h": 1022,
+   "title": "Dashboard on a phone",
+   "page": "mockups-light",
+   "is_interactive": true
+  },
+  "mockups/light-shell-states.dc.html": {
+   "x": 1830,
+   "y": 0,
+   "w": 1280,
+   "h": 766,
+   "title": "App shell: status and banners",
+   "page": "mockups-light",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "mockups/light-setup-1.dc.html": {
+   "x": 0,
+   "y": 1462,
+   "w": 1280,
+   "h": 834,
+   "title": "Setup 1: owner account",
+   "page": "mockups-light",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "mockups/light-setup-2.dc.html": {
+   "x": 1360,
+   "y": 1462,
+   "w": 1280,
+   "h": 720,
+   "title": "Setup 2: upstream",
+   "page": "mockups-light",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "mockups/light-setup-3.dc.html": {
+   "x": 2720,
+   "y": 1462,
+   "w": 1280,
+   "h": 720,
+   "title": "Setup 3: blocklists",
+   "page": "mockups-light",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "mockups/light-setup-4.dc.html": {
+   "x": 4080,
+   "y": 1462,
+   "w": 1280,
+   "h": 720,
+   "title": "Setup done: next steps",
+   "page": "mockups-light",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "mockups/light-query-log.dc.html": {
+   "x": 0,
+   "y": 2736,
+   "w": 1280,
+   "h": 932,
+   "title": "Query log with \"Why?\"",
+   "page": "mockups-light",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "mockups/light-lookup.dc.html": {
+   "x": 1360,
+   "y": 2736,
+   "w": 1280,
+   "h": 932,
+   "title": "Lookup",
+   "page": "mockups-light",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "mockups/light-zones.dc.html": {
+   "x": 0,
+   "y": 4108,
+   "w": 1280,
+   "h": 720,
+   "title": "Zones",
+   "page": "mockups-light",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "mockups/light-zone-add.dc.html": {
+   "x": 1360,
+   "y": 4108,
+   "w": 1280,
+   "h": 720,
+   "title": "Add zone",
+   "page": "mockups-light",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "mockups/light-zone.dc.html": {
+   "x": 2720,
+   "y": 4108,
+   "w": 1280,
+   "h": 720,
+   "title": "Names in a zone",
+   "page": "mockups-light",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "mockups/light-record-simple.dc.html": {
+   "x": 4080,
+   "y": 4108,
+   "w": 1280,
+   "h": 720,
+   "title": "Record editor: simple",
+   "page": "mockups-light",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "mockups/light-record-answers.dc.html": {
+   "x": 5440,
+   "y": 4108,
+   "w": 1280,
+   "h": 1678,
+   "title": "Record editor: different answers for some clients",
+   "page": "mockups-light",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "mockups/light-record-public.dc.html": {
+   "x": 6800,
+   "y": 4108,
+   "w": 1280,
+   "h": 720,
+   "title": "Record editor: a name that is also public",
+   "page": "mockups-light",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "mockups/light-record-helpers.dc.html": {
+   "x": 8160,
+   "y": 4108,
+   "w": 1280,
+   "h": 976,
+   "title": "Record editor: helpers and mistakes",
+   "page": "mockups-light",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "mockups/light-record-phone.dc.html": {
+   "x": 9520,
+   "y": 4108,
+   "w": 390,
+   "h": 908,
+   "title": "Record editor on a phone",
+   "page": "mockups-light",
+   "is_interactive": true
+  },
+  "mockups/light-client-groups.dc.html": {
+   "x": 0,
+   "y": 6226,
+   "w": 1280,
+   "h": 720,
+   "title": "Client groups",
+   "page": "mockups-light",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "mockups/light-upstreams.dc.html": {
+   "x": 1360,
+   "y": 6226,
+   "w": 1280,
+   "h": 909,
+   "title": "Upstreams",
+   "page": "mockups-light",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "mockups/light-routing-rules.dc.html": {
+   "x": 2720,
+   "y": 6226,
+   "w": 1280,
+   "h": 720,
+   "title": "Routing rules",
+   "page": "mockups-light",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "mockups/light-blocklists.dc.html": {
+   "x": 0,
+   "y": 7575,
+   "w": 1280,
+   "h": 720,
+   "title": "Blocklists",
+   "page": "mockups-light",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "mockups/light-blocklist-add.dc.html": {
+   "x": 1360,
+   "y": 7575,
+   "w": 1280,
+   "h": 720,
+   "title": "Add blocklist",
+   "page": "mockups-light",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "mockups/light-allowed-names.dc.html": {
+   "x": 2720,
+   "y": 7575,
+   "w": 1280,
+   "h": 720,
+   "title": "Allowed and blocked names",
+   "page": "mockups-light",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "mockups/light-cluster.dc.html": {
+   "x": 0,
+   "y": 8735,
+   "w": 1280,
+   "h": 748,
+   "title": "Cluster: nodes",
+   "page": "mockups-light",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "mockups/light-node-add.dc.html": {
+   "x": 1360,
+   "y": 8735,
+   "w": 1280,
+   "h": 859,
+   "title": "Add node",
+   "page": "mockups-light",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "mockups/light-conflicts.dc.html": {
+   "x": 2720,
+   "y": 8735,
+   "w": 1280,
+   "h": 805,
+   "title": "Conflict resolution",
+   "page": "mockups-light",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "mockups/light-health.dc.html": {
+   "x": 4080,
+   "y": 8735,
+   "w": 1280,
+   "h": 720,
+   "title": "Health",
+   "page": "mockups-light",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "mockups/light-safe-mode.dc.html": {
+   "x": 5440,
+   "y": 8735,
+   "w": 1280,
+   "h": 720,
+   "title": "Safe mode after a revert",
+   "page": "mockups-light",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "mockups/light-settings.dc.html": {
+   "x": 0,
+   "y": 10034,
+   "w": 1280,
+   "h": 924,
+   "title": "Settings with node overrides",
+   "page": "mockups-light",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "mockups/light-users.dc.html": {
+   "x": 1360,
+   "y": 10034,
+   "w": 1280,
+   "h": 720,
+   "title": "Users",
+   "page": "mockups-light",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "mockups/dark-dashboard.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1280,
+   "h": 935,
+   "title": "Dashboard",
+   "page": "mockups-dark",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "mockups/dark-dashboard-phone.dc.html": {
+   "x": 1360,
+   "y": 0,
+   "w": 390,
+   "h": 1022,
+   "title": "Dashboard on a phone",
+   "page": "mockups-dark",
+   "is_interactive": true
+  },
+  "mockups/dark-shell-states.dc.html": {
+   "x": 1830,
+   "y": 0,
+   "w": 1280,
+   "h": 766,
+   "title": "App shell: status and banners",
+   "page": "mockups-dark",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "mockups/dark-setup-1.dc.html": {
+   "x": 0,
+   "y": 1462,
+   "w": 1280,
+   "h": 834,
+   "title": "Setup 1: owner account",
+   "page": "mockups-dark",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "mockups/dark-setup-2.dc.html": {
+   "x": 1360,
+   "y": 1462,
+   "w": 1280,
+   "h": 720,
+   "title": "Setup 2: upstream",
+   "page": "mockups-dark",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "mockups/dark-setup-3.dc.html": {
+   "x": 2720,
+   "y": 1462,
+   "w": 1280,
+   "h": 720,
+   "title": "Setup 3: blocklists",
+   "page": "mockups-dark",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "mockups/dark-setup-4.dc.html": {
+   "x": 4080,
+   "y": 1462,
+   "w": 1280,
+   "h": 720,
+   "title": "Setup done: next steps",
+   "page": "mockups-dark",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "mockups/dark-query-log.dc.html": {
+   "x": 0,
+   "y": 2736,
+   "w": 1280,
+   "h": 932,
+   "title": "Query log with \"Why?\"",
+   "page": "mockups-dark",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "mockups/dark-lookup.dc.html": {
+   "x": 1360,
+   "y": 2736,
+   "w": 1280,
+   "h": 932,
+   "title": "Lookup",
+   "page": "mockups-dark",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "mockups/dark-zones.dc.html": {
+   "x": 0,
+   "y": 4108,
+   "w": 1280,
+   "h": 720,
+   "title": "Zones",
+   "page": "mockups-dark",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "mockups/dark-zone-add.dc.html": {
+   "x": 1360,
+   "y": 4108,
+   "w": 1280,
+   "h": 720,
+   "title": "Add zone",
+   "page": "mockups-dark",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "mockups/dark-zone.dc.html": {
+   "x": 2720,
+   "y": 4108,
+   "w": 1280,
+   "h": 720,
+   "title": "Names in a zone",
+   "page": "mockups-dark",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "mockups/dark-record-simple.dc.html": {
+   "x": 4080,
+   "y": 4108,
+   "w": 1280,
+   "h": 720,
+   "title": "Record editor: simple",
+   "page": "mockups-dark",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "mockups/dark-record-answers.dc.html": {
+   "x": 5440,
+   "y": 4108,
+   "w": 1280,
+   "h": 1678,
+   "title": "Record editor: different answers for some clients",
+   "page": "mockups-dark",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "mockups/dark-record-public.dc.html": {
+   "x": 6800,
+   "y": 4108,
+   "w": 1280,
+   "h": 720,
+   "title": "Record editor: a name that is also public",
+   "page": "mockups-dark",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "mockups/dark-record-helpers.dc.html": {
+   "x": 8160,
+   "y": 4108,
+   "w": 1280,
+   "h": 976,
+   "title": "Record editor: helpers and mistakes",
+   "page": "mockups-dark",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "mockups/dark-record-phone.dc.html": {
+   "x": 9520,
+   "y": 4108,
+   "w": 390,
+   "h": 908,
+   "title": "Record editor on a phone",
+   "page": "mockups-dark",
+   "is_interactive": true
+  },
+  "mockups/dark-client-groups.dc.html": {
+   "x": 0,
+   "y": 6226,
+   "w": 1280,
+   "h": 720,
+   "title": "Client groups",
+   "page": "mockups-dark",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "mockups/dark-upstreams.dc.html": {
+   "x": 1360,
+   "y": 6226,
+   "w": 1280,
+   "h": 909,
+   "title": "Upstreams",
+   "page": "mockups-dark",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "mockups/dark-routing-rules.dc.html": {
+   "x": 2720,
+   "y": 6226,
+   "w": 1280,
+   "h": 720,
+   "title": "Routing rules",
+   "page": "mockups-dark",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "mockups/dark-blocklists.dc.html": {
+   "x": 0,
+   "y": 7575,
+   "w": 1280,
+   "h": 720,
+   "title": "Blocklists",
+   "page": "mockups-dark",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "mockups/dark-blocklist-add.dc.html": {
+   "x": 1360,
+   "y": 7575,
+   "w": 1280,
+   "h": 720,
+   "title": "Add blocklist",
+   "page": "mockups-dark",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "mockups/dark-allowed-names.dc.html": {
+   "x": 2720,
+   "y": 7575,
+   "w": 1280,
+   "h": 720,
+   "title": "Allowed and blocked names",
+   "page": "mockups-dark",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "mockups/dark-cluster.dc.html": {
+   "x": 0,
+   "y": 8735,
+   "w": 1280,
+   "h": 748,
+   "title": "Cluster: nodes",
+   "page": "mockups-dark",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "mockups/dark-node-add.dc.html": {
+   "x": 1360,
+   "y": 8735,
+   "w": 1280,
+   "h": 859,
+   "title": "Add node",
+   "page": "mockups-dark",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "mockups/dark-conflicts.dc.html": {
+   "x": 2720,
+   "y": 8735,
+   "w": 1280,
+   "h": 805,
+   "title": "Conflict resolution",
+   "page": "mockups-dark",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "mockups/dark-health.dc.html": {
+   "x": 4080,
+   "y": 8735,
+   "w": 1280,
+   "h": 720,
+   "title": "Health",
+   "page": "mockups-dark",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "mockups/dark-safe-mode.dc.html": {
+   "x": 5440,
+   "y": 8735,
+   "w": 1280,
+   "h": 720,
+   "title": "Safe mode after a revert",
+   "page": "mockups-dark",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "mockups/dark-settings.dc.html": {
+   "x": 0,
+   "y": 10034,
+   "w": 1280,
+   "h": 924,
+   "title": "Settings with node overrides",
+   "page": "mockups-dark",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "mockups/dark-users.dc.html": {
+   "x": 1360,
+   "y": 10034,
+   "w": 1280,
+   "h": 720,
+   "title": "Users",
+   "page": "mockups-dark",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "Artboard-j1u2.dc.html": {
+   "h": 844,
+   "handmade": true,
+   "title": "Phone",
+   "w": 390,
+   "x": 1360,
+   "y": 0,
+   "page": "overview"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "wireframes/wire-dashboard.dc.html",
+  "wireframes/wire-dashboard-phone.dc.html",
+  "wireframes/wire-shell-states.dc.html",
+  "wireframes/wire-setup-1.dc.html",
+  "wireframes/wire-setup-2.dc.html",
+  "wireframes/wire-setup-3.dc.html",
+  "wireframes/wire-setup-4.dc.html",
+  "wireframes/wire-query-log.dc.html",
+  "wireframes/wire-lookup.dc.html",
+  "wireframes/wire-zones.dc.html",
+  "wireframes/wire-zone-add.dc.html",
+  "wireframes/wire-zone.dc.html",
+  "wireframes/wire-record-simple.dc.html",
+  "wireframes/wire-record-answers.dc.html",
+  "wireframes/wire-record-public.dc.html",
+  "wireframes/wire-record-helpers.dc.html",
+  "wireframes/wire-record-phone.dc.html",
+  "wireframes/wire-client-groups.dc.html",
+  "wireframes/wire-upstreams.dc.html",
+  "wireframes/wire-routing-rules.dc.html",
+  "wireframes/wire-blocklists.dc.html",
+  "wireframes/wire-blocklist-add.dc.html",
+  "wireframes/wire-allowed-names.dc.html",
+  "wireframes/wire-cluster.dc.html",
+  "wireframes/wire-node-add.dc.html",
+  "wireframes/wire-conflicts.dc.html",
+  "wireframes/wire-health.dc.html",
+  "wireframes/wire-safe-mode.dc.html",
+  "wireframes/wire-settings.dc.html",
+  "wireframes/wire-users.dc.html",
+  "mockups/light-dashboard.dc.html",
+  "mockups/light-dashboard-phone.dc.html",
+  "mockups/light-shell-states.dc.html",
+  "mockups/light-setup-1.dc.html",
+  "mockups/light-setup-2.dc.html",
+  "mockups/light-setup-3.dc.html",
+  "mockups/light-setup-4.dc.html",
+  "mockups/light-query-log.dc.html",
+  "mockups/light-lookup.dc.html",
+  "mockups/light-zones.dc.html",
+  "mockups/light-zone-add.dc.html",
+  "mockups/light-zone.dc.html",
+  "mockups/light-record-simple.dc.html",
+  "mockups/light-record-answers.dc.html",
+  "mockups/light-record-public.dc.html",
+  "mockups/light-record-helpers.dc.html",
+  "mockups/light-record-phone.dc.html",
+  "mockups/light-client-groups.dc.html",
+  "mockups/light-upstreams.dc.html",
+  "mockups/light-routing-rules.dc.html",
+  "mockups/light-blocklists.dc.html",
+  "mockups/light-blocklist-add.dc.html",
+  "mockups/light-allowed-names.dc.html",
+  "mockups/light-cluster.dc.html",
+  "mockups/light-node-add.dc.html",
+  "mockups/light-conflicts.dc.html",
+  "mockups/light-health.dc.html",
+  "mockups/light-safe-mode.dc.html",
+  "mockups/light-settings.dc.html",
+  "mockups/light-users.dc.html",
+  "mockups/dark-dashboard.dc.html",
+  "mockups/dark-dashboard-phone.dc.html",
+  "mockups/dark-shell-states.dc.html",
+  "mockups/dark-setup-1.dc.html",
+  "mockups/dark-setup-2.dc.html",
+  "mockups/dark-setup-3.dc.html",
+  "mockups/dark-setup-4.dc.html",
+  "mockups/dark-query-log.dc.html",
+  "mockups/dark-lookup.dc.html",
+  "mockups/dark-zones.dc.html",
+  "mockups/dark-zone-add.dc.html",
+  "mockups/dark-zone.dc.html",
+  "mockups/dark-record-simple.dc.html",
+  "mockups/dark-record-answers.dc.html",
+  "mockups/dark-record-public.dc.html",
+  "mockups/dark-record-helpers.dc.html",
+  "mockups/dark-record-phone.dc.html",
+  "mockups/dark-client-groups.dc.html",
+  "mockups/dark-upstreams.dc.html",
+  "mockups/dark-routing-rules.dc.html",
+  "mockups/dark-blocklists.dc.html",
+  "mockups/dark-blocklist-add.dc.html",
+  "mockups/dark-allowed-names.dc.html",
+  "mockups/dark-cluster.dc.html",
+  "mockups/dark-node-add.dc.html",
+  "mockups/dark-conflicts.dc.html",
+  "mockups/dark-health.dc.html",
+  "mockups/dark-safe-mode.dc.html",
+  "mockups/dark-settings.dc.html",
+  "mockups/dark-users.dc.html",
+  "Artboard-j1u2.dc.html"
+ ],
+ "notes": {
+  "wire-s0": {
+   "x": 0,
+   "y": -260,
+   "text": "Shell and dashboard",
+   "kind": "title1",
+   "maxW": 3110,
+   "page": "wireframes"
+  },
+  "wire-s1": {
+   "x": 0,
+   "y": 1180,
+   "text": "First-run setup",
+   "kind": "title1",
+   "maxW": 5360,
+   "page": "wireframes"
+  },
+  "wire-s2": {
+   "x": 0,
+   "y": 2454,
+   "text": "Activity",
+   "kind": "title1",
+   "maxW": 2640,
+   "page": "wireframes"
+  },
+  "wire-s3": {
+   "x": 0,
+   "y": 3826,
+   "text": "Local DNS and the record editor",
+   "kind": "title1",
+   "maxW": 9910,
+   "page": "wireframes"
+  },
+  "wire-s4": {
+   "x": 0,
+   "y": 5944,
+   "text": "Clients and upstreams",
+   "kind": "title1",
+   "maxW": 4000,
+   "page": "wireframes"
+  },
+  "wire-s5": {
+   "x": 0,
+   "y": 7293,
+   "text": "Blocking",
+   "kind": "title1",
+   "maxW": 4000,
+   "page": "wireframes"
+  },
+  "wire-s6": {
+   "x": 0,
+   "y": 8453,
+   "text": "Cluster",
+   "kind": "title1",
+   "maxW": 6720,
+   "page": "wireframes"
+  },
+  "wire-s7": {
+   "x": 0,
+   "y": 9752,
+   "text": "Settings",
+   "kind": "title1",
+   "maxW": 2640,
+   "page": "wireframes"
+  },
+  "light-s0": {
+   "x": 0,
+   "y": -260,
+   "text": "Shell and dashboard",
+   "kind": "title1",
+   "maxW": 3110,
+   "page": "mockups-light"
+  },
+  "light-s1": {
+   "x": 0,
+   "y": 1202,
+   "text": "First-run setup",
+   "kind": "title1",
+   "maxW": 5360,
+   "page": "mockups-light"
+  },
+  "light-s2": {
+   "x": 0,
+   "y": 2476,
+   "text": "Activity",
+   "kind": "title1",
+   "maxW": 2640,
+   "page": "mockups-light"
+  },
+  "light-s3": {
+   "x": 0,
+   "y": 3848,
+   "text": "Local DNS and the record editor",
+   "kind": "title1",
+   "maxW": 9910,
+   "page": "mockups-light"
+  },
+  "light-s4": {
+   "x": 0,
+   "y": 5966,
+   "text": "Clients and upstreams",
+   "kind": "title1",
+   "maxW": 4000,
+   "page": "mockups-light"
+  },
+  "light-s5": {
+   "x": 0,
+   "y": 7315,
+   "text": "Blocking",
+   "kind": "title1",
+   "maxW": 4000,
+   "page": "mockups-light"
+  },
+  "light-s6": {
+   "x": 0,
+   "y": 8475,
+   "text": "Cluster",
+   "kind": "title1",
+   "maxW": 6720,
+   "page": "mockups-light"
+  },
+  "light-s7": {
+   "x": 0,
+   "y": 9774,
+   "text": "Settings",
+   "kind": "title1",
+   "maxW": 2640,
+   "page": "mockups-light"
+  },
+  "dark-s0": {
+   "x": 0,
+   "y": -260,
+   "text": "Shell and dashboard",
+   "kind": "title1",
+   "maxW": 3110,
+   "page": "mockups-dark"
+  },
+  "dark-s1": {
+   "x": 0,
+   "y": 1202,
+   "text": "First-run setup",
+   "kind": "title1",
+   "maxW": 5360,
+   "page": "mockups-dark"
+  },
+  "dark-s2": {
+   "x": 0,
+   "y": 2476,
+   "text": "Activity",
+   "kind": "title1",
+   "maxW": 2640,
+   "page": "mockups-dark"
+  },
+  "dark-s3": {
+   "x": 0,
+   "y": 3848,
+   "text": "Local DNS and the record editor",
+   "kind": "title1",
+   "maxW": 9910,
+   "page": "mockups-dark"
+  },
+  "dark-s4": {
+   "x": 0,
+   "y": 5966,
+   "text": "Clients and upstreams",
+   "kind": "title1",
+   "maxW": 4000,
+   "page": "mockups-dark"
+  },
+  "dark-s5": {
+   "x": 0,
+   "y": 7315,
+   "text": "Blocking",
+   "kind": "title1",
+   "maxW": 4000,
+   "page": "mockups-dark"
+  },
+  "dark-s6": {
+   "x": 0,
+   "y": 8475,
+   "text": "Cluster",
+   "kind": "title1",
+   "maxW": 6720,
+   "page": "mockups-dark"
+  },
+  "dark-s7": {
+   "x": 0,
+   "y": 9774,
+   "text": "Settings",
+   "kind": "title1",
+   "maxW": 2640,
+   "page": "mockups-dark"
+  }
+ },
+ "designSystems": [],
+ "attachments": {}
+}

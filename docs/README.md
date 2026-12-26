@@ -6,6 +6,7 @@
 - `notes/`: informal notes. May be incomplete or out of date.
 - `agent-research/`: research findings, with sources. Named `YYYY-MM-DD-001-short-title.md`.
 - `agent-plans/`: implementation plans. Named `YYYY-MM-DD-001-short-title.md`.
+  A folder named after an RFC number, such as `agent-plans/0009/`, holds that RFC's UI mockups.
 
 Use an RFC while a design is still open, and an ADR once a decision is made. An accepted RFC
 usually results in one or more ADRs.

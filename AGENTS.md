@@ -32,6 +32,14 @@ whole network appears to be down, so weigh memory use, dependencies and reliabil
   `NNN` starts at `001` each day, separately in each directory.
 - Start a plan with its status (`draft`, `in progress`, `done` or `abandoned`), and keep that
   current so another agent can pick the work up.
+- Keep UI mockups and wireframes out of RFCs. An RFC describes the interface in words and links to
+  its mockups. Put them in `docs/agent-plans/<RFC number>/`, for example `docs/agent-plans/0009/`.
+  Mockups, both wireframes and rendered screens, are made in Claude Design and are not written as
+  Markdown. The files in that folder are local copies of the Claude Design artifacts, saved so
+  that they open offline in a browser. Update the copy when the design changes.
+- Use Mermaid for diagrams in Markdown. GitHub renders it. Pick the kind that fits: C4 context and
+  container diagrams for structure, sequence diagrams for exchanges, state or flow diagrams for
+  decisions.
 
 ## Decisions
 
