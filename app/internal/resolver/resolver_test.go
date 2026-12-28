@@ -1,0 +1,140 @@
+package resolver
+
+import (
+	"context"
+	"io"
+	"net"
+	"net/netip"
+	"slices"
+	"strings"
+	"testing"
+
+	"codeberg.org/miekg/dns"
+	"codeberg.org/miekg/dns/dnsutil"
+)
+
+// startServer runs a DNS server on a loopback port, over both UDP and TCP, and returns a resolver
+// that uses it.
+func startServer(t *testing.T) *Upstream {
+	t.Helper()
+	pc, err := net.ListenPacket("udp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ln, err := net.Listen("tcp", pc.LocalAddr().String())
+	if err != nil {
+		pc.Close()
+		t.Fatal(err)
+	}
+	serve := func(network string, pc net.PacketConn, ln net.Listener) {
+		srv := dns.NewServer()
+		srv.Net, srv.PacketConn, srv.Listener = network, pc, ln
+		srv.Handler = dns.HandlerFunc(func(_ context.Context, w dns.ResponseWriter, r *dns.Msg) {
+			answer(t, network, w, r)
+		})
+		started := make(chan struct{})
+		srv.NotifyStartedFunc = func(context.Context) { close(started) }
+		go srv.ListenAndServe()
+		<-started
+		t.Cleanup(func() { srv.Shutdown(context.Background()) })
+	}
+	serve("udp", pc, nil)
+	serve("tcp", nil, ln)
+
+	provider, err := NewStaticProvider(netip.MustParseAddrPort(pc.LocalAddr().String()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return NewUpstream(provider)
+}
+
+func answer(t *testing.T, network string, w dns.ResponseWriter, r *dns.Msg) {
+	name, qtype := r.Question[0].Header().Name, dns.RRToType(r.Question[0])
+	m := dnsutil.SetReply(r)
+	var records []string
+	switch name {
+	case "both.example.com.":
+		if qtype == dns.TypeA {
+			records = []string{
+				"both.example.com. 60 IN CNAME target.example.com.",
+				"target.example.com. 60 IN A 192.0.2.1",
+			}
+		} else {
+			records = []string{"both.example.com. 60 IN AAAA 2001:db8::1"}
+		}
+	case "truncated.example.com.":
+		if network == "udp" {
+			m.Truncated = true
+		} else if qtype == dns.TypeA {
+			records = []string{"truncated.example.com. 60 IN A 192.0.2.2"}
+		}
+	case "empty.example.com.":
+	default:
+		m.Rcode = dns.RcodeNameError
+	}
+	for _, s := range records {
+		rr, err := dns.New(s)
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		m.Answer = append(m.Answer, rr)
+	}
+	if err := m.Pack(); err != nil {
+		t.Error(err)
+		return
+	}
+	io.Copy(w, m)
+}
+
+func TestLookup(t *testing.T) {
+	u := startServer(t)
+	for _, tt := range []struct {
+		hostname string
+		want     []string
+		wantErr  string
+	}{
+		{hostname: "both.example.com", want: []string{"192.0.2.1", "2001:db8::1"}},
+		{hostname: "truncated.example.com", want: []string{"192.0.2.2"}},
+		{hostname: "empty.example.com", wantErr: "no addresses found"},
+		{hostname: "missing.example.com", wantErr: "NXDOMAIN"},
+		{hostname: "", wantErr: "invalid hostname"},
+		{hostname: "a..example.com", wantErr: "invalid hostname"},
+		{hostname: strings.Repeat("a", 64) + ".example.com", wantErr: "invalid hostname"},
+	} {
+		t.Run(tt.hostname, func(t *testing.T) {
+			addrs, err := u.Lookup(t.Context(), tt.hostname)
+			if tt.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+					t.Fatalf("error = %v, want it to contain %q", err, tt.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got []string
+			for _, addr := range addrs {
+				got = append(got, addr.String())
+			}
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("got %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestStaticProvider(t *testing.T) {
+	if _, err := NewStaticProvider(); err == nil {
+		t.Error("expected an error for an empty list")
+	}
+
+	seen := map[string]bool{}
+	p := DefaultProvider()
+	for range 200 { // The chance of missing either server is 2^-199.
+		seen[p.NextServer().String()] = true
+	}
+	if len(seen) != 2 || !seen["1.1.1.1:53"] || !seen["8.8.8.8:53"] {
+		t.Errorf("servers chosen = %v, want both 1.1.1.1:53 and 8.8.8.8:53", seen)
+	}
+}

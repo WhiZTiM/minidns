@@ -14,3 +14,12 @@ go build ./...
 go vet ./...
 go test -race ./...
 ```
+
+## Commands
+
+`minidns lookup <name>` prints the IPv4 and IPv6 addresses of a hostname. It asks either `1.1.1.1` or
+`8.8.8.8`, chosen at random.
+
+```sh
+go run ./cmd/minidns lookup example.com
+```
