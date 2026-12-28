@@ -18,11 +18,17 @@ type TokenBucketRateLimiter struct {
 	lock             sync.Mutex
 }
 
-func New(refillRatePerSec, maxTokens uint32) *TokenBucketRateLimiter {
+// NewTokenBucketRateLimiter returns a full bucket of maxTokens, refilled at refillRatePerSec.
+func NewTokenBucketRateLimiter(refillRatePerSec, maxTokens uint32, clock utl.Clock) (*TokenBucketRateLimiter, error) {
+	if err := checkLimit(refillRatePerSec, maxTokens); err != nil {
+		return nil, err
+	}
 	return &TokenBucketRateLimiter{
 		refillRatePerSec: refillRatePerSec,
 		maxTokens:        float32(maxTokens),
-	}
+		tokens:           float32(maxTokens),
+		lastRefill:       clock.Now(),
+	}, nil
 }
 
 func (r *TokenBucketRateLimiter) ConsumeOne(clock utl.Clock) error {
