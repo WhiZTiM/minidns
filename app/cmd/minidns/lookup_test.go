@@ -7,23 +7,28 @@ import (
 	"io"
 	"net/netip"
 	"testing"
+
+	"github.com/WhiZTiM/minidns/app/internal/resolver"
 )
 
 type fakeResolver struct {
 	hostname string
-	addrs    []netip.Addr
+	result   *resolver.Result
 	err      error
 }
 
-func (f *fakeResolver) Lookup(_ context.Context, hostname string) ([]netip.Addr, error) {
+func (f *fakeResolver) Lookup(_ context.Context, hostname string) (*resolver.Result, error) {
 	f.hostname = hostname
-	return f.addrs, f.err
+	return f.result, f.err
 }
 
-func TestLookupPrintsAddresses(t *testing.T) {
-	r := &fakeResolver{addrs: []netip.Addr{
-		netip.MustParseAddr("192.0.2.1"),
-		netip.MustParseAddr("2001:db8::1"),
+func TestLookupPrintsResult(t *testing.T) {
+	r := &fakeResolver{result: &resolver.Result{
+		CNAMEs: []string{"target.example.com.", "\x1b[2J.example.com."},
+		Addrs: []netip.Addr{
+			netip.MustParseAddr("192.0.2.1"),
+			netip.MustParseAddr("2001:db8::1"),
+		},
 	}}
 	var out bytes.Buffer
 	cmd := newRootCmd(r)
@@ -35,7 +40,12 @@ func TestLookupPrintsAddresses(t *testing.T) {
 	if r.hostname != "example.com" {
 		t.Errorf("looked up %q, want example.com", r.hostname)
 	}
-	if got, want := out.String(), "192.0.2.1\n2001:db8::1\n"; got != want {
+	want := `CNAME target.example.com.
+CNAME \x1b[2J.example.com.
+A     192.0.2.1
+AAAA  2001:db8::1
+`
+	if got := out.String(); got != want {
 		t.Errorf("output = %q, want %q", got, want)
 	}
 }

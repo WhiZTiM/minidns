@@ -54,14 +54,17 @@ func answer(t *testing.T, network string, w dns.ResponseWriter, r *dns.Msg) {
 	var records []string
 	switch name {
 	case "both.example.com.":
-		if qtype == dns.TypeA {
-			records = []string{
-				"both.example.com. 60 IN CNAME target.example.com.",
-				"target.example.com. 60 IN A 192.0.2.1",
-			}
-		} else {
-			records = []string{"both.example.com. 60 IN AAAA 2001:db8::1"}
+		records = []string{
+			"both.example.com. 60 IN CNAME alias.example.com.",
+			"alias.example.com. 60 IN CNAME target.example.com.",
 		}
+		if qtype == dns.TypeA {
+			records = append(records, "target.example.com. 60 IN A 192.0.2.1")
+		} else {
+			records = append(records, "target.example.com. 60 IN AAAA 2001:db8::1")
+		}
+	case "dangling.example.com.":
+		records = []string{"dangling.example.com. 60 IN CNAME empty.example.com."}
 	case "truncated.example.com.":
 		if network == "udp" {
 			m.Truncated = true
@@ -91,10 +94,16 @@ func TestLookup(t *testing.T) {
 	u := startServer(t)
 	for _, tt := range []struct {
 		hostname string
+		cnames   []string
 		want     []string
 		wantErr  string
 	}{
-		{hostname: "both.example.com", want: []string{"192.0.2.1", "2001:db8::1"}},
+		{
+			hostname: "both.example.com",
+			cnames:   []string{"alias.example.com.", "target.example.com."},
+			want:     []string{"192.0.2.1", "2001:db8::1"},
+		},
+		{hostname: "dangling.example.com", cnames: []string{"empty.example.com."}},
 		{hostname: "truncated.example.com", want: []string{"192.0.2.2"}},
 		{hostname: "empty.example.com", wantErr: "no addresses found"},
 		{hostname: "missing.example.com", wantErr: "NXDOMAIN"},
@@ -103,7 +112,7 @@ func TestLookup(t *testing.T) {
 		{hostname: strings.Repeat("a", 64) + ".example.com", wantErr: "invalid hostname"},
 	} {
 		t.Run(tt.hostname, func(t *testing.T) {
-			addrs, err := u.Lookup(t.Context(), tt.hostname)
+			result, err := u.Lookup(t.Context(), tt.hostname)
 			if tt.wantErr != "" {
 				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
 					t.Fatalf("error = %v, want it to contain %q", err, tt.wantErr)
@@ -114,11 +123,14 @@ func TestLookup(t *testing.T) {
 				t.Fatal(err)
 			}
 			var got []string
-			for _, addr := range addrs {
+			for _, addr := range result.Addrs {
 				got = append(got, addr.String())
 			}
 			if !slices.Equal(got, tt.want) {
-				t.Errorf("got %v, want %v", got, tt.want)
+				t.Errorf("addresses = %v, want %v", got, tt.want)
+			}
+			if !slices.Equal(result.CNAMEs, tt.cnames) {
+				t.Errorf("CNAMEs = %v, want %v", result.CNAMEs, tt.cnames)
 			}
 		})
 	}

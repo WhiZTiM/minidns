@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/netip"
+	"slices"
 
 	"codeberg.org/miekg/dns"
 	"codeberg.org/miekg/dns/dnsutil"
@@ -14,10 +15,18 @@ import (
 // udpSize is the largest UDP reply to accept. It avoids IP fragmentation on common networks.
 const udpSize = 1232
 
-// Resolver looks up the IP addresses of a hostname.
+// Resolver looks up the aliases and IP addresses of a hostname.
 type Resolver interface {
-	// Lookup returns at least one address, or an error.
-	Lookup(ctx context.Context, hostname string) ([]netip.Addr, error)
+	// Lookup returns at least one alias or address, or an error.
+	Lookup(ctx context.Context, hostname string) (*Result, error)
+}
+
+// Result is what a hostname resolves to.
+type Result struct {
+	// CNAMEs are the targets of the aliases followed, in the order the server gave them. They come
+	// from the network and may contain any byte.
+	CNAMEs []string
+	Addrs  []netip.Addr
 }
 
 // Upstream is a [Resolver] that asks a recursive DNS server chosen by a [Provider].
@@ -54,13 +63,14 @@ func NewUpstream(opts ...UpstreamOption) *Upstream {
 }
 
 // Lookup implements [Resolver]. It asks one server for both the IPv4 and IPv6 addresses.
-func (u *Upstream) Lookup(ctx context.Context, hostname string) ([]netip.Addr, error) {
+// The replies include any CNAME records that lead to them, so those need no query of their own.
+func (u *Upstream) Lookup(ctx context.Context, hostname string) (*Result, error) {
 	if hostname == "" || !dnsutil.IsName(hostname) {
 		return nil, errors.New("invalid hostname")
 	}
 	server := u.provider.NextServer().String()
 
-	var addrs []netip.Addr
+	result := new(Result)
 	for _, qtype := range []uint16{dns.TypeA, dns.TypeAAAA} {
 		reply, err := u.exchange(ctx, server, hostname, qtype)
 		if err != nil {
@@ -68,17 +78,22 @@ func (u *Upstream) Lookup(ctx context.Context, hostname string) ([]netip.Addr, e
 		}
 		for _, rr := range reply.Answer {
 			switch rr := rr.(type) {
+			case *dns.CNAME:
+				// Both replies normally hold the same aliases.
+				if !slices.Contains(result.CNAMEs, rr.Target) {
+					result.CNAMEs = append(result.CNAMEs, rr.Target)
+				}
 			case *dns.A:
-				addrs = append(addrs, rr.Addr)
+				result.Addrs = append(result.Addrs, rr.Addr)
 			case *dns.AAAA:
-				addrs = append(addrs, rr.Addr)
+				result.Addrs = append(result.Addrs, rr.Addr)
 			}
 		}
 	}
-	if len(addrs) == 0 {
+	if len(result.CNAMEs) == 0 && len(result.Addrs) == 0 {
 		return nil, fmt.Errorf("look up using %s: no addresses found", server)
 	}
-	return addrs, nil
+	return result, nil
 }
 
 // exchange sends one query to server and returns the reply.
