@@ -15,7 +15,7 @@ import (
 
 // startServer runs a DNS server on a loopback port, over both UDP and TCP, and returns a resolver
 // that uses it.
-func startServer(t *testing.T) *Upstream {
+func startServer(t *testing.T, opts ...UpstreamOption) *Upstream {
 	t.Helper()
 	pc, err := net.ListenPacket("udp", "127.0.0.1:0")
 	if err != nil {
@@ -45,7 +45,7 @@ func startServer(t *testing.T) *Upstream {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return NewUpstream(provider)
+	return NewUpstream(append(opts, WithProvider(provider))...)
 }
 
 func answer(t *testing.T, network string, w dns.ResponseWriter, r *dns.Msg) {
@@ -136,5 +136,19 @@ func TestStaticProvider(t *testing.T) {
 	}
 	if len(seen) != 2 || !seen["1.1.1.1:53"] || !seen["8.8.8.8:53"] {
 		t.Errorf("servers chosen = %v, want both 1.1.1.1:53 and 8.8.8.8:53", seen)
+	}
+}
+
+func TestWithExchangePolicy(t *testing.T) {
+	var calls int
+	u := startServer(t, WithExchangePolicy(func(send func(string) (*dns.Msg, error)) (*dns.Msg, error) {
+		calls++
+		return send("tcp")
+	}))
+	if _, err := u.Lookup(t.Context(), "both.example.com"); err != nil {
+		t.Fatal(err)
+	}
+	if calls != 2 { // One for A and one for AAAA.
+		t.Errorf("policy called %d times, want 2", calls)
 	}
 }

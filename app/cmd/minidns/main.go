@@ -2,6 +2,7 @@
 package main
 
 import (
+	"log/slog"
 	"os"
 
 	"github.com/spf13/cobra"
@@ -10,17 +11,23 @@ import (
 )
 
 func main() {
-	upstream := resolver.NewUpstream(resolver.DefaultProvider())
+	logger := slog.New(slog.NewTextHandler(os.Stderr, nil))
+	upstream := resolver.NewUpstream(
+		resolver.WithProvider(resolver.DefaultProvider()),
+		resolver.WithExchangePolicy(resolver.UDPFirst),
+	)
 	if err := newRootCmd(upstream).Execute(); err != nil {
-		os.Exit(1) // Cobra has already printed the error.
+		logger.Error("command failed", "error", err)
+		os.Exit(1)
 	}
 }
 
 func newRootCmd(r resolver.Resolver) *cobra.Command {
 	cmd := &cobra.Command{
-		Use:          "minidns",
-		Short:        "A small DNS server for homes and homelabs",
-		SilenceUsage: true,
+		Use:           "minidns",
+		Short:         "A small DNS server for homes and homelabs",
+		SilenceUsage:  true,
+		SilenceErrors: true, // main logs them.
 	}
 	cmd.AddCommand(newLookupCmd(r))
 	return cmd
