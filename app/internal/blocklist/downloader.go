@@ -68,8 +68,10 @@ func (d *Downloader) Download(ctx context.Context, rawURL, path string) error {
 		fmt.Errorf("not finished after %s", d.timeout),
 	)
 	defer cancelTimeout()
+
 	ctx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
+
 	watchdog := time.AfterFunc(d.stallTimeout, func() {
 		cancel(fmt.Errorf("server sent no data for %s", d.stallTimeout))
 	})
