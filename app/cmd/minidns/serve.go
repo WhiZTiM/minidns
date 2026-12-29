@@ -12,6 +12,7 @@ import (
 
 	"github.com/WhiZTiM/minidns/app/internal/dnsserver"
 	"github.com/WhiZTiM/minidns/app/internal/resolver"
+	"github.com/WhiZTiM/minidns/app/internal/router"
 	"github.com/WhiZTiM/minidns/app/internal/server"
 )
 
@@ -62,8 +63,8 @@ func newServeCmd() *cobra.Command {
 			if config.HTTPAddr != "" || config.HTTPSAddr != "" {
 				services = append(services, server.NewHTTPService(
 					config,
+					router.NewRouter(metricsSet),
 					server.WithLogger(logger),
-					server.WithMetrics(metricsSet),
 				))
 			}
 			if dnsAddr != "" {

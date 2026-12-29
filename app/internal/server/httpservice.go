@@ -1,4 +1,4 @@
-// Package server serves the node's HTTP and HTTPS endpoints.
+// Package server runs the node's HTTP and HTTPS listeners.
 package server
 
 import (
@@ -6,13 +6,10 @@ import (
 	"crypto/tls"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"net"
 	"net/http"
 	"time"
-
-	"github.com/VictoriaMetrics/metrics"
 )
 
 // shutdownTimeout is how long requests in progress may take to finish at shutdown. It is longer than the 5
@@ -30,7 +27,6 @@ type HTTPConfig struct {
 type HTTPService struct {
 	config     HTTPConfig
 	logger     *slog.Logger
-	metrics    *metrics.Set // Nil if not served.
 	httpServer *http.Server
 	plain      net.Listener // Nil if not configured.
 	secure     net.Listener // Nil if not configured.
@@ -44,13 +40,8 @@ func WithLogger(logger *slog.Logger) HTTPServiceOption {
 	return func(s *HTTPService) { s.logger = logger }
 }
 
-// WithMetrics serves the metrics in set, and those of the process, at /metrics in the Prometheus text format.
-func WithMetrics(set *metrics.Set) HTTPServiceOption {
-	return func(s *HTTPService) { s.metrics = set }
-}
-
-// NewHTTPService returns a service with the given options applied over the defaults. It opens no ports.
-func NewHTTPService(config HTTPConfig, opts ...HTTPServiceOption) *HTTPService {
+// NewHTTPService returns a service that answers requests with handler. It opens no ports.
+func NewHTTPService(config HTTPConfig, handler http.Handler, opts ...HTTPServiceOption) *HTTPService {
 	s := &HTTPService{
 		config: config,
 		logger: slog.New(slog.DiscardHandler),
@@ -59,7 +50,7 @@ func NewHTTPService(config HTTPConfig, opts ...HTTPServiceOption) *HTTPService {
 		opt(s)
 	}
 	s.httpServer = &http.Server{
-		Handler:           s.newHTTPHandler(),
+		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      10 * time.Second,
@@ -141,23 +132,4 @@ func (s *HTTPService) Run(ctx context.Context) error {
 		}
 	}
 	return err
-}
-
-func (s *HTTPService) newHTTPHandler() http.Handler {
-	mux := http.NewServeMux()
-	// There are no health checks yet, so a node that answers is healthy.
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-		io.WriteString(w, "healthy\n")
-	})
-	if s.metrics != nil {
-		mux.HandleFunc("GET /metrics", func(w http.ResponseWriter, _ *http.Request) {
-			w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
-			s.metrics.WritePrometheus(w)
-			metrics.WriteProcessMetrics(w)
-		})
-	}
-	// Without this, other methods on these paths would get 405.
-	mux.Handle("/", http.NotFoundHandler())
-	return mux
 }

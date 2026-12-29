@@ -6,18 +6,18 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"net/http/httptest"
-	"strings"
 	"testing"
 	"time"
-
-	"github.com/VictoriaMetrics/metrics"
 )
+
+func answerWithPath(w http.ResponseWriter, r *http.Request) {
+	io.WriteString(w, r.Method+" "+r.URL.Path)
+}
 
 // start serves on loopback ports until the returned stop is called, which reports what Run returned.
 func start(t *testing.T, config HTTPConfig) (s *HTTPService, stop func() error) {
 	t.Helper()
-	s = NewHTTPService(config)
+	s = NewHTTPService(config, http.HandlerFunc(answerWithPath))
 	if err := s.Listen(); err != nil {
 		t.Fatal(err)
 	}
@@ -74,11 +74,8 @@ func TestHTTPService(t *testing.T) {
 		status       int
 		body         string
 	}{
-		{"GET", "/healthz", http.StatusOK, "healthy\n"},
-		{"POST", "/healthz", http.StatusNotFound, "404 page not found\n"},
-		{"GET", "/", http.StatusNotFound, "404 page not found\n"},
-		{"GET", "/healthz/more", http.StatusNotFound, "404 page not found\n"},
-		{"GET", "/api/v1/health", http.StatusNotFound, "404 page not found\n"},
+		{"GET", "/some/path", http.StatusOK, "GET /some/path"},
+		{"POST", "/", http.StatusOK, "POST /"},
 	} {
 		for _, base := range []string{"http://" + plain, "https://" + secure} {
 			t.Run(tt.method+" "+base+tt.path, func(t *testing.T) {
@@ -131,7 +128,10 @@ func TestHTTPServiceHTTP2WithBothListeners(t *testing.T) {
 }
 
 func TestHTTPServiceFinishesRequestsAtShutdown(t *testing.T) {
-	s := NewHTTPService(HTTPConfig{HTTPAddr: "127.0.0.1:0"})
+	s := NewHTTPService(
+		HTTPConfig{HTTPAddr: "127.0.0.1:0"},
+		http.HandlerFunc(answerWithPath),
+	)
 	if err := s.Listen(); err != nil {
 		t.Fatal(err)
 	}
@@ -173,10 +173,13 @@ func TestHTTPServiceRefusesOldTLS(t *testing.T) {
 }
 
 func TestHTTPServiceStopsWhenOneListenerFails(t *testing.T) {
-	s := NewHTTPService(HTTPConfig{
-		HTTPAddr:  "127.0.0.1:0",
-		HTTPSAddr: "127.0.0.1:0",
-	})
+	s := NewHTTPService(
+		HTTPConfig{
+			HTTPAddr:  "127.0.0.1:0",
+			HTTPSAddr: "127.0.0.1:0",
+		},
+		http.HandlerFunc(answerWithPath),
+	)
 	if err := s.Listen(); err != nil {
 		t.Fatal(err)
 	}
@@ -208,37 +211,10 @@ func TestHTTPServiceAddressInUse(t *testing.T) {
 		"https": {HTTPAddr: free.Addr().String(), HTTPSAddr: busy.Addr().String()},
 	} {
 		t.Run(name, func(t *testing.T) {
-			if err := NewHTTPService(config).Listen(); err == nil {
+			if err := NewHTTPService(config, http.HandlerFunc(answerWithPath)).Listen(); err == nil {
 				t.Error("expected an error")
 			}
 			checkClosed(t, free.Addr().String())
-		})
-	}
-}
-
-func TestHTTPServiceMetrics(t *testing.T) {
-	set := metrics.NewSet()
-	set.NewCounter("minidns_test_total").Inc()
-	for name, tt := range map[string]struct {
-		opts   []HTTPServiceOption
-		status int
-		want   []string
-	}{
-		"with metrics":    {[]HTTPServiceOption{WithMetrics(set)}, http.StatusOK, []string{"minidns_test_total 1\n", "go_goroutines "}},
-		"without metrics": {nil, http.StatusNotFound, nil},
-	} {
-		t.Run(name, func(t *testing.T) {
-			recorder := httptest.NewRecorder()
-			handler := NewHTTPService(HTTPConfig{}, tt.opts...).httpServer.Handler
-			handler.ServeHTTP(recorder, httptest.NewRequest("GET", "/metrics", nil))
-			if recorder.Code != tt.status {
-				t.Errorf("status = %d, want %d", recorder.Code, tt.status)
-			}
-			for _, want := range tt.want {
-				if !strings.Contains(recorder.Body.String(), want) {
-					t.Errorf("no %q in the output", want)
-				}
-			}
 		})
 	}
 }

@@ -33,7 +33,8 @@ go run ./cmd/minidns lookup --dot example.com
   There is no cache or blocking yet.
 - `--http-listener` and `--https-listener` answer `GET /healthz`, and `GET /metrics` in the Prometheus text
   format. Anyone who can reach them can read the metrics, which contain no names from queries and no client
-  addresses.
+  addresses. Paths under `/api/` are for the API, which has no endpoints yet. All other paths are for the web
+  UI, which is a placeholder.
 
 With `--dev`, DNS defaults to `127.0.0.1:8753`, and HTTP to `127.0.0.1:8778` if neither HTTP flag is given.
 On macOS, use `0.0.0.0` rather than `[::]` for DNS, or IPv4 clients get no replies over UDP.
