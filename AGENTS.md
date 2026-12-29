@@ -49,6 +49,7 @@ still open. Leave an ADR as `Proposed` until a maintainer accepts it.
 
 ## Code
 
+- Follow the [code standards](docs/dev-doc/CODE_STANDARDS.md).
 - Run Go commands from `app/`. Before finishing a Go change, run `gofmt -l .`, `go vet ./...` and
   `go test -race ./...`.
 - Prefer the standard library. Justify each new dependency in the change description.
