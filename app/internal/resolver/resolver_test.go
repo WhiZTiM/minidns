@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"codeberg.org/miekg/dns"
 	"codeberg.org/miekg/dns/dnsutil"
@@ -164,5 +165,80 @@ func TestWithExchangePolicy(t *testing.T) {
 	}
 	if calls != 2 { // One for A and one for AAAA.
 		t.Errorf("policy called %d times, want 2", calls)
+	}
+}
+
+// listProvider returns its servers in order, and records which servers it was told had failed.
+type listProvider struct {
+	servers []UpstreamResolver
+	failed  [][]UpstreamResolver
+}
+
+func (p *listProvider) NextServer(failed ...UpstreamResolver) UpstreamResolver {
+	p.failed = append(p.failed, slices.Clone(failed))
+	return p.servers[len(p.failed)-1]
+}
+
+func TestForwardTriesAnotherServer(t *testing.T) {
+	// It takes queries and never answers.
+	silent, err := net.ListenPacket("udp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { silent.Close() })
+	bad := UpstreamResolver{Addr: netip.MustParseAddrPort(silent.LocalAddr().String())}
+	good := startServer(t).provider.NextServer()
+
+	for _, tt := range []struct {
+		name     string
+		servers  []UpstreamResolver
+		query    string
+		rcode    uint16
+		attempts int
+		isError  bool
+	}{
+		{name: "first works", servers: []UpstreamResolver{good}, query: "both.example.com", attempts: 1},
+		{name: "no such name is an answer", servers: []UpstreamResolver{good}, query: "missing.example.com", rcode: dns.RcodeNameError, attempts: 1},
+		{name: "second works", servers: []UpstreamResolver{bad, good}, query: "both.example.com", attempts: 2},
+		{name: "none works", servers: []UpstreamResolver{bad, bad}, query: "both.example.com", attempts: 2, isError: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			provider := &listProvider{servers: tt.servers}
+			start := time.Now()
+			reply, err := NewUpstream(WithProvider(provider)).Forward(t.Context(), dns.NewMsg(tt.query, dns.TypeA))
+			if (err != nil) != tt.isError {
+				t.Fatalf("error = %v, want an error: %t", err, tt.isError)
+			}
+			if err == nil && reply.Rcode != tt.rcode {
+				t.Errorf("rcode = %d, want %d", reply.Rcode, tt.rcode)
+			}
+			if len(provider.failed) != tt.attempts {
+				t.Fatalf("%d attempts, want %d", len(provider.failed), tt.attempts)
+			}
+			if tt.attempts == 2 && !slices.Equal(provider.failed[1], tt.servers[:1]) {
+				t.Errorf("the second attempt avoids %v, want %v", provider.failed[1], tt.servers[:1])
+			}
+			if elapsed := time.Since(start); elapsed > 5*time.Second {
+				t.Errorf("took %s, longer than clients wait", elapsed)
+			}
+		})
+	}
+}
+
+func TestStaticProviderAvoidsFailedServers(t *testing.T) {
+	a := UpstreamResolver{Addr: netip.MustParseAddrPort("192.0.2.1:53")}
+	b := UpstreamResolver{Addr: netip.MustParseAddrPort("192.0.2.2:53")}
+	p, err := NewStaticProvider(a, b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 100 {
+		if got := p.NextServer(a); got != b {
+			t.Fatalf("got %s, which failed", got.Addr)
+		}
+		if got := p.NextServer(a, b); got != a && got != b {
+			t.Fatalf("got %v when every server failed", got)
+		}
 	}
 }

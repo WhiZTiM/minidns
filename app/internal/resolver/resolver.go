@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/netip"
 	"slices"
+	"time"
 
 	"codeberg.org/miekg/dns"
 	"codeberg.org/miekg/dns/dnsutil"
@@ -14,6 +15,12 @@ import (
 
 // udpSize is the largest UDP reply to accept. It avoids IP fragmentation on common networks.
 const udpSize = 1232
+
+// Clients commonly wait 5 seconds for a reply, so both attempts must usually fit in that.
+const (
+	forwardAttempts = 2
+	attemptTimeout  = 2 * time.Second
+)
 
 // Resolver looks up the aliases and IP addresses of a hostname.
 type Resolver interface {
@@ -102,8 +109,9 @@ func (u *Upstream) Lookup(ctx context.Context, hostname string) (*Result, error)
 	return result, nil
 }
 
-// Forward sends a client's query to one server and returns the reply, whatever its response code. The query
-// must have exactly one question.
+// Forward sends a client's query to a server and returns the reply, whatever its response code. If there is no
+// valid reply, it tries once more, with another server if there is one. The query must have exactly one
+// question.
 func (u *Upstream) Forward(ctx context.Context, query *dns.Msg) (*dns.Msg, error) {
 	forwarded := &dns.Msg{Question: query.Question}
 	forwarded.RecursionDesired = query.RecursionDesired
@@ -112,12 +120,20 @@ func (u *Upstream) Forward(ctx context.Context, query *dns.Msg) (*dns.Msg, error
 	forwarded.Security = query.Security
 	forwarded.UDPSize = udpSize
 
-	server := u.provider.NextServer()
-	reply, err := u.exchange(ctx, server, forwarded)
-	if err != nil {
-		return nil, fmt.Errorf("forward to %s: %w", server.Addr, err)
+	var failed []UpstreamResolver
+	var errs []error
+	for len(failed) < forwardAttempts && ctx.Err() == nil {
+		server := u.provider.NextServer(failed...)
+		attemptCtx, cancel := context.WithTimeout(ctx, attemptTimeout)
+		reply, err := u.exchange(attemptCtx, server, forwarded)
+		cancel()
+		if err == nil {
+			return reply, nil
+		}
+		failed = append(failed, server)
+		errs = append(errs, fmt.Errorf("forward to %s: %w", server.Addr, err))
 	}
-	return reply, nil
+	return nil, errors.Join(append(errs, ctx.Err())...)
 }
 
 // exchange sends query to server, with a new ID for each attempt, and returns the reply.

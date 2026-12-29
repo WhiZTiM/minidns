@@ -13,13 +13,14 @@ import (
 	"codeberg.org/miekg/dns"
 	"codeberg.org/miekg/dns/dnsutil"
 
+	"github.com/WhiZTiM/minidns/app/internal/ratelimiter"
 	"github.com/WhiZTiM/minidns/app/internal/resolver"
 )
 
 // startService serves on a loopback port until the test ends.
-func startService(t *testing.T, addr string, upstream *resolver.Upstream) (serviceAddr string) {
+func startService(t *testing.T, addr string, upstream *resolver.Upstream, opts ...DNSServiceOption) (serviceAddr string) {
 	t.Helper()
-	s := NewDNSService(addr, upstream)
+	s := NewDNSService(addr, upstream, opts...)
 	if err := s.Listen(); err != nil {
 		t.Fatal(err)
 	}
@@ -154,6 +155,37 @@ func TestDNSServiceUpstreamDown(t *testing.T) {
 	}
 	if reply.Rcode != dns.RcodeServerFailure {
 		t.Errorf("rcode = %d, want SERVFAIL", reply.Rcode)
+	}
+}
+
+func TestDNSServiceRefusesClientOverLimit(t *testing.T) {
+	limiter, err := ratelimiter.NewClientRateLimiter(1, 2) // One more query per second.
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := startService(
+		t,
+		"127.0.0.1:0",
+		startFakeUpstream(t),
+		WithClientRateLimiter(limiter),
+	)
+	// UDP and TCP share the limit.
+	for i, tt := range []struct {
+		network string
+		rcode   uint16
+	}{
+		{"udp", dns.RcodeSuccess},
+		{"tcp", dns.RcodeSuccess},
+		{"udp", dns.RcodeRefused},
+		{"tcp", dns.RcodeRefused},
+	} {
+		reply, err := dns.Exchange(t.Context(), dns.NewMsg("small.example.com", dns.TypeA), tt.network, addr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if reply.Rcode != tt.rcode {
+			t.Errorf("query %d over %s: rcode = %d, want %d", i, tt.network, reply.Rcode, tt.rcode)
+		}
 	}
 }
 

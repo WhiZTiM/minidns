@@ -15,7 +15,9 @@ import (
 	"golang.org/x/net/ipv4"
 	"golang.org/x/net/ipv6"
 
+	"github.com/WhiZTiM/minidns/app/internal/ratelimiter"
 	"github.com/WhiZTiM/minidns/app/internal/resolver"
+	"github.com/WhiZTiM/minidns/app/internal/utl"
 )
 
 // maxUDPSize is the largest UDP reply to send. It avoids IP fragmentation on common networks.
@@ -26,6 +28,8 @@ const maxUDPSize = 1232
 type DNSService struct {
 	addr       string
 	upstream   *resolver.Upstream
+	limiter    *ratelimiter.ClientRateLimiter
+	clock      utl.Clock
 	logger     *slog.Logger
 	packetConn net.PacketConn
 	listener   net.Listener
@@ -39,12 +43,20 @@ func WithLogger(logger *slog.Logger) DNSServiceOption {
 	return func(s *DNSService) { s.logger = logger }
 }
 
+// WithClientRateLimiter sets how many queries each client may send. The default is
+// [ratelimiter.DefaultClientRateLimiter].
+func WithClientRateLimiter(limiter *ratelimiter.ClientRateLimiter) DNSServiceOption {
+	return func(s *DNSService) { s.limiter = limiter }
+}
+
 // NewDNSService returns a service for addr, as host:port, that forwards queries to upstream. It opens no
 // ports.
 func NewDNSService(addr string, upstream *resolver.Upstream, opts ...DNSServiceOption) *DNSService {
 	s := &DNSService{
 		addr:     addr,
 		upstream: upstream,
+		limiter:  ratelimiter.DefaultClientRateLimiter(),
+		clock:    &utl.SystemClock{},
 		logger:   slog.New(slog.DiscardHandler),
 	}
 	for _, opt := range opts {
@@ -127,6 +139,13 @@ func (s *DNSService) Run(ctx context.Context) error {
 
 // answerQuery turns query into its own reply and sends it.
 func (s *DNSService) answerQuery(ctx context.Context, w dns.ResponseWriter, query *dns.Msg) {
+	// UDP and TCP addresses both have this method.
+	client := w.RemoteAddr().(interface{ AddrPort() netip.AddrPort }).AddrPort().Addr()
+	if err := s.limiter.ConsumeOne(client, s.clock); err != nil {
+		s.logger.Debug("query refused", "client", client, "error", err)
+		s.sendReply(w, dnsutil.SetReply(query), dns.RcodeRefused)
+		return
+	}
 	if err := query.Unpack(); err != nil {
 		s.sendReply(w, dnsutil.SetReply(query), dns.RcodeFormatError)
 		return

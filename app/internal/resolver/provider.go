@@ -5,6 +5,7 @@ import (
 	"errors"
 	"math/rand/v2"
 	"net/netip"
+	"slices"
 )
 
 // Protocol is how queries travel to a DNS server.
@@ -30,7 +31,8 @@ type UpstreamResolver struct {
 
 // Provider chooses the DNS server to send a lookup to.
 type Provider interface {
-	NextServer() UpstreamResolver
+	// NextServer avoids the servers in failed, unless there are no others.
+	NextServer(failed ...UpstreamResolver) UpstreamResolver
 }
 
 // StaticProvider picks at random from a fixed list of servers.
@@ -71,6 +73,13 @@ func DefaultDoTProvider() *StaticProvider {
 }
 
 // NextServer implements [Provider].
-func (p *StaticProvider) NextServer() UpstreamResolver {
-	return p.servers[rand.IntN(len(p.servers))]
+func (p *StaticProvider) NextServer(failed ...UpstreamResolver) UpstreamResolver {
+	first := rand.IntN(len(p.servers))
+	for i := range p.servers {
+		server := p.servers[(first+i)%len(p.servers)]
+		if !slices.Contains(failed, server) {
+			return server
+		}
+	}
+	return p.servers[first]
 }
