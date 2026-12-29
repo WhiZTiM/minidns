@@ -32,7 +32,7 @@
    "x": 0,
    "y": 0,
    "w": 1280,
-   "h": 1481,
+   "h": 1667,
    "title": "minidns UI: all screens",
    "page": "overview",
    "is_interactive": true,
@@ -340,7 +340,7 @@
    "x": 0,
    "y": 0,
    "w": 1280,
-   "h": 935,
+   "h": 1279,
    "title": "Dashboard",
    "page": "mockups-light",
    "is_interactive": true,
@@ -350,7 +350,7 @@
    "x": 1360,
    "y": 0,
    "w": 390,
-   "h": 1022,
+   "h": 2487,
    "title": "Dashboard on a phone",
    "page": "mockups-light",
    "is_interactive": true
@@ -367,7 +367,7 @@
   },
   "mockups/light-setup-1.dc.html": {
    "x": 0,
-   "y": 1462,
+   "y": 2927,
    "w": 1280,
    "h": 834,
    "title": "Setup 1: owner account",
@@ -377,7 +377,7 @@
   },
   "mockups/light-setup-2.dc.html": {
    "x": 1360,
-   "y": 1462,
+   "y": 2927,
    "w": 1280,
    "h": 720,
    "title": "Setup 2: upstream",
@@ -387,7 +387,7 @@
   },
   "mockups/light-setup-3.dc.html": {
    "x": 2720,
-   "y": 1462,
+   "y": 2927,
    "w": 1280,
    "h": 720,
    "title": "Setup 3: blocklists",
@@ -397,7 +397,7 @@
   },
   "mockups/light-setup-4.dc.html": {
    "x": 4080,
-   "y": 1462,
+   "y": 2927,
    "w": 1280,
    "h": 720,
    "title": "Setup done: next steps",
@@ -407,7 +407,7 @@
   },
   "mockups/light-query-log.dc.html": {
    "x": 0,
-   "y": 2736,
+   "y": 4201,
    "w": 1280,
    "h": 932,
    "title": "Query log with \"Why?\"",
@@ -417,7 +417,7 @@
   },
   "mockups/light-lookup.dc.html": {
    "x": 1360,
-   "y": 2736,
+   "y": 4201,
    "w": 1280,
    "h": 932,
    "title": "Lookup",
@@ -427,7 +427,7 @@
   },
   "mockups/light-zones.dc.html": {
    "x": 0,
-   "y": 4108,
+   "y": 5573,
    "w": 1280,
    "h": 720,
    "title": "Zones",
@@ -437,7 +437,7 @@
   },
   "mockups/light-zone-add.dc.html": {
    "x": 1360,
-   "y": 4108,
+   "y": 5573,
    "w": 1280,
    "h": 720,
    "title": "Add zone",
@@ -447,7 +447,7 @@
   },
   "mockups/light-zone.dc.html": {
    "x": 2720,
-   "y": 4108,
+   "y": 5573,
    "w": 1280,
    "h": 720,
    "title": "Names in a zone",
@@ -457,7 +457,7 @@
   },
   "mockups/light-record-simple.dc.html": {
    "x": 4080,
-   "y": 4108,
+   "y": 5573,
    "w": 1280,
    "h": 720,
    "title": "Record editor: simple",
@@ -467,7 +467,7 @@
   },
   "mockups/light-record-answers.dc.html": {
    "x": 5440,
-   "y": 4108,
+   "y": 5573,
    "w": 1280,
    "h": 1678,
    "title": "Record editor: different answers for some clients",
@@ -477,7 +477,7 @@
   },
   "mockups/light-record-public.dc.html": {
    "x": 6800,
-   "y": 4108,
+   "y": 5573,
    "w": 1280,
    "h": 720,
    "title": "Record editor: a name that is also public",
@@ -487,7 +487,7 @@
   },
   "mockups/light-record-helpers.dc.html": {
    "x": 8160,
-   "y": 4108,
+   "y": 5573,
    "w": 1280,
    "h": 976,
    "title": "Record editor: helpers and mistakes",
@@ -497,7 +497,7 @@
   },
   "mockups/light-record-phone.dc.html": {
    "x": 9520,
-   "y": 4108,
+   "y": 5573,
    "w": 390,
    "h": 908,
    "title": "Record editor on a phone",
@@ -506,7 +506,7 @@
   },
   "mockups/light-client-groups.dc.html": {
    "x": 0,
-   "y": 6226,
+   "y": 7691,
    "w": 1280,
    "h": 720,
    "title": "Client groups",
@@ -516,7 +516,7 @@
   },
   "mockups/light-upstreams.dc.html": {
    "x": 1360,
-   "y": 6226,
+   "y": 7691,
    "w": 1280,
    "h": 909,
    "title": "Upstreams",
@@ -526,7 +526,7 @@
   },
   "mockups/light-routing-rules.dc.html": {
    "x": 2720,
-   "y": 6226,
+   "y": 7691,
    "w": 1280,
    "h": 720,
    "title": "Routing rules",
@@ -536,7 +536,7 @@
   },
   "mockups/light-blocklists.dc.html": {
    "x": 0,
-   "y": 7575,
+   "y": 9040,
    "w": 1280,
    "h": 720,
    "title": "Blocklists",
@@ -546,7 +546,7 @@
   },
   "mockups/light-blocklist-add.dc.html": {
    "x": 1360,
-   "y": 7575,
+   "y": 9040,
    "w": 1280,
    "h": 720,
    "title": "Add blocklist",
@@ -556,7 +556,7 @@
   },
   "mockups/light-allowed-names.dc.html": {
    "x": 2720,
-   "y": 7575,
+   "y": 9040,
    "w": 1280,
    "h": 720,
    "title": "Allowed and blocked names",
@@ -566,7 +566,7 @@
   },
   "mockups/light-cluster.dc.html": {
    "x": 0,
-   "y": 8735,
+   "y": 10200,
    "w": 1280,
    "h": 748,
    "title": "Cluster: nodes",
@@ -576,7 +576,7 @@
   },
   "mockups/light-node-add.dc.html": {
    "x": 1360,
-   "y": 8735,
+   "y": 10200,
    "w": 1280,
    "h": 859,
    "title": "Add node",
@@ -586,7 +586,7 @@
   },
   "mockups/light-conflicts.dc.html": {
    "x": 2720,
-   "y": 8735,
+   "y": 10200,
    "w": 1280,
    "h": 805,
    "title": "Conflict resolution",
@@ -596,7 +596,7 @@
   },
   "mockups/light-health.dc.html": {
    "x": 4080,
-   "y": 8735,
+   "y": 10200,
    "w": 1280,
    "h": 720,
    "title": "Health",
@@ -606,7 +606,7 @@
   },
   "mockups/light-safe-mode.dc.html": {
    "x": 5440,
-   "y": 8735,
+   "y": 10200,
    "w": 1280,
    "h": 720,
    "title": "Safe mode after a revert",
@@ -616,7 +616,7 @@
   },
   "mockups/light-settings.dc.html": {
    "x": 0,
-   "y": 10034,
+   "y": 11499,
    "w": 1280,
    "h": 924,
    "title": "Settings with node overrides",
@@ -626,7 +626,7 @@
   },
   "mockups/light-users.dc.html": {
    "x": 1360,
-   "y": 10034,
+   "y": 11499,
    "w": 1280,
    "h": 720,
    "title": "Users",
@@ -638,7 +638,7 @@
    "x": 0,
    "y": 0,
    "w": 1280,
-   "h": 935,
+   "h": 1279,
    "title": "Dashboard",
    "page": "mockups-dark",
    "is_interactive": true,
@@ -648,7 +648,7 @@
    "x": 1360,
    "y": 0,
    "w": 390,
-   "h": 1022,
+   "h": 2487,
    "title": "Dashboard on a phone",
    "page": "mockups-dark",
    "is_interactive": true
@@ -665,7 +665,7 @@
   },
   "mockups/dark-setup-1.dc.html": {
    "x": 0,
-   "y": 1462,
+   "y": 2927,
    "w": 1280,
    "h": 834,
    "title": "Setup 1: owner account",
@@ -675,7 +675,7 @@
   },
   "mockups/dark-setup-2.dc.html": {
    "x": 1360,
-   "y": 1462,
+   "y": 2927,
    "w": 1280,
    "h": 720,
    "title": "Setup 2: upstream",
@@ -685,7 +685,7 @@
   },
   "mockups/dark-setup-3.dc.html": {
    "x": 2720,
-   "y": 1462,
+   "y": 2927,
    "w": 1280,
    "h": 720,
    "title": "Setup 3: blocklists",
@@ -695,7 +695,7 @@
   },
   "mockups/dark-setup-4.dc.html": {
    "x": 4080,
-   "y": 1462,
+   "y": 2927,
    "w": 1280,
    "h": 720,
    "title": "Setup done: next steps",
@@ -705,7 +705,7 @@
   },
   "mockups/dark-query-log.dc.html": {
    "x": 0,
-   "y": 2736,
+   "y": 4201,
    "w": 1280,
    "h": 932,
    "title": "Query log with \"Why?\"",
@@ -715,7 +715,7 @@
   },
   "mockups/dark-lookup.dc.html": {
    "x": 1360,
-   "y": 2736,
+   "y": 4201,
    "w": 1280,
    "h": 932,
    "title": "Lookup",
@@ -725,7 +725,7 @@
   },
   "mockups/dark-zones.dc.html": {
    "x": 0,
-   "y": 4108,
+   "y": 5573,
    "w": 1280,
    "h": 720,
    "title": "Zones",
@@ -735,7 +735,7 @@
   },
   "mockups/dark-zone-add.dc.html": {
    "x": 1360,
-   "y": 4108,
+   "y": 5573,
    "w": 1280,
    "h": 720,
    "title": "Add zone",
@@ -745,7 +745,7 @@
   },
   "mockups/dark-zone.dc.html": {
    "x": 2720,
-   "y": 4108,
+   "y": 5573,
    "w": 1280,
    "h": 720,
    "title": "Names in a zone",
@@ -755,7 +755,7 @@
   },
   "mockups/dark-record-simple.dc.html": {
    "x": 4080,
-   "y": 4108,
+   "y": 5573,
    "w": 1280,
    "h": 720,
    "title": "Record editor: simple",
@@ -765,7 +765,7 @@
   },
   "mockups/dark-record-answers.dc.html": {
    "x": 5440,
-   "y": 4108,
+   "y": 5573,
    "w": 1280,
    "h": 1678,
    "title": "Record editor: different answers for some clients",
@@ -775,7 +775,7 @@
   },
   "mockups/dark-record-public.dc.html": {
    "x": 6800,
-   "y": 4108,
+   "y": 5573,
    "w": 1280,
    "h": 720,
    "title": "Record editor: a name that is also public",
@@ -785,7 +785,7 @@
   },
   "mockups/dark-record-helpers.dc.html": {
    "x": 8160,
-   "y": 4108,
+   "y": 5573,
    "w": 1280,
    "h": 976,
    "title": "Record editor: helpers and mistakes",
@@ -795,7 +795,7 @@
   },
   "mockups/dark-record-phone.dc.html": {
    "x": 9520,
-   "y": 4108,
+   "y": 5573,
    "w": 390,
    "h": 908,
    "title": "Record editor on a phone",
@@ -804,7 +804,7 @@
   },
   "mockups/dark-client-groups.dc.html": {
    "x": 0,
-   "y": 6226,
+   "y": 7691,
    "w": 1280,
    "h": 720,
    "title": "Client groups",
@@ -814,7 +814,7 @@
   },
   "mockups/dark-upstreams.dc.html": {
    "x": 1360,
-   "y": 6226,
+   "y": 7691,
    "w": 1280,
    "h": 909,
    "title": "Upstreams",
@@ -824,7 +824,7 @@
   },
   "mockups/dark-routing-rules.dc.html": {
    "x": 2720,
-   "y": 6226,
+   "y": 7691,
    "w": 1280,
    "h": 720,
    "title": "Routing rules",
@@ -834,7 +834,7 @@
   },
   "mockups/dark-blocklists.dc.html": {
    "x": 0,
-   "y": 7575,
+   "y": 9040,
    "w": 1280,
    "h": 720,
    "title": "Blocklists",
@@ -844,7 +844,7 @@
   },
   "mockups/dark-blocklist-add.dc.html": {
    "x": 1360,
-   "y": 7575,
+   "y": 9040,
    "w": 1280,
    "h": 720,
    "title": "Add blocklist",
@@ -854,7 +854,7 @@
   },
   "mockups/dark-allowed-names.dc.html": {
    "x": 2720,
-   "y": 7575,
+   "y": 9040,
    "w": 1280,
    "h": 720,
    "title": "Allowed and blocked names",
@@ -864,7 +864,7 @@
   },
   "mockups/dark-cluster.dc.html": {
    "x": 0,
-   "y": 8735,
+   "y": 10200,
    "w": 1280,
    "h": 748,
    "title": "Cluster: nodes",
@@ -874,7 +874,7 @@
   },
   "mockups/dark-node-add.dc.html": {
    "x": 1360,
-   "y": 8735,
+   "y": 10200,
    "w": 1280,
    "h": 859,
    "title": "Add node",
@@ -884,7 +884,7 @@
   },
   "mockups/dark-conflicts.dc.html": {
    "x": 2720,
-   "y": 8735,
+   "y": 10200,
    "w": 1280,
    "h": 805,
    "title": "Conflict resolution",
@@ -894,7 +894,7 @@
   },
   "mockups/dark-health.dc.html": {
    "x": 4080,
-   "y": 8735,
+   "y": 10200,
    "w": 1280,
    "h": 720,
    "title": "Health",
@@ -904,7 +904,7 @@
   },
   "mockups/dark-safe-mode.dc.html": {
    "x": 5440,
-   "y": 8735,
+   "y": 10200,
    "w": 1280,
    "h": 720,
    "title": "Safe mode after a revert",
@@ -914,7 +914,7 @@
   },
   "mockups/dark-settings.dc.html": {
    "x": 0,
-   "y": 10034,
+   "y": 11499,
    "w": 1280,
    "h": 924,
    "title": "Settings with node overrides",
@@ -924,7 +924,7 @@
   },
   "mockups/dark-users.dc.html": {
    "x": 1360,
-   "y": 10034,
+   "y": 11499,
    "w": 1280,
    "h": 720,
    "title": "Users",
@@ -940,6 +940,62 @@
    "x": 1360,
    "y": 0,
    "page": "overview"
+  },
+  "mockups/light-dashboard-fine.dc.html": {
+   "x": 3190,
+   "y": 0,
+   "w": 1280,
+   "h": 1186,
+   "title": "Dashboard: everything fine",
+   "page": "mockups-light",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "mockups/light-dashboard-paused.dc.html": {
+   "x": 4550,
+   "y": 0,
+   "w": 1280,
+   "h": 1279,
+   "title": "Dashboard: blocking paused",
+   "page": "mockups-light",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "mockups/light-dashboard-fresh.dc.html": {
+   "x": 5910,
+   "y": 0,
+   "w": 1280,
+   "h": 713,
+   "title": "Dashboard: fresh install, no queries yet",
+   "page": "mockups-light",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "mockups/light-dashboard-why.dc.html": {
+   "x": 7270,
+   "y": 0,
+   "w": 1280,
+   "h": 1279,
+   "title": "Dashboard: the \"Why?\" panel open",
+   "page": "mockups-light",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "mockups/light-dashboard-chart-read.dc.html": {
+   "x": 8630,
+   "y": 0,
+   "w": 1072,
+   "h": 556,
+   "title": "Dashboard: a chart value being read",
+   "page": "mockups-light"
+  },
+  "mockups/light-dashboard-specification.dc.html": {
+   "x": 10000,
+   "y": 0,
+   "w": 1600,
+   "h": 4369,
+   "title": "Dashboard: specification",
+   "page": "mockups-light"
   }
  },
  "order": [
@@ -1034,7 +1090,13 @@
   "mockups/dark-safe-mode.dc.html",
   "mockups/dark-settings.dc.html",
   "mockups/dark-users.dc.html",
-  "Artboard-j1u2.dc.html"
+  "Artboard-j1u2.dc.html",
+  "mockups/light-dashboard-fine.dc.html",
+  "mockups/light-dashboard-paused.dc.html",
+  "mockups/light-dashboard-fresh.dc.html",
+  "mockups/light-dashboard-why.dc.html",
+  "mockups/light-dashboard-chart-read.dc.html",
+  "mockups/light-dashboard-specification.dc.html"
  ],
  "notes": {
   "wire-s0": {
@@ -1111,7 +1173,7 @@
   },
   "light-s1": {
    "x": 0,
-   "y": 1202,
+   "y": 2667,
    "text": "First-run setup",
    "kind": "title1",
    "maxW": 5360,
@@ -1119,7 +1181,7 @@
   },
   "light-s2": {
    "x": 0,
-   "y": 2476,
+   "y": 3941,
    "text": "Activity",
    "kind": "title1",
    "maxW": 2640,
@@ -1127,7 +1189,7 @@
   },
   "light-s3": {
    "x": 0,
-   "y": 3848,
+   "y": 5313,
    "text": "Local DNS and the record editor",
    "kind": "title1",
    "maxW": 9910,
@@ -1135,7 +1197,7 @@
   },
   "light-s4": {
    "x": 0,
-   "y": 5966,
+   "y": 7431,
    "text": "Clients and upstreams",
    "kind": "title1",
    "maxW": 4000,
@@ -1143,7 +1205,7 @@
   },
   "light-s5": {
    "x": 0,
-   "y": 7315,
+   "y": 8780,
    "text": "Blocking",
    "kind": "title1",
    "maxW": 4000,
@@ -1151,7 +1213,7 @@
   },
   "light-s6": {
    "x": 0,
-   "y": 8475,
+   "y": 9940,
    "text": "Cluster",
    "kind": "title1",
    "maxW": 6720,
@@ -1159,7 +1221,7 @@
   },
   "light-s7": {
    "x": 0,
-   "y": 9774,
+   "y": 11239,
    "text": "Settings",
    "kind": "title1",
    "maxW": 2640,
@@ -1175,7 +1237,7 @@
   },
   "dark-s1": {
    "x": 0,
-   "y": 1202,
+   "y": 2667,
    "text": "First-run setup",
    "kind": "title1",
    "maxW": 5360,
@@ -1183,7 +1245,7 @@
   },
   "dark-s2": {
    "x": 0,
-   "y": 2476,
+   "y": 3941,
    "text": "Activity",
    "kind": "title1",
    "maxW": 2640,
@@ -1191,7 +1253,7 @@
   },
   "dark-s3": {
    "x": 0,
-   "y": 3848,
+   "y": 5313,
    "text": "Local DNS and the record editor",
    "kind": "title1",
    "maxW": 9910,
@@ -1199,7 +1261,7 @@
   },
   "dark-s4": {
    "x": 0,
-   "y": 5966,
+   "y": 7431,
    "text": "Clients and upstreams",
    "kind": "title1",
    "maxW": 4000,
@@ -1207,7 +1269,7 @@
   },
   "dark-s5": {
    "x": 0,
-   "y": 7315,
+   "y": 8780,
    "text": "Blocking",
    "kind": "title1",
    "maxW": 4000,
@@ -1215,7 +1277,7 @@
   },
   "dark-s6": {
    "x": 0,
-   "y": 8475,
+   "y": 9940,
    "text": "Cluster",
    "kind": "title1",
    "maxW": 6720,
@@ -1223,7 +1285,7 @@
   },
   "dark-s7": {
    "x": 0,
-   "y": 9774,
+   "y": 11239,
    "text": "Settings",
    "kind": "title1",
    "maxW": 2640,
