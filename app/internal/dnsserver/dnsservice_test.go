@@ -17,13 +17,25 @@ import (
 	"github.com/WhiZTiM/minidns/app/internal/resolver"
 )
 
+func listenWithRetry(t *testing.T, s *DNSService) {
+	t.Helper()
+	err := s.Listen()
+	for range 10 { // The free UDP port that the system picks may be in use for TCP.
+		if err == nil {
+			break
+		}
+		err = s.Listen()
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
 // startService serves on a loopback port until the test ends.
 func startService(t *testing.T, addr string, upstream *resolver.Upstream, opts ...DNSServiceOption) (serviceAddr string) {
 	t.Helper()
 	s := NewDNSService(addr, upstream, opts...)
-	if err := s.Listen(); err != nil {
-		t.Fatal(err)
-	}
+	listenWithRetry(t, s)
 	ctx, cancel := context.WithCancel(t.Context())
 	stopped := make(chan error, 1)
 	go func() { stopped <- s.Run(ctx) }()
@@ -50,17 +62,31 @@ func newUpstream(t *testing.T, addr string) *resolver.Upstream {
 	return resolver.NewUpstream(resolver.WithProvider(provider))
 }
 
+// listenOnFreePort opens the same loopback port for UDP and TCP.
+func listenOnFreePort(t *testing.T) (net.PacketConn, net.Listener) {
+	t.Helper()
+	var err error
+	for range 10 { // The free UDP port that the system picks may be in use for TCP.
+		var packetConn net.PacketConn
+		packetConn, err = net.ListenPacket("udp", "127.0.0.1:0")
+		if err != nil {
+			break
+		}
+		var listener net.Listener
+		listener, err = net.Listen("tcp", packetConn.LocalAddr().String())
+		if err == nil {
+			return packetConn, listener
+		}
+		packetConn.Close()
+	}
+	t.Fatal(err)
+	return nil, nil
+}
+
 // startFakeUpstream runs a DNS server on a loopback port, over UDP and TCP.
 func startFakeUpstream(t *testing.T) *resolver.Upstream {
 	t.Helper()
-	packetConn, err := net.ListenPacket("udp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	listener, err := net.Listen("tcp", packetConn.LocalAddr().String())
-	if err != nil {
-		t.Fatal(err)
-	}
+	packetConn, listener := listenOnFreePort(t)
 	udpServer, tcpServer := dns.NewServer(), dns.NewServer()
 	udpServer.PacketConn, tcpServer.Listener = packetConn, listener
 	for _, server := range []*dns.Server{udpServer, tcpServer} {
@@ -269,9 +295,7 @@ func TestDNSServiceAddressInUse(t *testing.T) {
 
 func TestDNSServiceStopsWhenListenerFails(t *testing.T) {
 	s := NewDNSService("127.0.0.1:0", resolver.NewUpstream())
-	if err := s.Listen(); err != nil {
-		t.Fatal(err)
-	}
+	listenWithRetry(t, s)
 	s.listener.Close()
 	if err := s.Run(t.Context()); err == nil {
 		t.Error("expected an error")
