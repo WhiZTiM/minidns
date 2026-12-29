@@ -56,6 +56,8 @@ func Listen(logger *slog.Logger, config Config) (*Server, error) {
 		s.http.TLSConfig = &tls.Config{
 			Certificates: []tls.Certificate{cert},
 			MinVersion:   tls.VersionTLS12,
+			// Without "h2" here, HTTPS offers HTTP/2 but cannot speak it if the plain listener happens to start first.
+			NextProtos: []string{"h2", "http/1.1"},
 		}
 		s.secure, err = net.Listen("tcp", config.HTTPSAddr)
 		if err != nil {

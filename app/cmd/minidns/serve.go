@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"os/signal"
@@ -39,6 +40,7 @@ func newServeCmd() *cobra.Command {
 
 			ctx, stop := signal.NotifyContext(cmd.Context(), syscall.SIGINT, syscall.SIGTERM)
 			defer stop()
+			context.AfterFunc(ctx, stop) // A second signal ends the process without waiting for the shutdown.
 
 			srv, err := server.Listen(logger, config)
 			if err != nil {

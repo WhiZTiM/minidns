@@ -40,7 +40,8 @@ func wait(t *testing.T, served <-chan error) error {
 
 func newClient(t *testing.T) *http.Client {
 	transport := &http.Transport{
-		TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, // The certificate is generated at start.
+		TLSClientConfig:   &tls.Config{InsecureSkipVerify: true}, // The certificate is generated at start.
+		ForceAttemptHTTP2: true,                                  // As browsers do. A custom TLSClientConfig disables it.
 	}
 	t.Cleanup(transport.CloseIdleConnections)
 	return &http.Client{
@@ -103,6 +104,53 @@ func TestServe(t *testing.T) {
 	}
 	checkClosed(t, plain)
 	checkClosed(t, secure)
+}
+
+// The order in which the two listeners start must not matter. It differs between runs, so this starts many servers.
+func TestServeHTTP2WithBothListeners(t *testing.T) {
+	for range 100 {
+		s, stop := start(t, Config{
+			HTTPAddr:  "127.0.0.1:0",
+			HTTPSAddr: "127.0.0.1:0",
+		})
+		resp, err := newClient(t).Get("https://" + s.secure.Addr().String() + "/healthz")
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.ProtoMajor != 2 {
+			t.Fatalf("got %s, want HTTP/2", resp.Proto)
+		}
+		if err := stop(); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestServeFinishesRequestsAtShutdown(t *testing.T) {
+	s, err := Listen(slog.New(slog.DiscardHandler), Config{HTTPAddr: "127.0.0.1:0"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	shutdown := make(chan struct{})
+	s.http.RegisterOnShutdown(func() { close(shutdown) })
+	s.http.Handler = http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		cancel()
+		<-shutdown
+	})
+	served := make(chan error, 1)
+	go func() { served <- s.Serve(ctx) }()
+
+	resp, err := newClient(t).Get("http://" + s.plain.Addr().String())
+	if err != nil {
+		t.Error(err)
+	} else {
+		resp.Body.Close()
+	}
+	if err := wait(t, served); err != nil {
+		t.Error(err)
+	}
 }
 
 func TestServeRefusesOldTLS(t *testing.T) {
