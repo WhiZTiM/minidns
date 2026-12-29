@@ -33,7 +33,7 @@ func newLookupCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			
+
 			printResult(cmd.OutOrStdout(), result)
 			return nil
 		},
