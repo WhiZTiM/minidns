@@ -28,9 +28,9 @@ go run ./cmd/minidns lookup --dot example.com
 
 `minidns serve` runs the server until it gets SIGINT or SIGTERM. Pass at least one listener:
 
-- `--dns-listener` answers DNS queries over UDP and TCP by forwarding them to public resolvers. A
-  client that sends more than 100 queries per second for long is refused. There is no cache or blocking yet,
-  and any address is answered, so don't make it reachable from the internet.
+- `--dns-listener` answers DNS queries over UDP and TCP by forwarding them to public resolvers. It refuses
+  clients that are not on a local network, and clients that send more than 100 queries per second for long.
+  There is no cache or blocking yet.
 - `--http-listener` and `--https-listener` only answer `GET /healthz` for now.
 
 With `--dev`, DNS defaults to `127.0.0.1:8753`, and HTTP to `127.0.0.1:8778` if neither HTTP flag is given.

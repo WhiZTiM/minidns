@@ -23,16 +23,17 @@ import (
 // maxUDPSize is the largest UDP reply to send. It avoids IP fragmentation on common networks.
 const maxUDPSize = 1232
 
-// DNSService answers DNS queries over UDP and TCP by forwarding them. Call [DNSService.Listen], then
+// DNSService answers DNS queries from local networks over UDP and TCP by forwarding them. Call [DNSService.Listen], then
 // [DNSService.Run].
 type DNSService struct {
-	addr       string
-	upstream   *resolver.Upstream
-	limiter    *ratelimiter.ClientRateLimiter
-	clock      utl.Clock
-	logger     *slog.Logger
-	packetConn net.PacketConn
-	listener   net.Listener
+	addr          string
+	upstream      *resolver.Upstream
+	localNetworks *LocalNetworks
+	limiter       *ratelimiter.ClientRateLimiter
+	clock         utl.Clock
+	logger        *slog.Logger
+	packetConn    net.PacketConn
+	listener      net.Listener
 }
 
 // DNSServiceOption configures a [DNSService].
@@ -53,11 +54,12 @@ func WithClientRateLimiter(limiter *ratelimiter.ClientRateLimiter) DNSServiceOpt
 // ports.
 func NewDNSService(addr string, upstream *resolver.Upstream, opts ...DNSServiceOption) *DNSService {
 	s := &DNSService{
-		addr:     addr,
-		upstream: upstream,
-		limiter:  ratelimiter.DefaultClientRateLimiter(),
-		clock:    &utl.SystemClock{},
-		logger:   slog.New(slog.DiscardHandler),
+		addr:          addr,
+		upstream:      upstream,
+		localNetworks: new(LocalNetworks),
+		limiter:       ratelimiter.DefaultClientRateLimiter(),
+		clock:         &utl.SystemClock{},
+		logger:        slog.New(slog.DiscardHandler),
 	}
 	for _, opt := range opts {
 		opt(s)
@@ -141,6 +143,11 @@ func (s *DNSService) Run(ctx context.Context) error {
 func (s *DNSService) answerQuery(ctx context.Context, w dns.ResponseWriter, query *dns.Msg) {
 	// UDP and TCP addresses both have this method.
 	client := w.RemoteAddr().(interface{ AddrPort() netip.AddrPort }).AddrPort().Addr()
+	if !s.localNetworks.IsLocal(client, s.clock) {
+		s.logger.Debug("query refused", "client", client, "error", "not on a local network")
+		s.sendReply(w, dnsutil.SetReply(query), dns.RcodeRefused)
+		return
+	}
 	if err := s.limiter.ConsumeOne(client, s.clock); err != nil {
 		s.logger.Debug("query refused", "client", client, "error", err)
 		s.sendReply(w, dnsutil.SetReply(query), dns.RcodeRefused)
