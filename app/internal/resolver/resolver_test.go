@@ -2,6 +2,7 @@ package resolver
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"net"
 	"net/netip"
@@ -12,6 +13,7 @@ import (
 
 	"codeberg.org/miekg/dns"
 	"codeberg.org/miekg/dns/dnsutil"
+	"github.com/VictoriaMetrics/metrics"
 )
 
 // startServer runs a DNS server on a loopback port, over both UDP and TCP, and returns a resolver
@@ -206,7 +208,12 @@ func TestForwardTriesAnotherServer(t *testing.T) {
 			t.Parallel()
 			provider := &listProvider{servers: tt.servers}
 			start := time.Now()
-			reply, err := NewUpstream(WithProvider(provider)).Forward(t.Context(), dns.NewMsg(tt.query, dns.TypeA))
+			set := metrics.NewSet()
+			upstream := NewUpstream(
+				WithProvider(provider),
+				WithMetrics(set),
+			)
+			reply, err := upstream.Forward(t.Context(), dns.NewMsg(tt.query, dns.TypeA))
 			if (err != nil) != tt.isError {
 				t.Fatalf("error = %v, want an error: %t", err, tt.isError)
 			}
@@ -218,6 +225,16 @@ func TestForwardTriesAnotherServer(t *testing.T) {
 			}
 			if tt.attempts == 2 && !slices.Equal(provider.failed[1], tt.servers[:1]) {
 				t.Errorf("the second attempt avoids %v, want %v", provider.failed[1], tt.servers[:1])
+			}
+			failures := tt.attempts - 1
+			if tt.isError {
+				failures = tt.attempts
+			}
+			// The first server is the only one that fails here.
+			counter := fmt.Sprintf(`minidns_upstream_failures_total{server=%q}`, tt.servers[0].Addr)
+			counted := set.GetOrCreateCounter(counter).Get()
+			if counted != uint64(failures) {
+				t.Errorf("%d failures counted, want %d", counted, failures)
 			}
 			if elapsed := time.Since(start); elapsed > 5*time.Second {
 				t.Errorf("took %s, longer than clients wait", elapsed)

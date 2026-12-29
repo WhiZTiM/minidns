@@ -9,9 +9,11 @@ import (
 	"log/slog"
 	"net"
 	"net/netip"
+	"time"
 
 	"codeberg.org/miekg/dns"
 	"codeberg.org/miekg/dns/dnsutil"
+	"github.com/VictoriaMetrics/metrics"
 	"golang.org/x/net/ipv4"
 	"golang.org/x/net/ipv6"
 
@@ -32,6 +34,7 @@ type DNSService struct {
 	limiter       *ratelimiter.ClientRateLimiter
 	clock         utl.Clock
 	logger        *slog.Logger
+	metrics       *dnsMetrics
 	packetConn    net.PacketConn
 	listener      net.Listener
 }
@@ -42,6 +45,11 @@ type DNSServiceOption func(*DNSService)
 // WithLogger sets where the service logs. By default it does not log.
 func WithLogger(logger *slog.Logger) DNSServiceOption {
 	return func(s *DNSService) { s.logger = logger }
+}
+
+// WithMetrics adds the service's metrics to set. By default they are not visible anywhere.
+func WithMetrics(set *metrics.Set) DNSServiceOption {
+	return func(s *DNSService) { s.metrics = newDNSMetrics(set) }
 }
 
 // WithClientRateLimiter sets how many queries each client may send. The default is
@@ -60,6 +68,7 @@ func NewDNSService(addr string, upstream *resolver.Upstream, opts ...DNSServiceO
 		limiter:       ratelimiter.DefaultClientRateLimiter(),
 		clock:         &utl.SystemClock{},
 		logger:        slog.New(slog.DiscardHandler),
+		metrics:       newDNSMetrics(metrics.NewSet()),
 	}
 	for _, opt := range opts {
 		opt(s)
@@ -141,15 +150,21 @@ func (s *DNSService) Run(ctx context.Context) error {
 
 // answerQuery turns query into its own reply and sends it.
 func (s *DNSService) answerQuery(ctx context.Context, w dns.ResponseWriter, query *dns.Msg) {
+	defer s.metrics.duration.UpdateDuration(time.Now())
+	_, isUDP := w.Conn().(*net.UDPConn)
+	s.metrics.countQuery(isUDP)
+
 	// UDP and TCP addresses both have this method.
 	client := w.RemoteAddr().(interface{ AddrPort() netip.AddrPort }).AddrPort().Addr()
 	if !s.localNetworks.IsLocal(client, s.clock) {
 		s.logger.Debug("query refused", "client", client, "error", "not on a local network")
+		s.metrics.refusedNetwork.Inc()
 		s.sendReply(w, dnsutil.SetReply(query), dns.RcodeRefused)
 		return
 	}
 	if err := s.limiter.ConsumeOne(client, s.clock); err != nil {
 		s.logger.Debug("query refused", "client", client, "error", err)
+		s.metrics.refusedRate.Inc()
 		s.sendReply(w, dnsutil.SetReply(query), dns.RcodeRefused)
 		return
 	}
@@ -196,5 +211,7 @@ func (s *DNSService) sendReply(w dns.ResponseWriter, reply *dns.Msg, rcode uint1
 	}
 	if err != nil {
 		s.logger.Debug("reply not sent", "error", err)
+		return
 	}
+	s.metrics.countReply(rcode)
 }

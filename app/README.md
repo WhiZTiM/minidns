@@ -31,7 +31,9 @@ go run ./cmd/minidns lookup --dot example.com
 - `--dns-listener` answers DNS queries over UDP and TCP by forwarding them to public resolvers. It refuses
   clients that are not on a local network, and clients that send more than 100 queries per second for long.
   There is no cache or blocking yet.
-- `--http-listener` and `--https-listener` only answer `GET /healthz` for now.
+- `--http-listener` and `--https-listener` answer `GET /healthz`, and `GET /metrics` in the Prometheus text
+  format. Anyone who can reach them can read the metrics, which contain no names from queries and no client
+  addresses.
 
 With `--dev`, DNS defaults to `127.0.0.1:8753`, and HTTP to `127.0.0.1:8778` if neither HTTP flag is given.
 On macOS, use `0.0.0.0` rather than `[::]` for DNS, or IPv4 clients get no replies over UDP.

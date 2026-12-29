@@ -11,6 +11,7 @@ import (
 
 	"codeberg.org/miekg/dns"
 	"codeberg.org/miekg/dns/dnsutil"
+	"github.com/VictoriaMetrics/metrics"
 )
 
 // udpSize is the largest UDP reply to accept. It avoids IP fragmentation on common networks.
@@ -41,6 +42,7 @@ type Upstream struct {
 	provider Provider
 	policy   DnsExchangePolicy
 	client   *dns.Client
+	metrics  *metrics.Set
 }
 
 // UpstreamOption configures an [Upstream].
@@ -57,12 +59,19 @@ func WithExchangePolicy(policy DnsExchangePolicy) UpstreamOption {
 	return func(u *Upstream) { u.policy = policy }
 }
 
+// WithMetrics adds the number of queries and failures of each server to set. By default they are not visible
+// anywhere.
+func WithMetrics(set *metrics.Set) UpstreamOption {
+	return func(u *Upstream) { u.metrics = set }
+}
+
 // NewUpstream returns a resolver with the given options applied over the defaults.
 func NewUpstream(opts ...UpstreamOption) *Upstream {
 	u := &Upstream{
 		provider: DefaultProvider(),
 		policy:   UDPFirst,
 		client:   dns.NewClient(),
+		metrics:  metrics.NewSet(),
 	}
 	for _, opt := range opts {
 		opt(u)
@@ -137,7 +146,16 @@ func (u *Upstream) Forward(ctx context.Context, query *dns.Msg) (*dns.Msg, error
 }
 
 // exchange sends query to server, with a new ID for each attempt, and returns the reply.
-func (u *Upstream) exchange(ctx context.Context, server UpstreamResolver, query *dns.Msg) (*dns.Msg, error) {
+func (u *Upstream) exchange(ctx context.Context, server UpstreamResolver, query *dns.Msg) (_ *dns.Msg, err error) {
+	// The servers come from the settings, so there are only a few.
+	u.metrics.GetOrCreateCounter(fmt.Sprintf(`minidns_upstream_queries_total{server=%q}`, server.Addr)).Inc()
+	failures := u.metrics.GetOrCreateCounter(fmt.Sprintf(`minidns_upstream_failures_total{server=%q}`, server.Addr))
+	defer func() {
+		if err != nil {
+			failures.Inc()
+		}
+	}()
+
 	newAttempt := func() *dns.Msg {
 		attempt := query.Copy()
 		attempt.ID = dns.ID()
@@ -146,7 +164,6 @@ func (u *Upstream) exchange(ctx context.Context, server UpstreamResolver, query 
 	}
 
 	var reply *dns.Msg
-	var err error
 	switch server.Protocol {
 	case ProtocolPlain:
 		reply, err = u.policy(func(network string) (*dns.Msg, error) {

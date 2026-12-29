@@ -7,6 +7,7 @@ import (
 	"os/signal"
 	"syscall"
 
+	"github.com/VictoriaMetrics/metrics"
 	"github.com/spf13/cobra"
 
 	"github.com/WhiZTiM/minidns/app/internal/dnsserver"
@@ -54,18 +55,23 @@ func newServeCmd() *cobra.Command {
 			defer stop()
 			context.AfterFunc(ctx, stop) // A second signal ends the process without waiting for the shutdown.
 
+			metrics.ExposeMetadata(true) // Without it, the output does not say which metrics are counters.
+			metricsSet := metrics.NewSet()
+
 			var services []service
 			if config.HTTPAddr != "" || config.HTTPSAddr != "" {
 				services = append(services, server.NewHTTPService(
 					config,
 					server.WithLogger(logger),
+					server.WithMetrics(metricsSet),
 				))
 			}
 			if dnsAddr != "" {
 				services = append(services, dnsserver.NewDNSService(
 					dnsAddr,
-					resolver.NewUpstream(),
+					resolver.NewUpstream(resolver.WithMetrics(metricsSet)),
 					dnsserver.WithLogger(logger),
+					dnsserver.WithMetrics(metricsSet),
 				))
 			}
 			if len(services) == 0 {

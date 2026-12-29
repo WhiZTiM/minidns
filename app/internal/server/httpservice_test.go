@@ -6,8 +6,12 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/VictoriaMetrics/metrics"
 )
 
 // start serves on loopback ports until the returned stop is called, which reports what Run returned.
@@ -208,6 +212,33 @@ func TestHTTPServiceAddressInUse(t *testing.T) {
 				t.Error("expected an error")
 			}
 			checkClosed(t, free.Addr().String())
+		})
+	}
+}
+
+func TestHTTPServiceMetrics(t *testing.T) {
+	set := metrics.NewSet()
+	set.NewCounter("minidns_test_total").Inc()
+	for name, tt := range map[string]struct {
+		opts   []HTTPServiceOption
+		status int
+		want   []string
+	}{
+		"with metrics":    {[]HTTPServiceOption{WithMetrics(set)}, http.StatusOK, []string{"minidns_test_total 1\n", "go_goroutines "}},
+		"without metrics": {nil, http.StatusNotFound, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			recorder := httptest.NewRecorder()
+			handler := NewHTTPService(HTTPConfig{}, tt.opts...).httpServer.Handler
+			handler.ServeHTTP(recorder, httptest.NewRequest("GET", "/metrics", nil))
+			if recorder.Code != tt.status {
+				t.Errorf("status = %d, want %d", recorder.Code, tt.status)
+			}
+			for _, want := range tt.want {
+				if !strings.Contains(recorder.Body.String(), want) {
+					t.Errorf("no %q in the output", want)
+				}
+			}
 		})
 	}
 }
