@@ -25,3 +25,13 @@ TLS.
 go run ./cmd/minidns lookup example.com
 go run ./cmd/minidns lookup --dot example.com
 ```
+
+`minidns serve` runs the server until it gets SIGINT or SIGTERM. For now it only answers `GET /healthz`. Pass
+`--http-listener`, `--https-listener` or both. With `--dev` and neither of them, it serves HTTP on
+`127.0.0.1:8778`. HTTPS uses a self-signed certificate that is generated at each start.
+`--cluster-listener` is a placeholder and does nothing yet.
+
+```sh
+go run ./cmd/minidns serve --dev
+go run ./cmd/minidns serve --http-listener 0.0.0.0:80 --https-listener 0.0.0.0:443
+```

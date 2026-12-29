@@ -23,6 +23,9 @@ func newRootCmd() *cobra.Command {
 		SilenceUsage:  true,
 		SilenceErrors: true, // main logs them.
 	}
-	cmd.AddCommand(newLookupCmd())
+	cmd.AddCommand(
+		newLookupCmd(),
+		newServeCmd(),
+	)
 	return cmd
 }
