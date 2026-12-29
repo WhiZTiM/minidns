@@ -4,23 +4,22 @@ import (
 	"context"
 	"crypto/tls"
 	"io"
-	"log/slog"
 	"net"
 	"net/http"
 	"testing"
 	"time"
 )
 
-// start serves on loopback ports until the returned stop is called, which reports what Serve returned.
-func start(t *testing.T, config Config) (s *Server, stop func() error) {
+// start serves on loopback ports until the returned stop is called, which reports what Run returned.
+func start(t *testing.T, config HTTPConfig) (s *HTTPService, stop func() error) {
 	t.Helper()
-	s, err := Listen(slog.New(slog.DiscardHandler), config)
-	if err != nil {
+	s = NewHTTPService(config)
+	if err := s.Listen(); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	served := make(chan error, 1)
-	go func() { served <- s.Serve(ctx) }()
+	go func() { served <- s.Run(ctx) }()
 	return s, func() error {
 		cancel()
 		return wait(t, served)
@@ -58,8 +57,8 @@ func checkClosed(t *testing.T, addr string) {
 	}
 }
 
-func TestServe(t *testing.T) {
-	s, stop := start(t, Config{
+func TestHTTPService(t *testing.T) {
+	s, stop := start(t, HTTPConfig{
 		HTTPAddr:  "127.0.0.1:0",
 		HTTPSAddr: "127.0.0.1:0",
 	})
@@ -100,16 +99,16 @@ func TestServe(t *testing.T) {
 	}
 
 	if err := stop(); err != nil {
-		t.Errorf("Serve returned %v after a shutdown", err)
+		t.Errorf("Run returned %v after a shutdown", err)
 	}
 	checkClosed(t, plain)
 	checkClosed(t, secure)
 }
 
 // The order in which the two listeners start must not matter. It differs between runs, so this starts many servers.
-func TestServeHTTP2WithBothListeners(t *testing.T) {
+func TestHTTPServiceHTTP2WithBothListeners(t *testing.T) {
 	for range 100 {
-		s, stop := start(t, Config{
+		s, stop := start(t, HTTPConfig{
 			HTTPAddr:  "127.0.0.1:0",
 			HTTPSAddr: "127.0.0.1:0",
 		})
@@ -127,20 +126,20 @@ func TestServeHTTP2WithBothListeners(t *testing.T) {
 	}
 }
 
-func TestServeFinishesRequestsAtShutdown(t *testing.T) {
-	s, err := Listen(slog.New(slog.DiscardHandler), Config{HTTPAddr: "127.0.0.1:0"})
-	if err != nil {
+func TestHTTPServiceFinishesRequestsAtShutdown(t *testing.T) {
+	s := NewHTTPService(HTTPConfig{HTTPAddr: "127.0.0.1:0"})
+	if err := s.Listen(); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	shutdown := make(chan struct{})
-	s.http.RegisterOnShutdown(func() { close(shutdown) })
-	s.http.Handler = http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+	s.httpServer.RegisterOnShutdown(func() { close(shutdown) })
+	s.httpServer.Handler = http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
 		cancel()
 		<-shutdown
 	})
 	served := make(chan error, 1)
-	go func() { served <- s.Serve(ctx) }()
+	go func() { served <- s.Run(ctx) }()
 
 	resp, err := newClient(t).Get("http://" + s.plain.Addr().String())
 	if err != nil {
@@ -153,8 +152,8 @@ func TestServeFinishesRequestsAtShutdown(t *testing.T) {
 	}
 }
 
-func TestServeRefusesOldTLS(t *testing.T) {
-	s, stop := start(t, Config{HTTPSAddr: "127.0.0.1:0"})
+func TestHTTPServiceRefusesOldTLS(t *testing.T) {
+	s, stop := start(t, HTTPConfig{HTTPSAddr: "127.0.0.1:0"})
 	conn, err := tls.Dial("tcp", s.secure.Addr().String(), &tls.Config{
 		InsecureSkipVerify: true,
 		MinVersion:         tls.VersionTLS10,
@@ -169,25 +168,25 @@ func TestServeRefusesOldTLS(t *testing.T) {
 	}
 }
 
-func TestServeStopsWhenOneListenerFails(t *testing.T) {
-	s, err := Listen(slog.New(slog.DiscardHandler), Config{
+func TestHTTPServiceStopsWhenOneListenerFails(t *testing.T) {
+	s := NewHTTPService(HTTPConfig{
 		HTTPAddr:  "127.0.0.1:0",
 		HTTPSAddr: "127.0.0.1:0",
 	})
-	if err != nil {
+	if err := s.Listen(); err != nil {
 		t.Fatal(err)
 	}
 	s.plain.Close()
 
 	served := make(chan error, 1)
-	go func() { served <- s.Serve(t.Context()) }()
+	go func() { served <- s.Run(t.Context()) }()
 	if err := wait(t, served); err == nil {
 		t.Error("expected an error")
 	}
 	checkClosed(t, s.secure.Addr().String())
 }
 
-func TestListenAddressInUse(t *testing.T) {
+func TestHTTPServiceAddressInUse(t *testing.T) {
 	busy, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -200,12 +199,12 @@ func TestListenAddressInUse(t *testing.T) {
 	}
 	free.Close()
 
-	for name, config := range map[string]Config{
+	for name, config := range map[string]HTTPConfig{
 		"http":  {HTTPAddr: busy.Addr().String(), HTTPSAddr: free.Addr().String()},
 		"https": {HTTPAddr: free.Addr().String(), HTTPSAddr: busy.Addr().String()},
 	} {
 		t.Run(name, func(t *testing.T) {
-			if _, err := Listen(slog.New(slog.DiscardHandler), config); err == nil {
+			if err := NewHTTPService(config).Listen(); err == nil {
 				t.Error("expected an error")
 			}
 			checkClosed(t, free.Addr().String())

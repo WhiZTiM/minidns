@@ -16,7 +16,7 @@ const devHTTPAddr = "127.0.0.1:8778"
 
 func newServeCmd() *cobra.Command {
 	var (
-		config      server.Config
+		config      server.HTTPConfig
 		dev         bool
 		clusterAddr string
 	)
@@ -42,11 +42,14 @@ func newServeCmd() *cobra.Command {
 			defer stop()
 			context.AfterFunc(ctx, stop) // A second signal ends the process without waiting for the shutdown.
 
-			srv, err := server.Listen(logger, config)
-			if err != nil {
+			httpService := server.NewHTTPService(
+				config,
+				server.WithLogger(logger),
+			)
+			if err := httpService.Listen(); err != nil {
 				return err
 			}
-			return srv.Serve(ctx)
+			return httpService.Run(ctx)
 		},
 	}
 	cmd.Flags().StringVar(&config.HTTPAddr, "http-listener", "", "address to serve HTTP on, such as 0.0.0.0:80")
