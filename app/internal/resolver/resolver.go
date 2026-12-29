@@ -44,7 +44,8 @@ func WithProvider(provider Provider) UpstreamOption {
 	return func(u *Upstream) { u.provider = provider }
 }
 
-// WithExchangePolicy sets how queries are sent. The default is [UDPFirst].
+// WithExchangePolicy sets how queries are sent to servers that use [ProtocolPlain]. The default is
+// [UDPFirst].
 func WithExchangePolicy(policy DnsExchangePolicy) UpstreamOption {
 	return func(u *Upstream) { u.policy = policy }
 }
@@ -68,13 +69,13 @@ func (u *Upstream) Lookup(ctx context.Context, hostname string) (*Result, error)
 	if hostname == "" || !dnsutil.IsName(hostname) {
 		return nil, errors.New("invalid hostname")
 	}
-	server := u.provider.NextServer().String()
+	server := u.provider.NextServer()
 
 	result := new(Result)
 	for _, qtype := range []uint16{dns.TypeA, dns.TypeAAAA} {
 		reply, err := u.exchange(ctx, server, hostname, qtype)
 		if err != nil {
-			return nil, fmt.Errorf("look up using %s: %w", server, err)
+			return nil, fmt.Errorf("look up using %s: %w", server.Addr, err)
 		}
 		for _, rr := range reply.Answer {
 			switch rr := rr.(type) {
@@ -91,19 +92,32 @@ func (u *Upstream) Lookup(ctx context.Context, hostname string) (*Result, error)
 		}
 	}
 	if len(result.CNAMEs) == 0 && len(result.Addrs) == 0 {
-		return nil, fmt.Errorf("look up using %s: no addresses found", server)
+		return nil, fmt.Errorf("look up using %s: no addresses found", server.Addr)
 	}
 	return result, nil
 }
 
 // exchange sends one query to server and returns the reply.
-func (u *Upstream) exchange(ctx context.Context, server, hostname string, qtype uint16) (*dns.Msg, error) {
-	reply, err := u.policy(func(network string) (*dns.Msg, error) {
+func (u *Upstream) exchange(ctx context.Context, server UpstreamResolver, hostname string, qtype uint16) (*dns.Msg, error) {
+	newQuery := func() *dns.Msg {
 		query := dns.NewMsg(hostname, qtype)
 		query.UDPSize = udpSize
-		reply, _, err := u.client.Exchange(ctx, query, network, server)
-		return reply, err
-	})
+		return query
+	}
+
+	var reply *dns.Msg
+	var err error
+	switch server.Protocol {
+	case ProtocolPlain:
+		reply, err = u.policy(func(network string) (*dns.Msg, error) {
+			reply, _, err := u.client.Exchange(ctx, newQuery(), network, server.Addr.String())
+			return reply, err
+		})
+	case ProtocolDoT:
+		reply, err = exchangeDoT(ctx, server, newQuery())
+	default:
+		err = fmt.Errorf("unknown protocol %d", server.Protocol)
+	}
 	if err != nil {
 		return nil, err
 	}

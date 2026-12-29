@@ -41,7 +41,9 @@ func startServer(t *testing.T, opts ...UpstreamOption) *Upstream {
 	serve("udp", pc, nil)
 	serve("tcp", nil, ln)
 
-	provider, err := NewStaticProvider(netip.MustParseAddrPort(pc.LocalAddr().String()))
+	provider, err := NewStaticProvider(UpstreamResolver{
+		Addr: netip.MustParseAddrPort(pc.LocalAddr().String()),
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -144,7 +146,7 @@ func TestStaticProvider(t *testing.T) {
 	seen := map[string]bool{}
 	p := DefaultProvider()
 	for range 200 { // The chance of missing either server is 2^-199.
-		seen[p.NextServer().String()] = true
+		seen[p.NextServer().Addr.String()] = true
 	}
 	if len(seen) != 2 || !seen["1.1.1.1:53"] || !seen["8.8.8.8:53"] {
 		t.Errorf("servers chosen = %v, want both 1.1.1.1:53 and 8.8.8.8:53", seen)
