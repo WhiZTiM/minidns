@@ -73,9 +73,14 @@ func (u *Upstream) Lookup(ctx context.Context, hostname string) (*Result, error)
 
 	result := new(Result)
 	for _, qtype := range []uint16{dns.TypeA, dns.TypeAAAA} {
-		reply, err := u.exchange(ctx, server, hostname, qtype)
+		query := dns.NewMsg(hostname, qtype)
+		query.UDPSize = udpSize
+		reply, err := u.exchange(ctx, server, query)
 		if err != nil {
 			return nil, fmt.Errorf("look up using %s: %w", server.Addr, err)
+		}
+		if reply.Rcode != dns.RcodeSuccess {
+			return nil, fmt.Errorf("look up using %s: server replied %s", server.Addr, dnsutil.RcodeToString(reply.Rcode))
 		}
 		for _, rr := range reply.Answer {
 			switch rr := rr.(type) {
@@ -97,12 +102,31 @@ func (u *Upstream) Lookup(ctx context.Context, hostname string) (*Result, error)
 	return result, nil
 }
 
-// exchange sends one query to server and returns the reply.
-func (u *Upstream) exchange(ctx context.Context, server UpstreamResolver, hostname string, qtype uint16) (*dns.Msg, error) {
-	newQuery := func() *dns.Msg {
-		query := dns.NewMsg(hostname, qtype)
-		query.UDPSize = udpSize
-		return query
+// Forward sends a client's query to one server and returns the reply, whatever its response code. The query
+// must have exactly one question.
+func (u *Upstream) Forward(ctx context.Context, query *dns.Msg) (*dns.Msg, error) {
+	forwarded := &dns.Msg{Question: query.Question}
+	forwarded.RecursionDesired = query.RecursionDesired
+	forwarded.CheckingDisabled = query.CheckingDisabled
+	forwarded.AuthenticatedData = query.AuthenticatedData
+	forwarded.Security = query.Security
+	forwarded.UDPSize = udpSize
+
+	server := u.provider.NextServer()
+	reply, err := u.exchange(ctx, server, forwarded)
+	if err != nil {
+		return nil, fmt.Errorf("forward to %s: %w", server.Addr, err)
+	}
+	return reply, nil
+}
+
+// exchange sends query to server, with a new ID for each attempt, and returns the reply.
+func (u *Upstream) exchange(ctx context.Context, server UpstreamResolver, query *dns.Msg) (*dns.Msg, error) {
+	newAttempt := func() *dns.Msg {
+		attempt := query.Copy()
+		attempt.ID = dns.ID()
+		attempt.Data = nil
+		return attempt
 	}
 
 	var reply *dns.Msg
@@ -110,19 +134,29 @@ func (u *Upstream) exchange(ctx context.Context, server UpstreamResolver, hostna
 	switch server.Protocol {
 	case ProtocolPlain:
 		reply, err = u.policy(func(network string) (*dns.Msg, error) {
-			reply, _, err := u.client.Exchange(ctx, newQuery(), network, server.Addr.String())
+			reply, _, err := u.client.Exchange(ctx, newAttempt(), network, server.Addr.String())
 			return reply, err
 		})
 	case ProtocolDoT:
-		reply, err = exchangeDoT(ctx, server, newQuery())
+		reply, err = exchangeDoT(ctx, server, newAttempt())
 	default:
 		err = fmt.Errorf("unknown protocol %d", server.Protocol)
 	}
 	if err != nil {
 		return nil, err
 	}
-	if reply.Rcode != dns.RcodeSuccess {
-		return nil, fmt.Errorf("server replied %s", dnsutil.RcodeToString(reply.Rcode))
+	if !isSameQuestion(query, reply) {
+		return nil, errors.New("reply is for a different question")
 	}
 	return reply, nil
+}
+
+func isSameQuestion(query, reply *dns.Msg) bool {
+	if len(query.Question) != 1 || len(reply.Question) != 1 {
+		return false
+	}
+	asked, answered := query.Question[0], reply.Question[0]
+	return dns.RRToType(asked) == dns.RRToType(answered) &&
+		asked.Header().Class == answered.Header().Class &&
+		dnsutil.Canonical(asked.Header().Name) == dnsutil.Canonical(answered.Header().Name)
 }

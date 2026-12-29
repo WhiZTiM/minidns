@@ -26,12 +26,18 @@ go run ./cmd/minidns lookup example.com
 go run ./cmd/minidns lookup --dot example.com
 ```
 
-`minidns serve` runs the server until it gets SIGINT or SIGTERM. For now it only answers `GET /healthz`. Pass
-`--http-listener`, `--https-listener` or both. With `--dev` and neither of them, it serves HTTP on
-`127.0.0.1:8778`. HTTPS uses a self-signed certificate that is generated at each start.
+`minidns serve` runs the server until it gets SIGINT or SIGTERM. Pass at least one listener:
+
+- `--dns-listener` answers DNS queries over UDP and TCP by forwarding them to public resolvers. There is no
+  cache, blocking or rate limit yet, so don't make it reachable from the internet.
+- `--http-listener` and `--https-listener` only answer `GET /healthz` for now.
+
+With `--dev`, DNS defaults to `127.0.0.1:8753`, and HTTP to `127.0.0.1:8778` if neither HTTP flag is given.
+On macOS, use `0.0.0.0` rather than `[::]` for DNS, or IPv4 clients get no replies over UDP.
 `--cluster-listener` is a placeholder and does nothing yet.
 
 ```sh
 go run ./cmd/minidns serve --dev
 go run ./cmd/minidns serve --http-listener 0.0.0.0:80 --https-listener 0.0.0.0:443
+go run ./cmd/minidns serve --dns-listener 0.0.0.0:53
 ```
