@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Setup 1: join an existing cluster</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#FBFBF9}
+a{color:#1B1D1C;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;text-decoration-color:#85857F}
+a:hover{text-decoration-color:#1B1D1C;text-decoration-thickness:2px}
+a.q,a.n,a.b,a.bp{text-decoration:none}
+a.q:hover{text-decoration:underline;text-decoration-thickness:1px}
+.n:hover,.b:hover,.r:hover>*{background-color:#E6E6E0}
+.b:active{background-color:#C2C2BB}
+.bp:hover{opacity:.86}
+:focus-visible{outline:2px solid #3B48C4;outline-offset:2px;border-radius:4px}
+input{color-scheme:light}
+input::placeholder{color:#686C69;opacity:1}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip}
+</style>
+</helmet>
+<div style="position: relative; min-height: 100vh; background: #FBFBF9; color: #1B1D1C; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size: 14px; line-height: 20px; -webkit-font-smoothing: antialiased; box-sizing: border-box; padding: 48px 32px 64px; display: flex; flex-direction: column; align-items: center; gap: 32px"><div style="font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace; font-size: 15px; line-height: 20px; font-weight: 700; letter-spacing: -0.01em">minidns.</div><main style="box-sizing: border-box; width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 24px"><div style="display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px 24px"><div style="min-width: 0"><h1 style="margin: 0; font-size: 22px; line-height: 28px; font-weight: 600; letter-spacing: -0.01em">Join an existing cluster</h1><p style="margin: 4px 0 0; font-size: 14px; line-height: 20px; color: #4F5351; text-wrap: pretty; max-width: 640px">This machine becomes one more node of your cluster. It needs no user of its own: it takes over the cluster’s users and settings.</p></div></div><div style="display: flex; flex-direction: column; gap: 8px"><div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; line-height: 18px; font-weight: 600">Address of this node</span><div style="box-sizing: border-box; min-height: 36px; display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; padding: 0 0 0 10px; border: 1px solid #C2C2BB; border-radius: 6px"><code style="min-width: 0; padding: 7px 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace; font-size: 13px; line-height: 20px; overflow-wrap: anywhere">192.0.2.5</code><button type="button" class="b" aria-label="Copy" style="box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 0; background: transparent; color: #1B1D1C; font: inherit; border-radius: 6px; cursor: pointer; text-decoration: none; white-space: nowrap; flex: none; width: 34px; height: 34px"><svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"></rect><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"></path></svg></button></div></div><p style="margin: 0; font-size: 14px; line-height: 20px; color: #4F5351; text-wrap: pretty; max-width: 640px">On a node of your cluster, open Cluster, choose “Add node” and type this address.</p></div><ol style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px"><li style="display: flex; align-items: flex-start; gap: 10px; color: #1B1D1C; font-weight: 400"><span style="display: inline-flex; align-items: center; height: 20px"><span style="display: inline-flex; color: #1B7F47"><svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M3.5 8.5l3 3 6-7"></path></svg></span></span><div style="min-width: 0">Setup code accepted</div><span style="margin-left: auto; padding-left: 16px; font-size: 13px; font-weight: 400; color: #4F5351; white-space: nowrap">Done</span></li><li style="display: flex; align-items: flex-start; gap: 10px; color: #1B1D1C; font-weight: 600"><span style="display: inline-flex; align-items: center; height: 20px"><span style="display: inline-flex; width: 14px; justify-content: center"><span style="width: 6px; height: 6px; border-radius: 3px; background: #1B1D1C"></span></span></span><div style="min-width: 0">Waiting for your cluster to add this node<div style="font-size: 13px; line-height: 18px; font-weight: 400; color: #4F5351; text-wrap: pretty">For 15 minutes, until 14:13. After that, start again from this page.</div></div><span style="margin-left: auto; padding-left: 16px; font-size: 13px; font-weight: 400; color: #4F5351; white-space: nowrap">Now</span></li><li style="display: flex; align-items: flex-start; gap: 10px; color: #686C69; font-weight: 400"><span style="display: inline-flex; align-items: center; height: 20px"><span style="display: inline-flex; width: 14px"></span></span><div style="min-width: 0">Copy the settings and users of the cluster</div></li></ol><p style="margin: 0; font-size: 13px; line-height: 18px; color: #4F5351; text-wrap: pretty; max-width: 640px"><a href="light-setup-1.dc.html">Set up a new server instead</a></p></main></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":550}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

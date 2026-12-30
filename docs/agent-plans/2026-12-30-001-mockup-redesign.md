@@ -1,8 +1,8 @@
 # Bring the other mockups to the new dashboard design
 
-Status: in progress. The owner asked on 2026-12-30 for all mockups to be redrawn. The shared parts are
-first. The wireframes and the RFCs stay as they are until the owner decides on them. The other
-questions below follow the recommended answers for now.
+Status: done. All mockups were redrawn on 2026-12-30, and [pictures of them](0009-screenshots/README.md)
+were added. The wireframes and the RFCs were left as they are: the owner still has to decide on them.
+The questions below were answered as recommended for now. The rest of this file is the plan as written.
 
 The dashboard mockups in [0009](0009/index.html) have a new design, described in its
 [specification](0009/mockups/light-dashboard-specification.dc.html). The other 28 screens of each
