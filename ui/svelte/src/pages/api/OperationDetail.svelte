@@ -5,6 +5,7 @@
   import { resolve, type Description, type Media } from './description'
   import Field from './Field.svelte'
   import Markdown from './Markdown.svelte'
+  import Method from './Method.svelte'
   import {
     describeSecurity,
     getParameterKey,
@@ -43,7 +44,7 @@
   {/each}
 {/snippet}
 
-<p><code><strong>{operation.method}</strong> {description.servers?.[0]?.url}{operation.path}</code></p>
+<p><code><Method method={operation.method} /> {description.servers?.[0]?.url}{operation.path}</code></p>
 {#if operation.isPlanned}<p class="secondary">The server does not have this yet.</p>{/if}
 {#if operation.operation.description}
   <div class="lines"><Markdown text={operation.operation.description} /></div>

@@ -37,6 +37,12 @@
   --accent-hover: light-dark(#dfe2f7, #2b2f4e);
   --accent-line: light-dark(#a9b0e2, #4d5591);
 
+  /* With those above, the labels of the methods in the API reference. */
+  --ok-text: light-dark(#176b3c, #6fd39a);
+  --ok-tint: light-dark(#e6f3ea, #1a2c22);
+  --warn-text: light-dark(#8a4b00, #edb75c);
+  --warn-tint: light-dark(#faefdc, #30271a);
+
   --bar-cache: light-dark(#454a48, #c2c6c3);
   --bar-upstream: light-dark(#8b908d, #6c726f);
   --bar-answered: light-dark(#5f6462, #7f8582);

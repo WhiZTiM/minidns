@@ -11,6 +11,7 @@
   import TextField from '../../ui/TextField.svelte'
   import { findUnsupported } from './description'
   import Markdown from './Markdown.svelte'
+  import Method from './Method.svelte'
   import OperationDetail from './OperationDetail.svelte'
   import { groupOperations, isFound, listOperations, type ListedOperation, type OperationGroup } from './operations'
 
@@ -43,7 +44,7 @@
   }
 </script>
 
-{#snippet address({ method, path }: ListedOperation)}<code><strong>{method}</strong> {path}</code>{/snippet}
+{#snippet address({ method, path }: ListedOperation)}<code><Method {method} /> {path}</code>{/snippet}
 {#snippet summary({ summary, isPlanned }: ListedOperation)}
   {summary}{#if isPlanned}<span class="caption">, planned</span>{/if}
 {/snippet}
@@ -61,7 +62,7 @@
   <LoadingRows waitingFor="the server" />
 {:else}
   <div class="stack">
-    <div class="lines about">
+    <div class="lines">
       {#if description.info.description}<Markdown text={description.info.description} />{/if}
       <p class="secondary">
         Version {description.info.version}{#if description.info.license}, licence {description.info.license.name}{/if}.
@@ -122,10 +123,6 @@
 {/if}
 
 <style>
-  .about {
-    max-width: 640px;
-  }
-
   .search {
     max-width: 360px;
   }
