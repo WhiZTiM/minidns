@@ -15,7 +15,7 @@ const (
 
 // ListStats counts what was found in one list.
 type ListStats struct {
-	Subscription uint16
+	Subscription SubscriptionID
 	Names        int // accepted, duplicates included
 	Duplicates   int // repeats of a name within this list
 	Unsupported  int // browser rules that DNS cannot express

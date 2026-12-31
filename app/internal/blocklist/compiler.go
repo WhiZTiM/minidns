@@ -20,7 +20,7 @@ const (
 
 // ListSource is one list to compile.
 type ListSource struct {
-	Subscription uint16
+	Subscription SubscriptionID
 	// Open returns the list, plain or compressed with gzip. Only one list is open at a time, and it is
 	// read once, from start to end.
 	Open func() (io.ReadCloser, error)
@@ -89,12 +89,12 @@ func compile(ctx context.Context, path string, kind dbKind, seed [16]byte, lists
 	defer sorter.close()
 	c := listCompiler{kind: kind, seed: seed, options: options, sorter: sorter}
 	result := CompileResult{Lists: make([]ListStats, len(lists))}
-	subscriptions := make([]uint16, len(lists))
+	subscriptions := make([]SubscriptionID, len(lists))
 	for i, list := range lists {
 		subscriptions[i] = list.Subscription
 		result.Lists[i].Subscription = list.Subscription
 		if err := c.readList(ctx, uint16(i), list, &result.Lists[i]); err != nil {
-			return CompileResult{}, fmt.Errorf("compile list of subscription %d: %w", list.Subscription, err)
+			return CompileResult{}, fmt.Errorf("compile list of subscription %s: %w", list.Subscription, err)
 		}
 	}
 	if err := sorter.finish(); err != nil {

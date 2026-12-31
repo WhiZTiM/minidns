@@ -564,7 +564,6 @@ CREATE TABLE routing_rule (
 );
 CREATE TABLE list_subscription (
   url TEXT PRIMARY KEY,
-  seq INTEGER NOT NULL UNIQUE,          -- small integer used in the compiled blocklist
   name TEXT NOT NULL,
   kind TEXT NOT NULL,                   -- block or allow
   enabled INTEGER NOT NULL,

@@ -16,7 +16,7 @@ const testListedName = "ads.example.com"
 // testBdb describes a database file without entries.
 type testBdb struct {
 	kind          dbKind
-	subscriptions []uint16
+	subscriptions []SubscriptionID
 	setCount      uint32 // written to the header, normally len(sets)
 	sets          [][]uint16
 	lastSetExtra  uint32 // added to the last end offset, to damage it
@@ -25,7 +25,7 @@ type testBdb struct {
 func newTestBdb() testBdb {
 	return testBdb{
 		kind:          dbKindBlocklist,
-		subscriptions: []uint16{10, 20, 30},
+		subscriptions: []SubscriptionID{testSubscription(10), testSubscription(20), testSubscription(30)},
 		setCount:      2,
 		sets:          [][]uint16{{1}, {0, 2}},
 	}
@@ -44,7 +44,7 @@ func (db testBdb) encode(t *testing.T) []byte {
 	buf = append(buf, bdbMagicVersion[:]...)
 	buf = binary.BigEndian.AppendUint32(buf, 1)     // entryCount
 	buf = binary.BigEndian.AppendUint32(buf, 1<<16) // bucketCount
-	indexOffset := 64 + len(seed) + len(filter.Bytes()) + len(db.subscriptions)*2 + len(db.sets)*4
+	indexOffset := 64 + len(seed) + len(filter.Bytes()) + len(db.subscriptions)*16 + len(db.sets)*4
 	for _, set := range db.sets {
 		indexOffset += len(set) * 2
 	}
@@ -58,7 +58,7 @@ func (db testBdb) encode(t *testing.T) []byte {
 	buf = append(buf, seed...)
 	buf = append(buf, filter.Bytes()...)
 	for _, subscription := range db.subscriptions {
-		buf = binary.BigEndian.AppendUint16(buf, subscription)
+		buf = append(buf, subscription[:]...)
 	}
 	end := uint32(len(buf) + len(db.sets)*4)
 	for i, set := range db.sets {
@@ -107,8 +107,8 @@ func TestBdbReaderReadsDatabase(t *testing.T) {
 
 func TestBdbReaderReadsManySubscriptions(t *testing.T) {
 	db := newTestBdb()
-	db.subscriptions = make([]uint16, 40_000) // 80,000 bytes, more than a uint16 can count
-	db.subscriptions[39_999] = 7
+	db.subscriptions = make([]SubscriptionID, 40_000) // 640,000 bytes, more than a uint16 can count
+	db.subscriptions[39_999] = testSubscription(7)
 	r, err := newBdbReader(bytes.NewReader(db.encode(t)))
 	if err != nil {
 		t.Fatal(err)

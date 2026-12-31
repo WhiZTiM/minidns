@@ -15,18 +15,21 @@ import (
 var bucketBuffers = sync.Pool{New: func() any { return new([]byte) }}
 
 type blocklistLookupResult struct {
-	name         string    // the listed name: the one looked up, or a parent of it
-	blockRule    BlockRule // how it is listed
-	subscription uint16    // the first list with the name that applies to the client
+	name      string    // the listed name: the one looked up, or a parent of it
+	blockRule BlockRule // how it is listed
+	list      uint16    // the first list with the name that applies to the client, as an index of subscriptionList
 }
 
 // lookup finds name in the database, or else its closest parent that is listed with its subdomains. Lists
 // for which appliesToClient returns false are ignored. If it is nil, every list applies. It is safe for
 // concurrent use.
 //
+// Lists are given as indexes of subscriptionList. Match that to the configured subscriptions once, after
+// opening the database, and return false for a list that is no longer configured.
+//
 // If a bucket cannot be read, lookup still tries the parents, and returns the error only if none is found.
 // The caller should then treat name as not listed, so that a bad disk does not stop DNS.
-func (r *bdbReader) lookup(name string, appliesToClient func(subscription uint16) bool) (result blocklistLookupResult, found bool, err error) {
+func (r *bdbReader) lookup(name string, appliesToClient func(list uint16) bool) (result blocklistLookupResult, found bool, err error) {
 	name = strings.ToLower(strings.TrimSuffix(name, "."))
 	for isParent := false; name != ""; isParent = true {
 		candidate, found, candidateErr := r.lookupOne(name, isParent, appliesToClient)
@@ -77,9 +80,8 @@ func (r *bdbReader) lookupOne(name string, isParent bool, appliesToClient func(u
 			return blocklistLookupResult{}, false, fmt.Errorf("bucket %d refers to the missing set %d", hash>>48, set)
 		}
 		for _, list := range r.bodyBase.uniqueSetList[set] {
-			subscription := r.bodyBase.subscriptionList[list]
-			if appliesToClient == nil || appliesToClient(subscription) {
-				return blocklistLookupResult{name: name, blockRule: rule, subscription: subscription}, true, nil
+			if appliesToClient == nil || appliesToClient(list) {
+				return blocklistLookupResult{name: name, blockRule: rule, list: list}, true, nil
 			}
 		}
 	}

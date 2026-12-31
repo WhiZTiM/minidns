@@ -22,8 +22,14 @@ import (
 
 var testSeed = [16]byte([]byte("0123456789abcdef"))
 
+// testSubscription returns an ID that holds number, for readable tests.
+func testSubscription(number uint16) (id SubscriptionID) {
+	binary.BigEndian.PutUint16(id[subscriptionIDSize-2:], number)
+	return id
+}
+
 func textSource(subscription uint16, list string) ListSource {
-	return ListSource{Subscription: subscription, Open: func() (io.ReadCloser, error) {
+	return ListSource{Subscription: testSubscription(subscription), Open: func() (io.ReadCloser, error) {
 		return io.NopCloser(strings.NewReader(list)), nil
 	}}
 }
@@ -39,7 +45,7 @@ func keyOf(name string) nameKey {
 	return nameKey{hashing.SipHash24(testSeed, parent), includeSubdomains}
 }
 
-// decodeCompiled checks all of a compiled file, and returns the subscriptions of each name in it. It
+// decodeCompiled checks all of a compiled file, and returns the [testSubscription] numbers of each name. It
 // shares no code with the writer.
 func decodeCompiled(t *testing.T, data []byte) map[nameKey][]uint16 {
 	t.Helper()
@@ -83,7 +89,8 @@ func decodeCompiled(t *testing.T, data []byte) map[nameKey][]uint16 {
 			entries++
 			key := nameKey{uint64(bucket)<<48 | entry>>16, entry&0x8000 != 0}
 			for _, list := range r.bodyBase.uniqueSetList[entry&0x7fff] {
-				names[key] = append(names[key], r.bodyBase.subscriptionList[list])
+				id := r.bodyBase.subscriptionList[list]
+				names[key] = append(names[key], binary.BigEndian.Uint16(id[subscriptionIDSize-2:]))
 			}
 			if !r.bodyBase.bloomFilter.TestHash(key.hash) {
 				t.Fatal("a name is missing from the filter")
@@ -290,7 +297,8 @@ func TestWriterWithoutRoomForSets(t *testing.T) {
 			t.Fatal(err)
 		}
 		path := filepath.Join(t.TempDir(), "block.db")
-		writer := bdbWriter{seed: testSeed, kind: dbKindBlocklist, subscriptions: []uint16{10, 11, 12},
+		subscriptions := []SubscriptionID{testSubscription(10), testSubscription(11), testSubscription(12)}
+		writer := bdbWriter{seed: testSeed, kind: dbKindBlocklist, subscriptions: subscriptions,
 			sorter: sorter, sets: newUniqueSets(3, maxBytes)}
 		if err := replaceFile(path, func(f *os.File) error { return writer.write(t.Context(), f) }); err != nil {
 			t.Fatal(err)

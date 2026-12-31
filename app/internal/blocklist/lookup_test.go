@@ -28,7 +28,7 @@ func TestLookup(t *testing.T) {
 	}, CompileOptions{})
 	r := openForTest(t, data)
 	only := func(wanted uint16) func(uint16) bool {
-		return func(subscription uint16) bool { return subscription == wanted }
+		return func(list uint16) bool { return list == wanted }
 	}
 
 	for _, tc := range []struct {
@@ -36,22 +36,22 @@ func TestLookup(t *testing.T) {
 		applies func(uint16) bool
 		want    blocklistLookupResult // no name if not found
 	}{
-		{"exact.example.com", nil, blocklistLookupResult{"exact.example.com", BlockRuleExact, 10}},
-		{"Exact.EXAMPLE.com.", nil, blocklistLookupResult{"exact.example.com", BlockRuleExact, 10}},
+		{"exact.example.com", nil, blocklistLookupResult{"exact.example.com", BlockRuleExact, 0}},
+		{"Exact.EXAMPLE.com.", nil, blocklistLookupResult{"exact.example.com", BlockRuleExact, 0}},
 		{"www.exact.example.com", nil, blocklistLookupResult{}},
-		{"tree.example.com", nil, blocklistLookupResult{"tree.example.com", BlockRuleAllSubdomains, 20}},
-		{"a.b.tree.example.com", nil, blocklistLookupResult{"tree.example.com", BlockRuleAllSubdomains, 20}},
-		{"a.deep.tree.example.com", nil, blocklistLookupResult{"deep.tree.example.com", BlockRuleAllSubdomains, 30}},
+		{"tree.example.com", nil, blocklistLookupResult{"tree.example.com", BlockRuleAllSubdomains, 1}},
+		{"a.b.tree.example.com", nil, blocklistLookupResult{"tree.example.com", BlockRuleAllSubdomains, 1}},
+		{"a.deep.tree.example.com", nil, blocklistLookupResult{"deep.tree.example.com", BlockRuleAllSubdomains, 2}},
 		{"notexample.net", nil, blocklistLookupResult{}},
 		{"example.com", nil, blocklistLookupResult{}},
 		{"com", nil, blocklistLookupResult{}},
 		{"", nil, blocklistLookupResult{}},
 		{".", nil, blocklistLookupResult{}},
 		// Lists that do not apply are passed over, for another entry, another list or a parent.
-		{"both.example.com", only(20), blocklistLookupResult{"both.example.com", BlockRuleAllSubdomains, 20}},
-		{"shared.example.com", only(20), blocklistLookupResult{"shared.example.com", BlockRuleExact, 20}},
-		{"a.deep.tree.example.com", only(20), blocklistLookupResult{"tree.example.com", BlockRuleAllSubdomains, 20}},
-		{"exact.example.com", only(20), blocklistLookupResult{}},
+		{"both.example.com", only(1), blocklistLookupResult{"both.example.com", BlockRuleAllSubdomains, 1}},
+		{"shared.example.com", only(1), blocklistLookupResult{"shared.example.com", BlockRuleExact, 1}},
+		{"a.deep.tree.example.com", only(1), blocklistLookupResult{"tree.example.com", BlockRuleAllSubdomains, 1}},
+		{"exact.example.com", only(1), blocklistLookupResult{}},
 	} {
 		got, found, err := r.lookup(tc.name, tc.applies)
 		if err != nil || got != tc.want || found != (tc.want.name != "") {
@@ -109,7 +109,7 @@ func TestLookupMatchesLists(t *testing.T) {
 			random := rand.New(rand.NewPCG(5, worker))
 			for range 10_000 {
 				name, wanted := randomName(random), uint16(random.IntN(4))
-				_, found, err := r.lookup(name, func(subscription uint16) bool { return subscription == wanted })
+				_, found, err := r.lookup(name, func(list uint16) bool { return list == wanted })
 				if want := isListed(name, wanted); err != nil || found != want {
 					t.Errorf("%s on list %d: got %t, %v; want %t", name, wanted, found, err, want)
 					return

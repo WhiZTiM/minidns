@@ -99,7 +99,7 @@ func (u *uniqueSets) add(lists []uint16) bool {
 type bdbWriter struct {
 	seed          [16]byte
 	kind          dbKind
-	subscriptions []uint16
+	subscriptions []SubscriptionID
 	sorter        *recordSorter
 	sets          *uniqueSets
 
@@ -169,7 +169,7 @@ func (w *bdbWriter) measure(ctx context.Context) error {
 		return err
 	}
 	subscriptionsOffset := int64(bdbHeaderSize + len(w.seed) + len(w.filter.Bytes()))
-	w.setsOffset = subscriptionsOffset + int64(len(w.subscriptions))*2
+	w.setsOffset = subscriptionsOffset + int64(len(w.subscriptions))*subscriptionIDSize
 	w.indexOffset = w.setsOffset + int64(w.sets.count())*4 + int64(w.sets.memberCount())*2
 	w.bucketsOffset = w.indexOffset + bdbBucketIndexSize + bdbChecksumSize
 	w.fileSize = w.bucketsOffset
@@ -263,7 +263,7 @@ func (w *bdbWriter) encodeHeader() []byte {
 func (w *bdbWriter) encodeSubscriptions() []byte {
 	var buf []byte
 	for _, subscription := range w.subscriptions {
-		buf = binary.BigEndian.AppendUint16(buf, subscription)
+		buf = append(buf, subscription[:]...)
 	}
 	return buf
 }

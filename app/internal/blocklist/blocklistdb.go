@@ -102,7 +102,7 @@ type bdbBodyRaw struct {
 	bloomFilter []byte
 
 	// subscriptionList <subscription-list> segment, its size is determined by bdbHeader.subscriptionListCount
-	subscriptionList []uint16
+	subscriptionList []SubscriptionID
 
 	// uniqueSetList <uniqueSet-list> segment
 	// specifies the offset from the end of <uniqueSet-list> onwards
@@ -116,7 +116,7 @@ type bdbBodyDeserialized struct {
 	bloomFilter *hashing.BloomFilter
 
 	// subscriptionList <subscription-list> segment, its size is determined by bdbHeader.subscriptionListCount
-	subscriptionList []uint16
+	subscriptionList []SubscriptionID
 
 	// uniqueSetList <uniqueSet-list> segment
 	// specifies the offset from the end of <uniqueSet-list> onwards
@@ -286,16 +286,16 @@ func (r *bdbReader) parseBody() (err error) {
 	localBuffer := make([]byte, 128)
 
 	// 04. Subscription list
-	// first need to ensure space for r.header.subscriptionListCount * sizeOf(uint16)
-	localBuffer = resizeBuffer(localBuffer, int(r.header.subscriptionListCount)*2)
+	// first need to ensure space for r.header.subscriptionListCount * subscriptionIDSize
+	localBuffer = resizeBuffer(localBuffer, int(r.header.subscriptionListCount)*subscriptionIDSize)
 	if err := r.readAt(localBuffer, offset); err != nil {
 		return fmt.Errorf("failed to read <subscription-list>: %w", err)
 	}
 	offset += int64(len(localBuffer))
 
-	r.bodyBase.subscriptionList = make([]uint16, r.header.subscriptionListCount)
+	r.bodyBase.subscriptionList = make([]SubscriptionID, r.header.subscriptionListCount)
 	for i, _ := range r.bodyBase.subscriptionList {
-		r.bodyBase.subscriptionList[i] = binary.BigEndian.Uint16(localBuffer[i*2:])
+		copy(r.bodyBase.subscriptionList[i][:], localBuffer[i*subscriptionIDSize:])
 	}
 
 	// 05. Unique Set list

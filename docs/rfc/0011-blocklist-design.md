@@ -156,7 +156,7 @@ file. They have 4 bytes, so a file cannot exceed 4 GiB. All checksums are CRC-32
 | --- | --- |
 | Hash key | 16 bytes |
 | Filter | A Bloom filter with 7 probes and at least 10 bits for each name |
-| Lists | 2 bytes for each list: the number of its subscription. The position is the list number, from 0 |
+| Lists | 16 bytes for each list: the start of the SHA-256 hash of its URL. The position is the list number, from 0 |
 | Set ends | 4 bytes for each set: the offset where its members end. The first set starts after this section, and each other one where the previous one ends |
 | Set members | 2 bytes for each: a list number |
 | Bucket index | 65,537 offsets of 4 bytes. Bucket *n* is from offset *n* up to offset *n* + 1, and the last offset is the size of the file |
@@ -175,6 +175,11 @@ flowchart LR
 The header and body checksums are checked when the file is opened, with its length. The checksum of a bucket
 is checked when it is read, so damage that appears later is caught as well. There is none for the whole file,
 because every byte is covered already.
+
+**Subscriptions.** The hash of the URL leads from a list to its subscription, so the configuration needs no
+number for it that could be used again for another list. The hashes are matched to the subscriptions once,
+when the file is opened, and queries then use the list number. A list whose hash matches none, because it was
+deleted or its URL changed, is ignored until the next compile.
 
 **Buckets.** The top 16 bits of the hash select one of 65,536 buckets. With two million names a bucket
 holds about 30 entries, which is about 250 bytes. The number of buckets is fixed, and only their sizes vary.
@@ -320,6 +325,8 @@ never affects the other lists.
   compile everything again.
 - **A setting on each list to include subdomains.** It would help with lists of plain names that mean it.
   Pi-hole's list table has none. It can be added later without changing the format.
+- **A small number for each subscription, kept in `config.db`.** 2 bytes instead of 16 for each list, but the
+  number must never be used again, even after the database is restored.
 - **A set of lists as a bit mask in each entry.** Limits the number of lists to the width of the mask
   and wastes space when most names are on one list.
 
@@ -328,15 +335,11 @@ never affects the other lists.
 1. Should `auto` choose `file` below a fixed amount of system memory, or only when the blocklist
    exceeds its budget?
 2. `file` mode has not been measured on an SD card, or on a Raspberry Pi.
-3. How is a subscription identified in the compiled file? The file has a 2-byte number and
-   [0010](0010-dns-engine.md) a `seq`, but the [schema draft](../../app/sql-schema.sql) has only the URL. A
-   number that is used again after a list is deleted must not lead to the wrong list. A hash of the URL
-   would avoid that.
-4. Should `@@||example.com^` inside a blocklist be honoured as an exception, as AdGuard Home does?
+3. Should `@@||example.com^` inside a blocklist be honoured as an exception, as AdGuard Home does?
    Pi-hole counts it as invalid, and this RFC follows Pi-hole.
-5. Is one global compiled file right, or one per list so that a single list can be updated without
+4. Is one global compiled file right, or one per list so that a single list can be updated without
    recompiling the rest? One file gives deduplication and one lookup per name.
-6. Regular-expression lists, which Pi-hole supports, are not covered.
+5. Regular-expression lists, which Pi-hole supports, are not covered.
 
 [ftl]: https://github.com/pi-hole/FTL/blob/master/src/database/gravity-db.c
 [agh-syntax]: https://github.com/AdguardTeam/KnowledgeBaseDNS/blob/master/docs/general/dns-filtering-syntax.md
