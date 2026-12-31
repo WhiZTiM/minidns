@@ -177,7 +177,11 @@
   <Dialog
     title={oneSide ? `Discard ${formatNames(lost)} version of ${items}?` : `Discard the other version of ${items}?`}
     nameToType={oneSide ? merge.sides.find((side) => side !== oneSide)!.node : 'discard'}
-    action={{ text: oneSide ? `Discard ${formatNames(lost)} version` : 'Discard the other versions', onChoose: keep }}
+    action={{
+      text: oneSide ? `Discard ${formatNames(lost)} version` : 'Discard the other versions',
+      kind: 'danger',
+      onChoose: keep,
+    }}
     onCancel={cancel}
     {error}
   >

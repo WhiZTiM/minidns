@@ -361,6 +361,10 @@ no clipboard, and minidns is often opened without it, so the button then selects
 - Text that takes more than one line is centred. Buttons in `.wide-buttons` stand below each other on a phone when
   they do not fit beside each other.
 - `type` is `button` unless given. `link` is for "Edit", "Remove" and "Try again".
+- `kind="danger"` is red, for what deletes something or takes it away from someone and has no Undo: light red where
+  it opens the question, and solid (`primary`) in the question itself. "Remove name" has an Undo and stays plain.
+- `kind="accent"` is blue, the colour of what was blocked, for a special action: at most one on a page. Today that is
+  "Pause ad blocking?", which becomes the solid "Resume ad blocking".
 - A disabled button uses `aria-disabled` and ignores clicks, so it keeps the focus and its reason can be
   read (`aria-describedby`). An action the role never has is left out by the page.
 - There is no busy state: the page disables the button and says "Saving…" beside it.

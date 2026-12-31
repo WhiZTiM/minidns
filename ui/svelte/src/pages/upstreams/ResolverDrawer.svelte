@@ -90,7 +90,7 @@
     {isReadOnly}
     onSubmit={save}
     onCancel={onClose}
-    other={resolver && { text: 'Delete resolver', onChoose: () => (isDeleting = true) }}
+    other={resolver && { text: 'Delete resolver', kind: 'danger', onChoose: () => (isDeleting = true) }}
   >
     <TextField
       label="Name"

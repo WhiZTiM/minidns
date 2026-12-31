@@ -67,6 +67,7 @@
     {#if action}
       <Button
         look={actionLook ?? 'primary'}
+        kind={action.kind}
         href={action.href}
         disabled={isNameMissing || !!action.disabled}
         aria-describedby={typeof action.disabled === 'string' ? `${id}-reason` : undefined}

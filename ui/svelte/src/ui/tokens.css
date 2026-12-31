@@ -25,6 +25,17 @@
   --mark-blocked: light-dark(#3b48c4, #96a0ff);
   --focus: var(--mark-blocked);
 
+  /* The button for what deletes something, and the one for a special action. In a primary button the mark is behind
+     the words. */
+  --danger-text: light-dark(#b02a17, #ff9c8c);
+  --danger-tint: light-dark(#fbeeea, #2f1f1c);
+  --danger-hover: light-dark(#f6dfd9, #402722);
+  --danger-line: light-dark(#dba99f, #7a463c);
+  --accent-text: light-dark(#3340b4, #aab2ff);
+  --accent-tint: light-dark(#eeeffb, #20233a);
+  --accent-hover: light-dark(#dfe2f7, #2b2f4e);
+  --accent-line: light-dark(#a9b0e2, #4d5591);
+
   --bar-cache: light-dark(#454a48, #c2c6c3);
   --bar-upstream: light-dark(#8b908d, #6c726f);
   --bar-answered: light-dark(#5f6462, #7f8582);

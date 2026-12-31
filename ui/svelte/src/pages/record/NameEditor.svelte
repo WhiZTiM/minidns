@@ -289,7 +289,7 @@
       onSubmit={submit}
       onCancel={onClose}
       disabled={isLocked && 'Choose which version to keep first.'}
-      other={base && { text: 'Delete name', disabled: isLocked, onChoose: () => (isDeleting = true) }}
+      other={base && { text: 'Delete name', kind: 'danger', disabled: isLocked, onChoose: () => (isDeleting = true) }}
       save={save ?? (base && hasChanges ? { kind: 'changed' } : undefined)}
       summary={isLocked ? undefined : summary}
     >
@@ -348,7 +348,7 @@
 {#if isDeleting}
   <Dialog
     title="Delete {name}?"
-    action={{ text: 'Delete name', onChoose: remove }}
+    action={{ text: 'Delete name', kind: 'danger', onChoose: remove }}
     error={deleteError}
     onCancel={() => (isDeleting = false)}
   >

@@ -70,7 +70,7 @@
       save={name === 'TV telemetry' ? undefined : { kind: 'changed' }}
       onSubmit={close}
       onCancel={close}
-      other={{ text: 'Delete list', onChoose: () => (isDeleting = true) }}
+      other={{ text: 'Delete list', kind: 'danger', onChoose: () => (isDeleting = true) }}
     >
       <TextField label="Name" bind:value={name} />
       <Select
@@ -99,7 +99,7 @@
 {#if isDeleting}
   <Dialog
     title="Delete TV telemetry?"
-    action={{ text: 'Delete list', onChoose: deleteList }}
+    action={{ text: 'Delete list', kind: 'danger', onChoose: deleteList }}
     onCancel={() => (isDeleting = false)}
   >
     <p>Its names are no longer blocked.</p>
@@ -107,7 +107,11 @@
 {/if}
 
 {#if shown === 'delete'}
-  <Dialog title="Delete printer.home.example.com?" action={{ text: 'Delete name', onChoose: close }} onCancel={close}>
+  <Dialog
+    title="Delete printer.home.example.com?"
+    action={{ text: 'Delete name', kind: 'danger', onChoose: close }}
+    onCancel={close}
+  >
     <p>Devices that ask for this name will be told that it does not exist.</p>
   </Dialog>
 {:else if shown === 'in use'}
@@ -122,7 +126,7 @@
   <Dialog
     title="Remove nas-1 from the cluster?"
     nameToType="nas-1"
-    action={{ text: 'Remove node', onChoose: close }}
+    action={{ text: 'Remove node', kind: 'danger', onChoose: close }}
     onCancel={close}
   >
     <p>nas-1 stops answering for this cluster and loses its copy of the settings.</p>
@@ -130,7 +134,7 @@
 {:else if shown === 'refused'}
   <Dialog
     title="Delete printer.home.example.com?"
-    action={{ text: 'Delete name', disabled: 'The cluster is choosing a primary.', onChoose: close }}
+    action={{ text: 'Delete name', kind: 'danger', disabled: 'The cluster is choosing a primary.', onChoose: close }}
     error="Not deleted: pi-1 did not answer."
     onCancel={close}
   />

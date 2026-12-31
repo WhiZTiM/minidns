@@ -14,7 +14,7 @@
 </script>
 
 {#snippet lastRow()}
-  <Button onclick={() => (isRevoking = true)}>Revoke token</Button>
+  <Button kind="danger" onclick={() => (isRevoking = true)}>Revoke token</Button>
   <Button onclick={onClose}>Close</Button>
 {/snippet}
 

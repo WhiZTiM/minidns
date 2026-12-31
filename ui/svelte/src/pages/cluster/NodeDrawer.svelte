@@ -79,7 +79,7 @@
 </script>
 
 {#snippet lastRow()}
-  <Button onclick={() => (asked = 'remove')}>Remove from the cluster</Button>
+  <Button kind="danger" onclick={() => (asked = 'remove')}>Remove from the cluster</Button>
   <Button onclick={onClose}>Close</Button>
 {/snippet}
 

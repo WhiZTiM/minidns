@@ -66,7 +66,9 @@
 </script>
 
 {#snippet otherButton(action: Action)}
-  <Button href={action.href} disabled={action.disabled} onclick={action.onChoose}>{action.text}</Button>
+  <Button kind={action.kind} href={action.href} disabled={action.disabled} onclick={action.onChoose}>
+    {action.text}
+  </Button>
 {/snippet}
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->

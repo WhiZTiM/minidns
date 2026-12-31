@@ -58,7 +58,7 @@
     {isReadOnly}
     onSubmit={save}
     onCancel={onClose}
-    other={group && { text: 'Delete group', onChoose: () => (isDeleting = true) }}
+    other={group && { text: 'Delete group', kind: 'danger', onChoose: () => (isDeleting = true) }}
   >
     <GroupFields {form} id={group?.id} />
     {#if group && useCount > 0}

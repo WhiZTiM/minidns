@@ -5,7 +5,7 @@ import type { HTMLInputAttributes } from 'svelte/elements'
 export type Content = string | Snippet
 
 // Something to do or to open. A component draws the button for it. A string for disabled is the reason.
-export type Action = { text: string; disabled?: boolean | string } & (
+export type Action = { text: string; kind?: 'danger'; disabled?: boolean | string } & (
   | { href: string; onChoose?: never }
   | { onChoose: () => void; href?: never }
 )

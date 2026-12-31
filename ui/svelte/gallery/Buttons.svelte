@@ -11,7 +11,7 @@
   const icons: IconName[] = [
     'check', 'chevron', 'close', 'copy', 'down', 'left', 'menu', 'moon', 'more', 'right', 'search', 'sun', 'up',
     'layout-dashboard', 'scroll-text', 'house', 'monitor-smartphone', 'globe', 'shield-ban', 'list-checks', 'network',
-    'settings', 'key-round', 'info', 'log-out',
+    'settings', 'key-round', 'info', 'log-out', 'pause', 'play',
   ]
   let chosen = $state('nothing')
   let isAnswering = $state(false)
@@ -43,6 +43,16 @@
     <Button look="primary" disabled={isAnswering ? undefined : 'The cluster is choosing a primary.'}>Save</Button>
     <Button disabled href="#link">A link</Button>
   </div>
+  <div class="row">
+    <Button kind="danger">Delete group</Button>
+    <Button look="primary" kind="danger">Delete group</Button>
+    <Button kind="danger" disabled>Delete group</Button>
+    <Button look="primary" kind="danger" disabled>Delete group</Button>
+  </div>
+  <div class="row">
+    <Button kind="accent" icon="pause">Pause ad blocking?</Button>
+    <Button look="primary" kind="accent" icon="play">Resume ad blocking</Button>
+  </div>
   <Checkbox label="The cluster has a primary" bind:checked={isAnswering} />
   <div class="row"><Button look="link">Try again</Button> <Button look="link">Change the address</Button></div>
 </Specimen>
@@ -73,7 +83,7 @@
 {#if isAsking}
   <Dialog
     title="Remove pi-2 from the cluster?"
-    action={{ text: 'Remove node', onChoose: () => (isAsking = false) }}
+    action={{ text: 'Remove node', kind: 'danger', onChoose: () => (isAsking = false) }}
     onCancel={() => (isAsking = false)}
   />
 {/if}

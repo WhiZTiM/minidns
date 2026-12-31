@@ -49,6 +49,7 @@
     onCancel={onClose}
     other={{
       text: 'Delete zone',
+      kind: 'danger',
       disabled: locked && `Two nodes changed ${locked.name}. Choose under Cluster which version to keep first.`,
       onChoose: () => (isDeleting = true),
     }}

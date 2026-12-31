@@ -9,7 +9,13 @@
 </script>
 
 <span class="pause">
-  <Button onclick={isPaused ? resumeBlocking : onOpen} aria-haspopup={isPaused ? undefined : 'dialog'}>
+  <Button
+    look={isPaused ? 'primary' : 'plain'}
+    kind="accent"
+    icon={isPaused ? 'play' : 'pause'}
+    onclick={isPaused ? resumeBlocking : onOpen}
+    aria-haspopup={isPaused ? undefined : 'dialog'}
+  >
     {isPaused ? 'Resume ad blocking' : 'Pause ad blocking?'}
   </Button>
 </span>

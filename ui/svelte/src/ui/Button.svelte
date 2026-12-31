@@ -8,6 +8,9 @@
     disabled?: boolean | string
     // "link" is for an action. What leads to another page and looks like a link is an <a>.
     look?: 'plain' | 'primary' | 'borderless' | 'link'
+    // For plain and primary. "danger" deletes something or takes it away from someone, without an Undo. "accent" is
+    // for a special action, at most once on a page.
+    kind?: 'danger' | 'accent'
     href?: string
   } & ({ children: Snippet; icon?: IconName } | { children?: undefined; icon: IconName; 'aria-label': string }) &
     Omit<HTMLButtonAttributes, 'disabled' | 'class' | 'style' | 'children'>
@@ -16,7 +19,7 @@
 <script lang="ts">
   import Icon from './Icon.svelte'
 
-  let { look = 'plain', icon, href, disabled, onclick, children, ...attributes }: ButtonProps = $props()
+  let { look = 'plain', kind, icon, href, disabled, onclick, children, ...attributes }: ButtonProps = $props()
 
   const id = $props.id()
   const isLink = $derived(href !== undefined)
@@ -39,7 +42,7 @@
   role={isLink && disabled ? 'link' : attributes.role}
   tabindex={isLink && disabled ? 0 : attributes.tabindex}
   aria-disabled={disabled ? 'true' : undefined}
-  class={['button', look, { square: !children }]}
+  class={['button', look, kind, { square: !children }]}
   onclick={click}
 >
   {#if icon}<Icon name={icon} />{/if}{@render children?.()}
@@ -56,19 +59,35 @@
     min-height: var(--control-height);
     /* Seen only when the words take more than one line. */
     padding: 6px 12px;
-    border: 1px solid var(--line-control);
+    border: 1px solid var(--edge, var(--line-control));
     border-radius: var(--radius-control);
-    background: transparent;
-    color: var(--text);
+    background: var(--tint, transparent);
+    color: var(--ink, var(--text));
     font: 500 var(--type-control) var(--font-text);
     text-align: center;
     text-decoration: none;
     cursor: pointer;
   }
 
+  .danger {
+    --ink: var(--danger-text);
+    --tint: var(--danger-tint);
+    --tint-hover: var(--danger-hover);
+    --edge: var(--danger-line);
+    --solid: var(--mark-bad);
+  }
+
+  .accent {
+    --ink: var(--accent-text);
+    --tint: var(--accent-tint);
+    --tint-hover: var(--accent-hover);
+    --edge: var(--accent-line);
+    --solid: var(--mark-blocked);
+  }
+
   .primary {
-    border-color: var(--text);
-    background: var(--text);
+    border-color: var(--solid, var(--text));
+    background: var(--solid, var(--text));
     color: var(--page);
     font-weight: 600;
   }
@@ -103,7 +122,7 @@
   @media (hover: hover) {
     .plain:hover,
     .borderless:hover {
-      background: var(--hover);
+      background: var(--tint-hover, var(--hover));
     }
 
     .primary:hover {
@@ -117,7 +136,7 @@
 
   .plain:active,
   .borderless:active {
-    background: var(--line-strong);
+    background: var(--edge, var(--line-strong));
   }
 
   .primary:active {

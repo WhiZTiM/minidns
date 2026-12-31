@@ -67,7 +67,7 @@
     {isReadOnly}
     onSubmit={save}
     onCancel={onClose}
-    other={group && { text: 'Delete group', onChoose: () => (isDeleting = true) }}
+    other={group && { text: 'Delete group', kind: 'danger', onChoose: () => (isDeleting = true) }}
   >
     {#if !group}
       <p class="secondary">Routing rules send names to a group. Next you add its first resolver, and then a rule.</p>

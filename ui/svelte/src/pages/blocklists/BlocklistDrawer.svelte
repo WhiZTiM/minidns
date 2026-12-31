@@ -80,7 +80,7 @@
     {isReadOnly}
     onSubmit={save}
     onCancel={onClose}
-    other={list && { text: 'Delete list', onChoose: () => (isDeleting = true) }}
+    other={list && { text: 'Delete list', kind: 'danger', onChoose: () => (isDeleting = true) }}
   >
     <BlocklistFields {form} {list} {isReadOnly} />
     {#if !list}

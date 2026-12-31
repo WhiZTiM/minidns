@@ -32,4 +32,11 @@
   }
 </script>
 
-<Dialog {title} action={{ text: actionText, onChoose: remove }} {error} {nameToType} {onCancel} {children} />
+<Dialog
+  {title}
+  action={{ text: actionText, kind: 'danger', onChoose: remove }}
+  {error}
+  {nameToType}
+  {onCancel}
+  {children}
+/>

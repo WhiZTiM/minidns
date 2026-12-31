@@ -80,7 +80,7 @@
     {isReadOnly}
     onSubmit={save}
     onCancel={onClose}
-    other={rule && { text: 'Delete rule', onChoose: () => (isDeleting = true) }}
+    other={rule && { text: 'Delete rule', kind: 'danger', onChoose: () => (isDeleting = true) }}
   >
     <RadioGroup
       label="Names"

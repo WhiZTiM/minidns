@@ -72,7 +72,7 @@
     {isReadOnly}
     onSubmit={submit}
     onCancel={onClose}
-    other={isMe || isLastRoot ? undefined : { text: 'Delete user', onChoose: () => (asked = 'delete') }}
+    other={isMe || isLastRoot ? undefined : { text: 'Delete user', kind: 'danger', onChoose: () => (asked = 'delete') }}
   >
     {#if isLastRoot && !isReadOnly}
       <p class="secondary">
@@ -104,7 +104,7 @@
   <Dialog
     title="Take root from {user.name}?"
     nameToType={user.name}
-    action={{ text: 'Take root', onChoose: save }}
+    action={{ text: 'Take root', kind: 'danger', onChoose: save }}
     onCancel={stopAsking}
   >
     <p>
