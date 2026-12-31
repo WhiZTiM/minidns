@@ -80,6 +80,7 @@ Plain HTML with the base style:
 | Part | Where |
 | --- | --- |
 | Shell, navigation, top bar, search, banner, phone menu | `src/shell/`: placed once, around every page |
+| Frame around the page | `src/shell/Shell.svelte`: the sidebar and the bar at the top have one colour, and the page lies in them with a round corner of 24 px where they meet. On a phone there is only the bar, without the corner |
 | Collapsed sidebar | `src/shell/`: 57 px instead of 208, with icons that stay in their place. Tooltips from Bits UI name them, also on focus. Below 1000 px it starts collapsed, and what somebody chooses is kept in the browser |
 | Status control and its panel | `src/shell/`. A button with `aria-expanded` and a panel after it, closed by Escape or a click outside. It holds text and links and is not a menu, so it needs no Bits UI |
 | Signing in again over a form | `src/shell/`, from Modal and Form: it is a form, where Enter submits |

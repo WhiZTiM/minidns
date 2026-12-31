@@ -66,10 +66,9 @@
     gap: 10px;
     width: var(--sidebar-width);
     height: 100dvh;
-    padding: 8px 0 10px;
+    /* The line of the page stands on the pixel at the right. */
+    padding: 8px 1px 10px 0;
     overflow: hidden;
-    border-right: 1px solid var(--line);
-    background: var(--sidebar);
   }
 
   .wordmark {

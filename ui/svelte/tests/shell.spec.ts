@@ -163,7 +163,7 @@ test.describe('with a finger', () => {
   test('a tap shows what the collapsed sidebar says about the server', async ({ page }) => {
     await page.getByRole('button', { name: 'About this server' }).tap()
     await expect(page.getByRole('tooltip')).toContainText('Version')
-    await page.getByRole('main').tap({ position: { x: 5, y: 5 } })
+    await page.getByRole('main').tap({ position: { x: 5, y: 100 } })
     await expect(page.getByRole('tooltip')).toHaveCount(0)
   })
 })
@@ -193,4 +193,17 @@ test('on a wide screen the page, its bar and its banner stand in one column in t
   expect(search.x).toBeCloseTo(table.x, 0)
   expect(review.x + review.width).toBeCloseTo(table.x + table.width, 0)
   expect(account.x + account.width).toBeCloseTo(table.x + table.width + 12, 0)
+})
+
+test('the sidebar and the bar are one surface, with a round corner where they meet', async ({ page }) => {
+  const content = page.locator('.page > .content')
+  const readColor = () => content.evaluate((element) => getComputedStyle(element.closest('.shell')!).backgroundColor)
+  await expect(content).toHaveCSS('border-top-left-radius', '24px')
+  await expect(content).not.toHaveCSS('background-color', await readColor())
+  for (const bar of [page.getByRole('complementary'), page.getByRole('banner')]) {
+    await expect(bar).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  }
+  await page.setViewportSize(phone)
+  await expect(content).toHaveCSS('border-top-left-radius', '0px')
+  expect((await content.boundingBox())!.width).toBe(phone.width)
 })

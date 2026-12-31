@@ -4,6 +4,7 @@
   color-scheme: light dark;
 
   --page: light-dark(#fbfbf9, #151716);
+  /* Also the bar at the top. */
   --sidebar: light-dark(#f1f1ed, #101211);
   --panel: light-dark(#f1f1ed, #1f2221);
   --overlay: light-dark(#ffffff, #1f2221);
@@ -65,6 +66,7 @@
   /* Beside the content of a page, its bar and its banners. On a wide screen they stand in the middle, in one column. */
   --page-edge: max(32px, (100% - var(--content-width)) / 2);
 
+  --radius-page: 24px;
   --radius-surface: 8px;
   --radius-control: 6px;
   --radius-small: 4px;

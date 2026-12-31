@@ -57,9 +57,11 @@
           status={getStatus(cluster, blocking.pause, brokenLists.data ?? [])}
           brokenLists={brokenLists.data ?? []}
         />
-        <Banners {cluster} me={me.data} />
-        {@render children()}
-        {#if isPhone.current}<div class="search"><Search placeholder="Check a name" /></div>{/if}
+        <div class="content">
+          <Banners {cluster} me={me.data} />
+          {@render children()}
+          {#if isPhone.current}<div class="search"><Search placeholder="Check a name" /></div>{/if}
+        </div>
       </div>
     </div>
   </Tooltip.Provider>
@@ -69,6 +71,7 @@
   .shell {
     display: flex;
     min-height: 100vh;
+    background: var(--sidebar);
   }
 
   .page {
@@ -76,6 +79,21 @@
     min-width: 0;
     display: flex;
     flex-direction: column;
+  }
+
+  /* The sidebar and the bar are one surface around it, with a round corner where they meet. */
+  .content {
+    position: relative;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    /* Its line stands on the last pixel of the sidebar. */
+    margin-left: -1px;
+    overflow: clip;
+    border: 1px solid var(--line);
+    border-width: 1px 0 0 1px;
+    border-top-left-radius: var(--radius-page);
+    background: var(--page);
   }
 
   .search {
@@ -88,7 +106,16 @@
   }
 
   /* A form has its buttons there. */
-  .page:has(:global(main form > footer)) .search {
+  .content:has(:global(main form > footer)) .search {
     display: none;
+  }
+
+  /* There is no sidebar. */
+  @media (width < 768px) {
+    .content {
+      margin-left: 0;
+      border-left: 0;
+      border-top-left-radius: 0;
+    }
   }
 </style>
