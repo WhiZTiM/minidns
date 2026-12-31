@@ -53,3 +53,30 @@ go run ./cmd/minidns serve --dev
 go run ./cmd/minidns serve --http-listener 0.0.0.0:80 --https-listener 0.0.0.0:443
 go run ./cmd/minidns serve --dns-listener 0.0.0.0:53
 ```
+
+## Databases
+
+`internal/db` opens the two SQLite databases in the data directory. Nothing uses it yet, so `serve` creates no files.
+
+- `config.db`: the configuration. If it is damaged, opening it fails and the file is left as it is.
+- `local.db`: what only this node knows, such as statistics. While minidns is stopped it can be deleted, together with
+  `local.db-wal` and `local.db-shm` if they are there. If it is damaged, it is renamed to `local.db.damaged` and created
+  again.
+
+[`sql-schema.sql`](sql-schema.sql) describes every table. [ADR 0003](../docs/adr/0003-sqlite-for-storage.md) has the
+reasons for this design.
+
+To change the schema:
+
+1. Add a file with the next number to `internal/db/migrations/config/` or `internal/db/migrations/local/`, such as
+   `0002_add_client_notes.sql`. Never change a migration that has been released.
+2. Make the same change in `sql-schema.sql`, with its explanation, and raise `PRAGMA user_version` at the end of that
+   part to the number of the migration. The migration itself must not set it, nor begin or commit a transaction.
+3. Run `go test ./internal/db`.
+
+`TestMigrationsMatchDocumentedSchema` loads each part of `sql-schema.sql` into one database and the migrations into
+another. It fails if tables, columns, types, constraints, indexes or the version differ. Comments and the order of
+columns do not count.
+
+Foreign keys are not enforced while a migration runs, so that it can build a table again. They are checked before it is
+committed.
