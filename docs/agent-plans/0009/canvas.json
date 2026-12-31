@@ -349,7 +349,7 @@
    "x": 0,
    "y": 0,
    "w": 1280,
-   "h": 1197,
+   "h": 1046,
    "title": "Dashboard",
    "page": "mockups-light",
    "is_interactive": true,
@@ -359,7 +359,7 @@
    "x": 1360,
    "y": 0,
    "w": 390,
-   "h": 2227,
+   "h": 1733,
    "title": "Dashboard on a phone",
    "page": "mockups-light",
    "is_interactive": true
@@ -368,24 +368,34 @@
    "x": 1830,
    "y": 0,
    "w": 1280,
-   "h": 1023,
+   "h": 1016,
    "title": "Dashboard: everything fine",
    "page": "mockups-light",
    "is_interactive": true,
    "expand": "fill"
   },
-  "mockups/light-dashboard-paused.dc.html": {
+  "mockups/light-dashboard-pause.dc.html": {
    "x": 3190,
    "y": 0,
    "w": 1280,
-   "h": 1160,
+   "h": 1046,
+   "title": "Dashboard: pausing ad blocking",
+   "page": "mockups-light",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "mockups/light-dashboard-paused.dc.html": {
+   "x": 4550,
+   "y": 0,
+   "w": 1280,
+   "h": 1016,
    "title": "Dashboard: blocking paused",
    "page": "mockups-light",
    "is_interactive": true,
    "expand": "fill"
   },
   "mockups/light-dashboard-fresh.dc.html": {
-   "x": 4550,
+   "x": 5910,
    "y": 0,
    "w": 1280,
    "h": 713,
@@ -395,17 +405,17 @@
    "expand": "fill"
   },
   "mockups/light-dashboard-why.dc.html": {
-   "x": 5910,
+   "x": 7270,
    "y": 0,
    "w": 1280,
-   "h": 1197,
+   "h": 1046,
    "title": "Dashboard: the \"Why?\" panel open",
    "page": "mockups-light",
    "is_interactive": true,
    "expand": "fill"
   },
   "mockups/light-dashboard-chart-read.dc.html": {
-   "x": 7270,
+   "x": 8630,
    "y": 0,
    "w": 1072,
    "h": 556,
@@ -413,7 +423,7 @@
    "page": "mockups-light"
   },
   "mockups/light-dashboard-specification.dc.html": {
-   "x": 8422,
+   "x": 9782,
    "y": 0,
    "w": 1600,
    "h": 4409,
@@ -424,7 +434,7 @@
    "x": 0,
    "y": 4529,
    "w": 1280,
-   "h": 1617,
+   "h": 1692,
    "title": "The shell and its states",
    "page": "mockups-light",
    "is_interactive": true,
@@ -434,7 +444,7 @@
    "x": 1360,
    "y": 4529,
    "w": 768,
-   "h": 1284,
+   "h": 1295,
    "title": "The shell at 768 px, with Lookup",
    "page": "mockups-light",
    "is_interactive": true
@@ -459,7 +469,7 @@
   },
   "mockups/light-setup-1.dc.html": {
    "x": 0,
-   "y": 6586,
+   "y": 6661,
    "w": 1280,
    "h": 992,
    "title": "Setup 1: the setup code and the first user",
@@ -469,7 +479,7 @@
   },
   "mockups/light-setup-1-error.dc.html": {
    "x": 1360,
-   "y": 6586,
+   "y": 6661,
    "w": 1280,
    "h": 992,
    "title": "Setup 1: wrong setup code",
@@ -479,7 +489,7 @@
   },
   "mockups/light-setup-1-join.dc.html": {
    "x": 2720,
-   "y": 6586,
+   "y": 6661,
    "w": 1280,
    "h": 550,
    "title": "Setup 1: join an existing cluster",
@@ -489,7 +499,7 @@
   },
   "mockups/light-setup-1-phone.dc.html": {
    "x": 4080,
-   "y": 6586,
+   "y": 6661,
    "w": 390,
    "h": 1022,
    "title": "Setup 1 on a phone",
@@ -498,7 +508,7 @@
   },
   "mockups/light-setup-2.dc.html": {
    "x": 4550,
-   "y": 6586,
+   "y": 6661,
    "w": 1280,
    "h": 615,
    "title": "Setup 2: upstream",
@@ -508,7 +518,7 @@
   },
   "mockups/light-setup-3.dc.html": {
    "x": 5910,
-   "y": 6586,
+   "y": 6661,
    "w": 1280,
    "h": 601,
    "title": "Setup 3: blocklists",
@@ -518,7 +528,7 @@
   },
   "mockups/light-setup-4.dc.html": {
    "x": 7270,
-   "y": 6586,
+   "y": 6661,
    "w": 1280,
    "h": 732,
    "title": "Setup done: DNS is ready",
@@ -528,7 +538,7 @@
   },
   "mockups/light-setup-4-first-query.dc.html": {
    "x": 8630,
-   "y": 6586,
+   "y": 6661,
    "w": 1280,
    "h": 586,
    "title": "Setup done: the first query arrived",
@@ -538,9 +548,9 @@
   },
   "mockups/light-setup-4-router.dc.html": {
    "x": 9990,
-   "y": 6586,
+   "y": 6661,
    "w": 1280,
-   "h": 702,
+   "h": 713,
    "title": "Setup done: every query comes from the router",
    "page": "mockups-light",
    "is_interactive": true,
@@ -548,9 +558,9 @@
   },
   "mockups/light-query-log.dc.html": {
    "x": 0,
-   "y": 8048,
+   "y": 8123,
    "w": 1280,
-   "h": 1092,
+   "h": 1103,
    "title": "Query log",
    "page": "mockups-light",
    "is_interactive": true,
@@ -558,9 +568,9 @@
   },
   "mockups/light-query-log-why.dc.html": {
    "x": 1360,
-   "y": 8048,
+   "y": 8123,
    "w": 1280,
-   "h": 1126,
+   "h": 1137,
    "title": "Query log: \"Why?\" for a blocked query",
    "page": "mockups-light",
    "is_interactive": true,
@@ -568,9 +578,9 @@
   },
   "mockups/light-query-log-allowed.dc.html": {
    "x": 2720,
-   "y": 8048,
+   "y": 8123,
    "w": 1280,
-   "h": 1126,
+   "h": 1137,
    "title": "Query log: the name was allowed from the drawer",
    "page": "mockups-light",
    "is_interactive": true,
@@ -578,7 +588,7 @@
   },
   "mockups/light-query-log-none.dc.html": {
    "x": 4080,
-   "y": 8048,
+   "y": 8123,
    "w": 1280,
    "h": 622,
    "title": "Query log: filtered to nothing",
@@ -588,7 +598,7 @@
   },
   "mockups/light-query-log-empty.dc.html": {
    "x": 5440,
-   "y": 8048,
+   "y": 8123,
    "w": 1280,
    "h": 586,
    "title": "Query log: no queries yet",
@@ -598,7 +608,7 @@
   },
   "mockups/light-query-log-phone.dc.html": {
    "x": 6800,
-   "y": 8048,
+   "y": 8123,
    "w": 390,
    "h": 1487,
    "title": "Query log on a phone",
@@ -607,7 +617,7 @@
   },
   "mockups/light-query-log-why-phone.dc.html": {
    "x": 7270,
-   "y": 8048,
+   "y": 8123,
    "w": 390,
    "h": 1132,
    "title": "Query log on a phone: \"Why?\"",
@@ -616,7 +626,7 @@
   },
   "mockups/light-lookup.dc.html": {
    "x": 0,
-   "y": 9695,
+   "y": 9770,
    "w": 1280,
    "h": 956,
    "title": "Lookup",
@@ -626,9 +636,9 @@
   },
   "mockups/light-lookup-blocked.dc.html": {
    "x": 1360,
-   "y": 9695,
+   "y": 9770,
    "w": 1280,
-   "h": 861,
+   "h": 872,
    "title": "Lookup: a blocked name",
    "page": "mockups-light",
    "is_interactive": true,
@@ -636,7 +646,7 @@
   },
   "mockups/light-lookup-upstream.dc.html": {
    "x": 2720,
-   "y": 9695,
+   "y": 9770,
    "w": 1280,
    "h": 868,
    "title": "Lookup: a name that goes upstream",
@@ -646,7 +656,7 @@
   },
   "mockups/light-lookup-phone.dc.html": {
    "x": 4080,
-   "y": 9695,
+   "y": 9770,
    "w": 390,
    "h": 1436,
    "title": "Lookup on a phone",
@@ -655,7 +665,7 @@
   },
   "mockups/light-zones.dc.html": {
    "x": 0,
-   "y": 11571,
+   "y": 11646,
    "w": 1280,
    "h": 622,
    "title": "Local DNS: zones",
@@ -665,7 +675,7 @@
   },
   "mockups/light-zones-empty.dc.html": {
    "x": 1360,
-   "y": 11571,
+   "y": 11646,
    "w": 1280,
    "h": 622,
    "title": "Local DNS: no names yet",
@@ -675,7 +685,7 @@
   },
   "mockups/light-zone-add.dc.html": {
    "x": 2720,
-   "y": 11571,
+   "y": 11646,
    "w": 1280,
    "h": 622,
    "title": "Add zone",
@@ -685,7 +695,7 @@
   },
   "mockups/light-zone-add-public.dc.html": {
    "x": 4080,
-   "y": 11571,
+   "y": 11646,
    "w": 1280,
    "h": 622,
    "title": "Add zone: the name is also public",
@@ -695,7 +705,7 @@
   },
   "mockups/light-zone.dc.html": {
    "x": 5440,
-   "y": 11571,
+   "y": 11646,
    "w": 1280,
    "h": 622,
    "title": "A zone: its names",
@@ -705,7 +715,7 @@
   },
   "mockups/light-zone-settings.dc.html": {
    "x": 6800,
-   "y": 11571,
+   "y": 11646,
    "w": 1280,
    "h": 622,
    "title": "A zone: settings",
@@ -715,7 +725,7 @@
   },
   "mockups/light-zone-delete.dc.html": {
    "x": 8160,
-   "y": 11571,
+   "y": 11646,
    "w": 1280,
    "h": 622,
    "title": "A zone: delete it and its names",
@@ -725,7 +735,7 @@
   },
   "mockups/light-record-simple.dc.html": {
    "x": 0,
-   "y": 12353,
+   "y": 12428,
    "w": 1280,
    "h": 622,
    "title": "Add name",
@@ -735,7 +745,7 @@
   },
   "mockups/light-record-simple-advanced.dc.html": {
    "x": 1360,
-   "y": 12353,
+   "y": 12428,
    "w": 1280,
    "h": 1005,
    "title": "Add name: Advanced open",
@@ -745,7 +755,7 @@
   },
   "mockups/light-record-simple-error.dc.html": {
    "x": 2720,
-   "y": 12353,
+   "y": 12428,
    "w": 1280,
    "h": 622,
    "title": "Add name: an address and a name mixed",
@@ -755,7 +765,7 @@
   },
   "mockups/light-record-answers.dc.html": {
    "x": 4080,
-   "y": 12353,
+   "y": 12428,
    "w": 1280,
    "h": 637,
    "title": "A name with different answers for some clients",
@@ -765,7 +775,7 @@
   },
   "mockups/light-record-answers-try.dc.html": {
    "x": 5440,
-   "y": 12353,
+   "y": 12428,
    "w": 1280,
    "h": 1082,
    "title": "Answers: “Try it” open",
@@ -775,7 +785,7 @@
   },
   "mockups/light-record-answers-edit.dc.html": {
    "x": 6800,
-   "y": 12353,
+   "y": 12428,
    "w": 1280,
    "h": 1071,
    "title": "Answers: one open for editing",
@@ -785,7 +795,7 @@
   },
   "mockups/light-record-answers-warning.dc.html": {
    "x": 8160,
-   "y": 12353,
+   "y": 12428,
    "w": 1280,
    "h": 730,
    "title": "Answers: one that is never used",
@@ -795,7 +805,7 @@
   },
   "mockups/light-record-answers-conflict.dc.html": {
    "x": 9520,
-   "y": 12353,
+   "y": 12428,
    "w": 1280,
    "h": 622,
    "title": "Answers: changed by someone else",
@@ -805,7 +815,7 @@
   },
   "mockups/light-record-helpers.dc.html": {
    "x": 0,
-   "y": 13595,
+   "y": 13670,
    "w": 1280,
    "h": 1231,
    "title": "Choosing clients: suggestions",
@@ -815,7 +825,7 @@
   },
   "mockups/light-record-helpers-cidr.dc.html": {
    "x": 1360,
-   "y": 13595,
+   "y": 13670,
    "w": 1280,
    "h": 1151,
    "title": "Choosing clients: a range that is already a group",
@@ -825,7 +835,7 @@
   },
   "mockups/light-record-helpers-new-group.dc.html": {
    "x": 2720,
-   "y": 13595,
+   "y": 13670,
    "w": 1280,
    "h": 1263,
    "title": "Choosing clients: a new group, in place",
@@ -835,7 +845,7 @@
   },
   "mockups/light-record-helpers-router.dc.html": {
    "x": 4080,
-   "y": 13595,
+   "y": 13670,
    "w": 1280,
    "h": 1092,
    "title": "Choosing clients: every query comes from the router",
@@ -845,7 +855,7 @@
   },
   "mockups/light-record-public.dc.html": {
    "x": 5440,
-   "y": 13595,
+   "y": 13670,
    "w": 1280,
    "h": 886,
    "title": "A name that is also public",
@@ -855,7 +865,7 @@
   },
   "mockups/light-record-phone-list.dc.html": {
    "x": 6800,
-   "y": 13595,
+   "y": 13670,
    "w": 390,
    "h": 844,
    "title": "The record editor on a phone: all answers closed",
@@ -864,7 +874,7 @@
   },
   "mockups/light-record-phone.dc.html": {
    "x": 7270,
-   "y": 13595,
+   "y": 13670,
    "w": 390,
    "h": 1226,
    "title": "The record editor on a phone",
@@ -873,7 +883,7 @@
   },
   "mockups/light-client-groups.dc.html": {
    "x": 0,
-   "y": 15298,
+   "y": 15373,
    "w": 1280,
    "h": 622,
    "title": "Client groups",
@@ -883,7 +893,7 @@
   },
   "mockups/light-client-groups-group.dc.html": {
    "x": 1360,
-   "y": 15298,
+   "y": 15373,
    "w": 1280,
    "h": 674,
    "title": "Client groups: one group open",
@@ -893,7 +903,7 @@
   },
   "mockups/light-client-groups-in-use.dc.html": {
    "x": 2720,
-   "y": 15298,
+   "y": 15373,
    "w": 1280,
    "h": 622,
    "title": "Client groups: deleting a group that is in use",
@@ -903,7 +913,7 @@
   },
   "mockups/light-client-groups-empty.dc.html": {
    "x": 4080,
-   "y": 15298,
+   "y": 15373,
    "w": 1280,
    "h": 622,
    "title": "Client groups: no group yet",
@@ -913,7 +923,7 @@
   },
   "mockups/light-upstreams.dc.html": {
    "x": 0,
-   "y": 16132,
+   "y": 16207,
    "w": 1280,
    "h": 734,
    "title": "Upstreams",
@@ -923,7 +933,7 @@
   },
   "mockups/light-upstreams-node.dc.html": {
    "x": 1360,
-   "y": 16132,
+   "y": 16207,
    "w": 1280,
    "h": 764,
    "title": "Upstreams: one node cannot reach a resolver",
@@ -933,7 +943,7 @@
   },
   "mockups/light-upstreams-single.dc.html": {
    "x": 2720,
-   "y": 16132,
+   "y": 16207,
    "w": 1280,
    "h": 622,
    "title": "Upstreams: one group",
@@ -943,7 +953,7 @@
   },
   "mockups/light-upstreams-server.dc.html": {
    "x": 4080,
-   "y": 16132,
+   "y": 16207,
    "w": 1280,
    "h": 734,
    "title": "Upstreams: one resolver",
@@ -953,7 +963,7 @@
   },
   "mockups/light-upstreams-watching.dc.html": {
    "x": 5440,
-   "y": 16132,
+   "y": 16207,
    "w": 1280,
    "h": 734,
    "title": "Upstreams: after a change",
@@ -963,7 +973,7 @@
   },
   "mockups/light-routing-rules.dc.html": {
    "x": 6800,
-   "y": 16132,
+   "y": 16207,
    "w": 1280,
    "h": 622,
    "title": "Routing rules",
@@ -973,7 +983,7 @@
   },
   "mockups/light-routing-rules-rule.dc.html": {
    "x": 8160,
-   "y": 16132,
+   "y": 16207,
    "w": 1280,
    "h": 622,
    "title": "Routing rules: one rule",
@@ -983,7 +993,7 @@
   },
   "mockups/light-routing-rules-empty.dc.html": {
    "x": 9520,
-   "y": 16132,
+   "y": 16207,
    "w": 1280,
    "h": 622,
    "title": "Routing rules: none yet",
@@ -993,9 +1003,9 @@
   },
   "mockups/light-blocklists.dc.html": {
    "x": 0,
-   "y": 17336,
+   "y": 17411,
    "w": 1280,
-   "h": 722,
+   "h": 733,
    "title": "Blocklists",
    "page": "mockups-light",
    "is_interactive": true,
@@ -1003,7 +1013,7 @@
   },
   "mockups/light-blocklists-list.dc.html": {
    "x": 1360,
-   "y": 17336,
+   "y": 17411,
    "w": 1280,
    "h": 899,
    "title": "Blocklists: one list open",
@@ -1013,9 +1023,9 @@
   },
   "mockups/light-blocklists-adding.dc.html": {
    "x": 2720,
-   "y": 17336,
+   "y": 17411,
    "w": 1280,
-   "h": 740,
+   "h": 751,
    "title": "Blocklists: a new list is being fetched",
    "page": "mockups-light",
    "is_interactive": true,
@@ -1023,9 +1033,9 @@
   },
   "mockups/light-blocklists-off.dc.html": {
    "x": 4080,
-   "y": 17336,
+   "y": 17411,
    "w": 1280,
-   "h": 794,
+   "h": 805,
    "title": "Blocklists: a list was turned off",
    "page": "mockups-light",
    "is_interactive": true,
@@ -1033,9 +1043,9 @@
   },
   "mockups/light-blocklists-refused.dc.html": {
    "x": 5440,
-   "y": 17336,
+   "y": 17411,
    "w": 1280,
-   "h": 739,
+   "h": 750,
    "title": "Blocklists: a new version that shrank was not used",
    "page": "mockups-light",
    "is_interactive": true,
@@ -1043,7 +1053,7 @@
   },
   "mockups/light-blocklists-empty.dc.html": {
    "x": 6800,
-   "y": 17336,
+   "y": 17411,
    "w": 1280,
    "h": 622,
    "title": "Blocklists: no list yet",
@@ -1053,7 +1063,7 @@
   },
   "mockups/light-blocklists-phone.dc.html": {
    "x": 8160,
-   "y": 17336,
+   "y": 17411,
    "w": 390,
    "h": 997,
    "title": "Blocklists on a phone",
@@ -1062,9 +1072,9 @@
   },
   "mockups/light-blocklist-add.dc.html": {
    "x": 8630,
-   "y": 17336,
+   "y": 17411,
    "w": 1280,
-   "h": 722,
+   "h": 733,
    "title": "Add a blocklist",
    "page": "mockups-light",
    "is_interactive": true,
@@ -1072,9 +1082,9 @@
   },
   "mockups/light-blocklist-add-error.dc.html": {
    "x": 9990,
-   "y": 17336,
+   "y": 17411,
    "w": 1280,
-   "h": 766,
+   "h": 777,
    "title": "Add a blocklist: the address is not a list",
    "page": "mockups-light",
    "is_interactive": true,
@@ -1082,9 +1092,9 @@
   },
   "mockups/light-allowed-names.dc.html": {
    "x": 0,
-   "y": 18493,
+   "y": 18568,
    "w": 1280,
-   "h": 624,
+   "h": 635,
    "title": "Allowed and blocked",
    "page": "mockups-light",
    "is_interactive": true,
@@ -1092,9 +1102,9 @@
   },
   "mockups/light-allowed-names-name.dc.html": {
    "x": 1360,
-   "y": 18493,
+   "y": 18568,
    "w": 1280,
-   "h": 624,
+   "h": 635,
    "title": "Allowed and blocked: one name open",
    "page": "mockups-light",
    "is_interactive": true,
@@ -1102,9 +1112,9 @@
   },
   "mockups/light-allowed-names-add.dc.html": {
    "x": 2720,
-   "y": 18493,
+   "y": 18568,
    "w": 1280,
-   "h": 624,
+   "h": 635,
    "title": "Allowed and blocked: allow a name",
    "page": "mockups-light",
    "is_interactive": true,
@@ -1112,7 +1122,7 @@
   },
   "mockups/light-allowed-names-block.dc.html": {
    "x": 4080,
-   "y": 18493,
+   "y": 18568,
    "w": 1280,
    "h": 622,
    "title": "Allowed and blocked: block a name",
@@ -1122,7 +1132,7 @@
   },
   "mockups/light-allowed-names-blocked.dc.html": {
    "x": 5440,
-   "y": 18493,
+   "y": 18568,
    "w": 1280,
    "h": 622,
    "title": "Allowed and blocked: the names blocked by hand",
@@ -1132,7 +1142,7 @@
   },
   "mockups/light-allowed-names-removed.dc.html": {
    "x": 6800,
-   "y": 18493,
+   "y": 18568,
    "w": 1280,
    "h": 622,
    "title": "Allowed and blocked: a name was removed",
@@ -1142,7 +1152,7 @@
   },
   "mockups/light-allowed-names-empty.dc.html": {
    "x": 8160,
-   "y": 18493,
+   "y": 18568,
    "w": 1280,
    "h": 622,
    "title": "Allowed and blocked: nothing yet",
@@ -1152,7 +1162,7 @@
   },
   "mockups/light-cluster.dc.html": {
    "x": 0,
-   "y": 19557,
+   "y": 19643,
    "w": 1280,
    "h": 622,
    "title": "Cluster",
@@ -1162,7 +1172,7 @@
   },
   "mockups/light-cluster-node.dc.html": {
    "x": 1360,
-   "y": 19557,
+   "y": 19643,
    "w": 1280,
    "h": 622,
    "title": "Cluster: one node open",
@@ -1172,9 +1182,9 @@
   },
   "mockups/light-cluster-advanced.dc.html": {
    "x": 2720,
-   "y": 19557,
+   "y": 19643,
    "w": 1280,
-   "h": 887,
+   "h": 909,
    "title": "Cluster: advanced",
    "page": "mockups-light",
    "is_interactive": true,
@@ -1182,9 +1192,9 @@
   },
   "mockups/light-cluster-quarantined.dc.html": {
    "x": 4080,
-   "y": 19557,
+   "y": 19643,
    "w": 1280,
-   "h": 721,
+   "h": 732,
    "title": "Cluster: a node on its last working settings",
    "page": "mockups-light",
    "is_interactive": true,
@@ -1192,7 +1202,7 @@
   },
   "mockups/light-cluster-remove.dc.html": {
    "x": 5440,
-   "y": 19557,
+   "y": 19643,
    "w": 1280,
    "h": 622,
    "title": "Cluster: remove a node",
@@ -1202,7 +1212,7 @@
   },
   "mockups/light-cluster-off.dc.html": {
    "x": 6800,
-   "y": 19557,
+   "y": 19643,
    "w": 1280,
    "h": 691,
    "title": "Cluster: clustering is off",
@@ -1212,7 +1222,7 @@
   },
   "mockups/light-node-add.dc.html": {
    "x": 8160,
-   "y": 19557,
+   "y": 19643,
    "w": 1280,
    "h": 695,
    "title": "Add a node",
@@ -1222,9 +1232,9 @@
   },
   "mockups/light-node-add-progress.dc.html": {
    "x": 9520,
-   "y": 19557,
+   "y": 19643,
    "w": 1280,
-   "h": 641,
+   "h": 652,
    "title": "Add a node: in progress",
    "page": "mockups-light",
    "is_interactive": true,
@@ -1232,9 +1242,9 @@
   },
   "mockups/light-node-add-failed.dc.html": {
    "x": 10880,
-   "y": 19557,
+   "y": 19643,
    "w": 1280,
-   "h": 630,
+   "h": 641,
    "title": "Add a node: not waiting to be joined",
    "page": "mockups-light",
    "is_interactive": true,
@@ -1242,7 +1252,7 @@
   },
   "mockups/light-health.dc.html": {
    "x": 0,
-   "y": 20604,
+   "y": 20712,
    "w": 1280,
    "h": 1089,
    "title": "Health",
@@ -1252,9 +1262,9 @@
   },
   "mockups/light-health-node.dc.html": {
    "x": 1360,
-   "y": 20604,
+   "y": 20712,
    "w": 1280,
-   "h": 1144,
+   "h": 1145,
    "title": "Health: one node cannot reach a resolver",
    "page": "mockups-light",
    "is_interactive": true,
@@ -1262,9 +1272,9 @@
   },
   "mockups/light-health-fine.dc.html": {
    "x": 2720,
-   "y": 20604,
+   "y": 20712,
    "w": 1280,
-   "h": 932,
+   "h": 937,
    "title": "Health: nothing needs attention",
    "page": "mockups-light",
    "is_interactive": true,
@@ -1272,7 +1282,7 @@
   },
   "mockups/light-health-watching.dc.html": {
    "x": 4080,
-   "y": 20604,
+   "y": 20712,
    "w": 1280,
    "h": 1054,
    "title": "Health: watching after a change",
@@ -1282,9 +1292,9 @@
   },
   "mockups/light-safe-mode.dc.html": {
    "x": 5440,
-   "y": 20604,
+   "y": 20712,
    "w": 1280,
-   "h": 715,
+   "h": 726,
    "title": "Safe mode",
    "page": "mockups-light",
    "is_interactive": true,
@@ -1292,9 +1302,9 @@
   },
   "mockups/light-safe-mode-failing.dc.html": {
    "x": 6800,
-   "y": 20604,
+   "y": 20712,
    "w": 1280,
-   "h": 941,
+   "h": 957,
    "title": "Safe mode: DNS is still failing",
    "page": "mockups-light",
    "is_interactive": true,
@@ -1302,9 +1312,9 @@
   },
   "mockups/light-safe-mode-reader.dc.html": {
    "x": 8160,
-   "y": 20604,
+   "y": 20712,
    "w": 1280,
-   "h": 663,
+   "h": 674,
    "title": "Safe mode: for someone who is not root",
    "page": "mockups-light",
    "is_interactive": true,
@@ -1312,9 +1322,9 @@
   },
   "mockups/light-conflicts.dc.html": {
    "x": 0,
-   "y": 21908,
+   "y": 22017,
    "w": 1280,
-   "h": 1333,
+   "h": 1352,
    "title": "Conflicts",
    "page": "mockups-light",
    "is_interactive": true,
@@ -1322,9 +1332,9 @@
   },
   "mockups/light-conflicts-separately.dc.html": {
    "x": 1360,
-   "y": 21908,
+   "y": 22017,
    "w": 1280,
-   "h": 1370,
+   "h": 1389,
    "title": "Conflicts: choose separately",
    "page": "mockups-light",
    "is_interactive": true,
@@ -1332,9 +1342,9 @@
   },
   "mockups/light-conflicts-confirm.dc.html": {
    "x": 2720,
-   "y": 21908,
+   "y": 22017,
    "w": 1280,
-   "h": 1333,
+   "h": 1352,
    "title": "Conflicts: confirm",
    "page": "mockups-light",
    "is_interactive": true,
@@ -1342,9 +1352,9 @@
   },
   "mockups/light-conflicts-reader.dc.html": {
    "x": 4080,
-   "y": 21908,
+   "y": 22017,
    "w": 1280,
-   "h": 1280,
+   "h": 1299,
    "title": "Conflicts: for someone who is not root",
    "page": "mockups-light",
    "is_interactive": true,
@@ -1352,7 +1362,7 @@
   },
   "mockups/light-settings.dc.html": {
    "x": 0,
-   "y": 23718,
+   "y": 23846,
    "w": 1280,
    "h": 801,
    "title": "Settings",
@@ -1362,7 +1372,7 @@
   },
   "mockups/light-settings-edit.dc.html": {
    "x": 1360,
-   "y": 23718,
+   "y": 23846,
    "w": 1280,
    "h": 850,
    "title": "Settings: a value being changed",
@@ -1372,7 +1382,7 @@
   },
   "mockups/light-settings-node.dc.html": {
    "x": 2720,
-   "y": 23718,
+   "y": 23846,
    "w": 1280,
    "h": 940,
    "title": "Settings: a value for one node",
@@ -1382,7 +1392,7 @@
   },
   "mockups/light-settings-password.dc.html": {
    "x": 4080,
-   "y": 23718,
+   "y": 23846,
    "w": 1280,
    "h": 801,
    "title": "Settings: your password",
@@ -1392,9 +1402,9 @@
   },
   "mockups/light-settings-keys.dc.html": {
    "x": 5440,
-   "y": 23718,
+   "y": 23846,
    "w": 1280,
-   "h": 822,
+   "h": 833,
    "title": "Settings: all settings, by key",
    "page": "mockups-light",
    "is_interactive": true,
@@ -1402,7 +1412,7 @@
   },
   "mockups/light-users.dc.html": {
    "x": 6800,
-   "y": 23718,
+   "y": 23846,
    "w": 1280,
    "h": 622,
    "title": "Users",
@@ -1412,7 +1422,7 @@
   },
   "mockups/light-users-user.dc.html": {
    "x": 8160,
-   "y": 23718,
+   "y": 23846,
    "w": 1280,
    "h": 622,
    "title": "Users: one user open",
@@ -1422,7 +1432,7 @@
   },
   "mockups/light-users-add.dc.html": {
    "x": 9520,
-   "y": 23718,
+   "y": 23846,
    "w": 1280,
    "h": 622,
    "title": "Users: add a user",
@@ -1432,9 +1442,9 @@
   },
   "mockups/light-users-token.dc.html": {
    "x": 10880,
-   "y": 23718,
+   "y": 23846,
    "w": 1280,
-   "h": 700,
+   "h": 711,
    "title": "Users: a new token",
    "page": "mockups-light",
    "is_interactive": true,
@@ -1442,7 +1452,7 @@
   },
   "mockups/light-users-token-open.dc.html": {
    "x": 12240,
-   "y": 23718,
+   "y": 23846,
    "w": 1280,
    "h": 622,
    "title": "Users: one token open",
@@ -1452,7 +1462,7 @@
   },
   "mockups/light-users-demote.dc.html": {
    "x": 13600,
-   "y": 23718,
+   "y": 23846,
    "w": 1280,
    "h": 622,
    "title": "Users: take root from a user",
@@ -1462,7 +1472,7 @@
   },
   "mockups/light-parts.dc.html": {
    "x": 0,
-   "y": 25098,
+   "y": 25226,
    "w": 1600,
    "h": 2425,
    "title": "Parts 1: forms, controls and reading",
@@ -1470,15 +1480,15 @@
   },
   "mockups/light-parts-lists.dc.html": {
    "x": 1680,
-   "y": 25098,
+   "y": 25226,
    "w": 1600,
-   "h": 4938,
+   "h": 4952,
    "title": "Parts 2: lists, dialogs and states",
    "page": "mockups-light"
   },
   "mockups/light-parts-phone.dc.html": {
    "x": 3360,
-   "y": 25098,
+   "y": 25226,
    "w": 390,
    "h": 2593,
    "title": "Parts on a phone",
@@ -1489,7 +1499,7 @@
    "x": 0,
    "y": 0,
    "w": 1280,
-   "h": 1197,
+   "h": 1046,
    "title": "Dashboard",
    "page": "mockups-dark",
    "is_interactive": true,
@@ -1499,16 +1509,16 @@
    "x": 1360,
    "y": 0,
    "w": 390,
-   "h": 2227,
+   "h": 1733,
    "title": "Dashboard on a phone",
    "page": "mockups-dark",
    "is_interactive": true
   },
   "mockups/dark-shell-states.dc.html": {
    "x": 0,
-   "y": 2647,
+   "y": 2153,
    "w": 1280,
-   "h": 1617,
+   "h": 1692,
    "title": "The shell and its states",
    "page": "mockups-dark",
    "is_interactive": true,
@@ -1516,16 +1526,16 @@
   },
   "mockups/dark-shell-768.dc.html": {
    "x": 1360,
-   "y": 2647,
+   "y": 2153,
    "w": 768,
-   "h": 1284,
+   "h": 1295,
    "title": "The shell at 768 px, with Lookup",
    "page": "mockups-dark",
    "is_interactive": true
   },
   "mockups/dark-shell-phone-menu.dc.html": {
    "x": 2208,
-   "y": 2647,
+   "y": 2153,
    "w": 390,
    "h": 844,
    "title": "The phone menu, open",
@@ -1534,7 +1544,7 @@
   },
   "mockups/dark-shell-phone-banner.dc.html": {
    "x": 2678,
-   "y": 2647,
+   "y": 2153,
    "w": 390,
    "h": 844,
    "title": "A banner on a phone",
@@ -1543,7 +1553,7 @@
   },
   "mockups/dark-setup-1.dc.html": {
    "x": 0,
-   "y": 4704,
+   "y": 4285,
    "w": 1280,
    "h": 992,
    "title": "Setup 1: the setup code and the first user",
@@ -1553,7 +1563,7 @@
   },
   "mockups/dark-setup-1-phone.dc.html": {
    "x": 1360,
-   "y": 4704,
+   "y": 4285,
    "w": 390,
    "h": 1022,
    "title": "Setup 1 on a phone",
@@ -1562,7 +1572,7 @@
   },
   "mockups/dark-setup-2.dc.html": {
    "x": 1830,
-   "y": 4704,
+   "y": 4285,
    "w": 1280,
    "h": 615,
    "title": "Setup 2: upstream",
@@ -1572,7 +1582,7 @@
   },
   "mockups/dark-setup-3.dc.html": {
    "x": 3190,
-   "y": 4704,
+   "y": 4285,
    "w": 1280,
    "h": 601,
    "title": "Setup 3: blocklists",
@@ -1582,7 +1592,7 @@
   },
   "mockups/dark-setup-4.dc.html": {
    "x": 4550,
-   "y": 4704,
+   "y": 4285,
    "w": 1280,
    "h": 732,
    "title": "Setup done: DNS is ready",
@@ -1592,9 +1602,9 @@
   },
   "mockups/dark-query-log.dc.html": {
    "x": 0,
-   "y": 6166,
+   "y": 5747,
    "w": 1280,
-   "h": 1092,
+   "h": 1103,
    "title": "Query log",
    "page": "mockups-dark",
    "is_interactive": true,
@@ -1602,7 +1612,7 @@
   },
   "mockups/dark-query-log-phone.dc.html": {
    "x": 1360,
-   "y": 6166,
+   "y": 5747,
    "w": 390,
    "h": 1487,
    "title": "Query log on a phone",
@@ -1611,7 +1621,7 @@
   },
   "mockups/dark-lookup.dc.html": {
    "x": 0,
-   "y": 7813,
+   "y": 7394,
    "w": 1280,
    "h": 956,
    "title": "Lookup",
@@ -1621,7 +1631,7 @@
   },
   "mockups/dark-lookup-phone.dc.html": {
    "x": 1360,
-   "y": 7813,
+   "y": 7394,
    "w": 390,
    "h": 1436,
    "title": "Lookup on a phone",
@@ -1630,7 +1640,7 @@
   },
   "mockups/dark-zones.dc.html": {
    "x": 0,
-   "y": 9689,
+   "y": 9270,
    "w": 1280,
    "h": 622,
    "title": "Local DNS: zones",
@@ -1640,7 +1650,7 @@
   },
   "mockups/dark-zone-add.dc.html": {
    "x": 1360,
-   "y": 9689,
+   "y": 9270,
    "w": 1280,
    "h": 622,
    "title": "Add zone",
@@ -1650,7 +1660,7 @@
   },
   "mockups/dark-zone.dc.html": {
    "x": 2720,
-   "y": 9689,
+   "y": 9270,
    "w": 1280,
    "h": 622,
    "title": "A zone: its names",
@@ -1660,7 +1670,7 @@
   },
   "mockups/dark-record-simple.dc.html": {
    "x": 0,
-   "y": 10471,
+   "y": 10052,
    "w": 1280,
    "h": 622,
    "title": "Add name",
@@ -1670,7 +1680,7 @@
   },
   "mockups/dark-record-answers.dc.html": {
    "x": 1360,
-   "y": 10471,
+   "y": 10052,
    "w": 1280,
    "h": 637,
    "title": "A name with different answers for some clients",
@@ -1680,7 +1690,7 @@
   },
   "mockups/dark-record-helpers.dc.html": {
    "x": 0,
-   "y": 11268,
+   "y": 10849,
    "w": 1280,
    "h": 1231,
    "title": "Choosing clients: suggestions",
@@ -1690,7 +1700,7 @@
   },
   "mockups/dark-record-public.dc.html": {
    "x": 1360,
-   "y": 11268,
+   "y": 10849,
    "w": 1280,
    "h": 886,
    "title": "A name that is also public",
@@ -1700,7 +1710,7 @@
   },
   "mockups/dark-record-phone.dc.html": {
    "x": 2720,
-   "y": 11268,
+   "y": 10849,
    "w": 390,
    "h": 1226,
    "title": "The record editor on a phone",
@@ -1709,7 +1719,7 @@
   },
   "mockups/dark-client-groups.dc.html": {
    "x": 0,
-   "y": 12939,
+   "y": 12520,
    "w": 1280,
    "h": 622,
    "title": "Client groups",
@@ -1719,7 +1729,7 @@
   },
   "mockups/dark-upstreams.dc.html": {
    "x": 0,
-   "y": 13721,
+   "y": 13302,
    "w": 1280,
    "h": 734,
    "title": "Upstreams",
@@ -1729,7 +1739,7 @@
   },
   "mockups/dark-routing-rules.dc.html": {
    "x": 1360,
-   "y": 13721,
+   "y": 13302,
    "w": 1280,
    "h": 622,
    "title": "Routing rules",
@@ -1739,9 +1749,9 @@
   },
   "mockups/dark-blocklists.dc.html": {
    "x": 0,
-   "y": 14895,
+   "y": 14476,
    "w": 1280,
-   "h": 722,
+   "h": 733,
    "title": "Blocklists",
    "page": "mockups-dark",
    "is_interactive": true,
@@ -1749,7 +1759,7 @@
   },
   "mockups/dark-blocklists-phone.dc.html": {
    "x": 1360,
-   "y": 14895,
+   "y": 14476,
    "w": 390,
    "h": 997,
    "title": "Blocklists on a phone",
@@ -1758,9 +1768,9 @@
   },
   "mockups/dark-blocklist-add.dc.html": {
    "x": 1830,
-   "y": 14895,
+   "y": 14476,
    "w": 1280,
-   "h": 722,
+   "h": 733,
    "title": "Add a blocklist",
    "page": "mockups-dark",
    "is_interactive": true,
@@ -1768,9 +1778,9 @@
   },
   "mockups/dark-allowed-names.dc.html": {
    "x": 0,
-   "y": 16052,
+   "y": 15633,
    "w": 1280,
-   "h": 624,
+   "h": 635,
    "title": "Allowed and blocked",
    "page": "mockups-dark",
    "is_interactive": true,
@@ -1778,7 +1788,7 @@
   },
   "mockups/dark-cluster.dc.html": {
    "x": 0,
-   "y": 17116,
+   "y": 16708,
    "w": 1280,
    "h": 622,
    "title": "Cluster",
@@ -1788,7 +1798,7 @@
   },
   "mockups/dark-node-add.dc.html": {
    "x": 1360,
-   "y": 17116,
+   "y": 16708,
    "w": 1280,
    "h": 695,
    "title": "Add a node",
@@ -1798,7 +1808,7 @@
   },
   "mockups/dark-health.dc.html": {
    "x": 0,
-   "y": 17971,
+   "y": 17563,
    "w": 1280,
    "h": 1089,
    "title": "Health",
@@ -1808,9 +1818,9 @@
   },
   "mockups/dark-safe-mode.dc.html": {
    "x": 1360,
-   "y": 17971,
+   "y": 17563,
    "w": 1280,
-   "h": 715,
+   "h": 726,
    "title": "Safe mode",
    "page": "mockups-dark",
    "is_interactive": true,
@@ -1818,9 +1828,9 @@
   },
   "mockups/dark-conflicts.dc.html": {
    "x": 0,
-   "y": 19220,
+   "y": 18812,
    "w": 1280,
-   "h": 1333,
+   "h": 1352,
    "title": "Conflicts",
    "page": "mockups-dark",
    "is_interactive": true,
@@ -1828,7 +1838,7 @@
   },
   "mockups/dark-settings.dc.html": {
    "x": 0,
-   "y": 20993,
+   "y": 20604,
    "w": 1280,
    "h": 801,
    "title": "Settings",
@@ -1838,7 +1848,7 @@
   },
   "mockups/dark-users.dc.html": {
    "x": 1360,
-   "y": 20993,
+   "y": 20604,
    "w": 1280,
    "h": 622,
    "title": "Users",
@@ -1848,7 +1858,7 @@
   },
   "mockups/dark-parts.dc.html": {
    "x": 0,
-   "y": 22234,
+   "y": 21845,
    "w": 1600,
    "h": 2425,
    "title": "Parts 1: forms, controls and reading",
@@ -1856,15 +1866,15 @@
   },
   "mockups/dark-parts-lists.dc.html": {
    "x": 1680,
-   "y": 22234,
+   "y": 21845,
    "w": 1600,
-   "h": 4938,
+   "h": 4952,
    "title": "Parts 2: lists, dialogs and states",
    "page": "mockups-dark"
   },
   "mockups/dark-parts-phone.dc.html": {
    "x": 3360,
-   "y": 22234,
+   "y": 21845,
    "w": 390,
    "h": 2593,
    "title": "Parts on a phone",
@@ -1907,6 +1917,7 @@
   "mockups/light-dashboard.dc.html",
   "mockups/light-dashboard-phone.dc.html",
   "mockups/light-dashboard-fine.dc.html",
+  "mockups/light-dashboard-pause.dc.html",
   "mockups/light-dashboard-paused.dc.html",
   "mockups/light-dashboard-fresh.dc.html",
   "mockups/light-dashboard-why.dc.html",
@@ -2132,12 +2143,12 @@
    "y": -260,
    "text": "Shell and dashboard",
    "kind": "title1",
-   "maxW": 10022,
+   "maxW": 11382,
    "page": "mockups-light"
   },
   "light-s1": {
    "x": 0,
-   "y": 6326,
+   "y": 6401,
    "text": "First-run setup",
    "kind": "title1",
    "maxW": 11270,
@@ -2145,7 +2156,7 @@
   },
   "light-s2": {
    "x": 0,
-   "y": 7788,
+   "y": 7863,
    "text": "Activity",
    "kind": "title1",
    "maxW": 7660,
@@ -2153,7 +2164,7 @@
   },
   "light-s3": {
    "x": 0,
-   "y": 11311,
+   "y": 11386,
    "text": "Local DNS and the record editor",
    "kind": "title1",
    "maxW": 10800,
@@ -2161,7 +2172,7 @@
   },
   "light-s4": {
    "x": 0,
-   "y": 15038,
+   "y": 15113,
    "text": "Clients and upstreams",
    "kind": "title1",
    "maxW": 10800,
@@ -2169,7 +2180,7 @@
   },
   "light-s5": {
    "x": 0,
-   "y": 17076,
+   "y": 17151,
    "text": "Blocking",
    "kind": "title1",
    "maxW": 11270,
@@ -2177,7 +2188,7 @@
   },
   "light-s6": {
    "x": 0,
-   "y": 19297,
+   "y": 19383,
    "text": "Cluster",
    "kind": "title1",
    "maxW": 12160,
@@ -2185,7 +2196,7 @@
   },
   "light-s7": {
    "x": 0,
-   "y": 23458,
+   "y": 23586,
    "text": "Settings",
    "kind": "title1",
    "maxW": 14880,
@@ -2193,7 +2204,7 @@
   },
   "light-s8": {
    "x": 0,
-   "y": 24838,
+   "y": 24966,
    "text": "Shared parts",
    "kind": "title1",
    "maxW": 3750,
@@ -2209,7 +2220,7 @@
   },
   "dark-s1": {
    "x": 0,
-   "y": 4444,
+   "y": 4025,
    "text": "First-run setup",
    "kind": "title1",
    "maxW": 5830,
@@ -2217,7 +2228,7 @@
   },
   "dark-s2": {
    "x": 0,
-   "y": 5906,
+   "y": 5487,
    "text": "Activity",
    "kind": "title1",
    "maxW": 1750,
@@ -2225,7 +2236,7 @@
   },
   "dark-s3": {
    "x": 0,
-   "y": 9429,
+   "y": 9010,
    "text": "Local DNS and the record editor",
    "kind": "title1",
    "maxW": 4000,
@@ -2233,7 +2244,7 @@
   },
   "dark-s4": {
    "x": 0,
-   "y": 12679,
+   "y": 12260,
    "text": "Clients and upstreams",
    "kind": "title1",
    "maxW": 2640,
@@ -2241,7 +2252,7 @@
   },
   "dark-s5": {
    "x": 0,
-   "y": 14635,
+   "y": 14216,
    "text": "Blocking",
    "kind": "title1",
    "maxW": 3110,
@@ -2249,7 +2260,7 @@
   },
   "dark-s6": {
    "x": 0,
-   "y": 16856,
+   "y": 16448,
    "text": "Cluster",
    "kind": "title1",
    "maxW": 2640,
@@ -2257,7 +2268,7 @@
   },
   "dark-s7": {
    "x": 0,
-   "y": 20733,
+   "y": 20344,
    "text": "Settings",
    "kind": "title1",
    "maxW": 2640,
@@ -2265,7 +2276,7 @@
   },
   "dark-s8": {
    "x": 0,
-   "y": 21974,
+   "y": 21585,
    "text": "Shared parts",
    "kind": "title1",
    "maxW": 3750,

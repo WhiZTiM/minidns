@@ -1,6 +1,6 @@
 # Screenshots of the UI mockups
 
-These are pictures of the mockups for the minidns web UI ([RFC 0009](../../rfc/0009-ui-design.md)), one for each screen and each state of a screen: 156 in all. They are here so that the design can be read on GitHub without opening anything else. Click a picture to see it in full size.
+These are pictures of the mockups for the minidns web UI ([RFC 0009](../../rfc/0009-ui-design.md)), one for each screen and each state of a screen: 157 in all. They are here so that the design can be read on GitHub without opening anything else. Click a picture to see it in full size.
 
 The mockups themselves are in [`../0009/`](../0009/). Open [`../0009/index.html`](../0009/index.html) in a browser to see them; they work offline. Under each picture is the name of the mockup it was taken from, as a link to that file in `../0009/mockups/`. A picture is named like its mockup: `light/lookup.png` shows `light-lookup.dc.html`. The wireframes are not pictured here.
 
@@ -27,7 +27,7 @@ All names and addresses are examples (`example.com`, `192.0.2.0/24`, `2001:db8::
 
 ## Dashboard
 
-The first page after signing in: it lists what needs attention, if anything does, then shows what the last day looked like, with help beside the numbers for a site that does not load.
+The first page after signing in: it shows what the last day looked like. The top bar says what needs attention, on every page. One button pauses ad blocking, and its drawer shows what was blocked for this device.
 
 <table>
 <tr><td valign="top" width="416"><a href="light/dashboard.png"><img src="light/dashboard.png" width="400" alt="Dashboard with one node not answering, light"></a><br><sub>Dashboard with one node not answering, light · <a href="../0009/mockups/light-dashboard.dc.html"><code>light-dashboard</code></a></sub></td><td valign="top" width="416"><a href="dark/dashboard.png"><img src="dark/dashboard.png" width="400" alt="Dashboard with one node not answering, dark"></a><br><sub>Dashboard with one node not answering, dark · <a href="../0009/mockups/dark-dashboard.dc.html"><code>dark-dashboard</code></a></sub></td></tr>
@@ -36,8 +36,8 @@ The first page after signing in: it lists what needs attention, if anything does
 States:
 
 <table>
-<tr><td valign="top" width="274"><a href="light/dashboard-fine.png"><img src="light/dashboard-fine.png" width="258" alt="Everything is working"></a><br><sub>Everything is working · <a href="../0009/mockups/light-dashboard-fine.dc.html"><code>light-dashboard-fine</code></a></sub></td><td valign="top" width="274"><a href="light/dashboard-paused.png"><img src="light/dashboard-paused.png" width="258" alt="Blocking is paused"></a><br><sub>Blocking is paused · <a href="../0009/mockups/light-dashboard-paused.dc.html"><code>light-dashboard-paused</code></a></sub></td><td valign="top" width="274"><a href="light/dashboard-fresh.png"><img src="light/dashboard-fresh.png" width="258" alt="A new server with no queries yet"></a><br><sub>A new server with no queries yet · <a href="../0009/mockups/light-dashboard-fresh.dc.html"><code>light-dashboard-fresh</code></a></sub></td></tr>
-<tr><td valign="top" width="274"><a href="light/dashboard-why.png"><img src="light/dashboard-why.png" width="258" alt="The “Why?” drawer for a blocked name"></a><br><sub>The “Why?” drawer for a blocked name · <a href="../0009/mockups/light-dashboard-why.dc.html"><code>light-dashboard-why</code></a></sub></td><td valign="top" width="274"><a href="light/dashboard-chart-read.png"><img src="light/dashboard-chart-read.png" width="258" alt="The chart read as a table"></a><br><sub>The chart read as a table · <a href="../0009/mockups/light-dashboard-chart-read.dc.html"><code>light-dashboard-chart-read</code></a></sub></td></tr>
+<tr><td valign="top" width="274"><a href="light/dashboard-fine.png"><img src="light/dashboard-fine.png" width="258" alt="Everything is working"></a><br><sub>Everything is working · <a href="../0009/mockups/light-dashboard-fine.dc.html"><code>light-dashboard-fine</code></a></sub></td><td valign="top" width="274"><a href="light/dashboard-pause.png"><img src="light/dashboard-pause.png" width="258" alt="Pausing ad blocking"></a><br><sub>Pausing ad blocking · <a href="../0009/mockups/light-dashboard-pause.dc.html"><code>light-dashboard-pause</code></a></sub></td><td valign="top" width="274"><a href="light/dashboard-paused.png"><img src="light/dashboard-paused.png" width="258" alt="Blocking is paused"></a><br><sub>Blocking is paused · <a href="../0009/mockups/light-dashboard-paused.dc.html"><code>light-dashboard-paused</code></a></sub></td></tr>
+<tr><td valign="top" width="274"><a href="light/dashboard-fresh.png"><img src="light/dashboard-fresh.png" width="258" alt="A new server with no queries yet"></a><br><sub>A new server with no queries yet · <a href="../0009/mockups/light-dashboard-fresh.dc.html"><code>light-dashboard-fresh</code></a></sub></td><td valign="top" width="274"><a href="light/dashboard-why.png"><img src="light/dashboard-why.png" width="258" alt="The “Why?” drawer for a blocked name"></a><br><sub>The “Why?” drawer for a blocked name · <a href="../0009/mockups/light-dashboard-why.dc.html"><code>light-dashboard-why</code></a></sub></td><td valign="top" width="274"><a href="light/dashboard-chart-read.png"><img src="light/dashboard-chart-read.png" width="258" alt="The chart read as a table"></a><br><sub>The chart read as a table · <a href="../0009/mockups/light-dashboard-chart-read.dc.html"><code>light-dashboard-chart-read</code></a></sub></td></tr>
 </table>
 
 <details>

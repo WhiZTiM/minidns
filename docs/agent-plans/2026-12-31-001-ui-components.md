@@ -276,12 +276,13 @@ the state. Status takes the size of the text around it, so a caveat is a Status 
 ### Table
 
 - Rows, or groups of rows with a title, a note and a link. Under a row stands only what is wrong
-  with it. Below the table is what is shown ("The 20 newest.") and a button for more.
+  with it. A rounded frame surrounds the rows, with a light fill behind the column and group titles. On a phone
+  and in a drawer there is no frame. Below the table is what is shown ("The 20 newest.") and a button for more.
 - The column with `phone: 'title'` names the row (`th scope="row"`). Cells start at the top and may have
   several lines. A row of one line is 36 px high, line included.
 - With `detailHref` the title is a quiet link to it, and a click anywhere in the row clicks that link, at
   every width. A click with Ctrl or Cmd, or the middle button, opens a new tab (in Firefox the middle button only does so on the link). A link, a button or
-  selecting text in the row does nothing else. Only such a row fills on hover, 8 px beyond its text.
+  selecting text in the row does nothing else. Only such a row fills on hover, up to the frame, or 8 px beyond its text without one.
 - There is one action column: a Button, or a Menu if there are several actions.
 - A page writes each cell as a snippet and names it in `columns`. A column without `phone` does not
   compile.
