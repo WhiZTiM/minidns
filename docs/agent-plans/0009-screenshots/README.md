@@ -1,6 +1,6 @@
 # Screenshots of the UI mockups
 
-These are pictures of the mockups for the minidns web UI ([RFC 0009](../../rfc/0009-ui-design.md)), one for each screen and each state of a screen: 157 in all. They are here so that the design can be read on GitHub without opening anything else. Click a picture to see it in full size.
+These are pictures of the mockups for the minidns web UI ([RFC 0009](../../rfc/0009-ui-design.md)), one for each screen and each state of a screen: 159 in all. They are here so that the design can be read on GitHub without opening anything else. Click a picture to see it in full size.
 
 The mockups themselves are in [`../0009/`](../0009/). Open [`../0009/index.html`](../0009/index.html) in a browser to see them; they work offline. Under each picture is the name of the mockup it was taken from, as a link to that file in `../0009/mockups/`. A picture is named like its mockup: `light/lookup.png` shows `light-lookup.dc.html`. The wireframes are not pictured here.
 
@@ -387,6 +387,7 @@ The frame around every page: sidebar, search, the status of the server, banners 
 
 <table>
 <tr><td valign="top" width="416"><a href="light/shell-states.png"><img src="light/shell-states.png" width="400" alt="Banners in order of urgency, and what the top bar opens, light"></a><br><sub>Banners in order of urgency, and what the top bar opens, light · <a href="../0009/mockups/light-shell-states.dc.html"><code>light-shell-states</code></a></sub></td><td valign="top" width="416"><a href="dark/shell-states.png"><img src="dark/shell-states.png" width="400" alt="Banners in order of urgency, and what the top bar opens, dark"></a><br><sub>Banners in order of urgency, and what the top bar opens, dark · <a href="../0009/mockups/dark-shell-states.dc.html"><code>dark-shell-states</code></a></sub></td></tr>
+<tr><td valign="top" width="416"><a href="light/shell-collapsed.png"><img src="light/shell-collapsed.png" width="400" alt="The sidebar collapsed to its icons, with one name shown, light"></a><br><sub>The sidebar collapsed to its icons, with one name shown, light · <a href="../0009/mockups/light-shell-collapsed.dc.html"><code>light-shell-collapsed</code></a></sub></td><td valign="top" width="416"><a href="dark/shell-collapsed.png"><img src="dark/shell-collapsed.png" width="400" alt="The sidebar collapsed to its icons, with one name shown, dark"></a><br><sub>The sidebar collapsed to its icons, with one name shown, dark · <a href="../0009/mockups/dark-shell-collapsed.dc.html"><code>dark-shell-collapsed</code></a></sub></td></tr>
 </table>
 
 <details>
