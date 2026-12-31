@@ -1,6 +1,7 @@
 <script lang="ts">
   import Button from '../../ui/Button.svelte'
   import { copyFrom } from '../../ui/copyFrom'
+  import RouterHelp from './RouterHelp.svelte'
 
   let { address }: { address: string } = $props()
 
@@ -17,7 +18,7 @@
     <code bind:this={shown}>{address}</code>
     <Button icon="copy" onclick={copy}>{buttonText}</Button>
   </div>
-  <p class="small"><a href="/settings">How to change the DNS server in a router</a></p>
+  <RouterHelp {address} />
 </div>
 
 <style>

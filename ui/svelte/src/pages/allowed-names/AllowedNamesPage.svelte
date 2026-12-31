@@ -2,7 +2,9 @@
   import { ApiError } from '../../api/api'
   import { addFilter, getFilters, removeFilter, type Filter } from '../../api/filters'
   import { load } from '../../api/load.svelte'
+  import { isAtLeast } from '../../api/session'
   import { formatAge, formatCount } from '../../format'
+  import { getFrame } from '../../frame'
   import { closeTo, route, setQuery, withQuery } from '../../routing.svelte'
   import Button from '../../ui/Button.svelte'
   import EmptyState from '../../ui/EmptyState.svelte'
@@ -38,6 +40,8 @@
     add: { text: 'Block a name', href: '/allowed-names/block' },
   }
 
+  const { me } = getFrame()
+  const canChange = isAtLeast(me, 'editor')
   const filters = load(getFilters)
 
   const tab = $derived(part === 'blocked' || part === 'block' ? blocking : allowing)
@@ -109,7 +113,8 @@
 <Page
   title="Allowed and blocked"
   description="Names you decided by hand. They count before any blocklist."
-  action={rows?.length === 0 ? undefined : tab.add}
+  isReadOnly={!canChange}
+  action={canChange && rows?.length !== 0 ? tab.add : undefined}
   tabs={[
     { text: 'Allowed', href: allowing.href, count: find('allow')?.length },
     { text: 'Blocked', href: blocking.href, count: find('block')?.length },
@@ -125,12 +130,12 @@
       {filters.error.message}
     </EmptyState>
   {:else if rows?.length === 0 && tab === allowing}
-    <EmptyState title="No name is allowed by hand." action={tab.add}>
+    <EmptyState title="No name is allowed by hand." action={canChange ? tab.add : undefined}>
       When a blocklist stops a site that you need, allow its name here. The quickest way is “Why?” beside the blocked
       query in the <a href="/query-log?result=blocked">query log</a>.
     </EmptyState>
   {:else if rows?.length === 0}
-    <EmptyState title="No name is blocked by hand." action={tab.add}>
+    <EmptyState title="No name is blocked by hand." action={canChange ? tab.add : undefined}>
       Block a single name here. To block many names at once, <a href="/blocklists/add">add a blocklist</a>.
     </EmptyState>
   {:else}
@@ -150,12 +155,17 @@
         />
       {:else}
         <p class="small secondary">{tab.note}</p>
-        <Table label={tab.label} {columns} rows={shown} getKey={(filter) => filter.id} />
+        <Table
+          label={tab.label}
+          columns={canChange ? columns : columns.slice(0, -1)}
+          rows={shown}
+          getKey={(filter) => filter.id}
+        />
       {/if}
     </div>
   {/if}
 </Page>
 
-{#if part === 'allow' || part === 'block'}
+{#if canChange && (part === 'allow' || part === 'block')}
   <AddNameDrawer action={part} onAdded={finishAdding} onClose={() => closeTo(withQuery(tab.href))} />
 {/if}

@@ -1,5 +1,3 @@
-import type { Query } from '../../api/querylog'
-import type { MarkKind } from '../../ui/Mark.svelte'
 import { periods, type Period } from './periods'
 
 // What the filter calls the results, in its order.
@@ -34,12 +32,4 @@ export function describeNothing({ result, list, client, name, since }: Record<st
     since && `in the ${periods[since as Period].text.toLowerCase()}`,
   ]
   return `No ${parts.filter(Boolean).join(' ')}.`
-}
-
-export function describeResult({ result, by, isAllowed }: Query): { kind?: MarkKind; text: string } {
-  if (result === 'blocked') return { kind: 'blocked', text: by ? `Blocked by ${by}` : 'Blocked by hand' }
-  if (result === 'failed') return { kind: 'bad', text: 'No answer from upstream' }
-  if (result === 'local') return { text: 'Local name' }
-  const source = result === 'cache' ? 'from cache' : `by ${by}`
-  return { text: isAllowed ? `Allowed, answered ${source}` : `Answered ${source}` }
 }

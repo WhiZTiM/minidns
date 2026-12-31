@@ -1,5 +1,5 @@
 import type { ExplainedQuery } from '../dns/queries'
-import { answerRead, ApiError, exampleState } from './api'
+import { answerRead, ApiError, exampleState, firstQueriesFrom } from './api'
 import { explain } from './lookup'
 
 export type ResultKind = 'blocked' | 'local' | 'cache' | 'upstream' | 'failed'
@@ -44,6 +44,15 @@ export interface QueryLog {
   rememberedSince: number
 }
 
+// What a new installation shows until the dashboard is opened.
+export interface FirstQueries {
+  // The oldest first.
+  queries: Query[]
+  count: number
+  // Every query comes from this address, because a router asks for its devices.
+  onlySource?: string
+}
+
 export type BlockedForDevice = Pick<Query, 'name' | 'time'>
 
 const pageSize = 20
@@ -77,6 +86,7 @@ const examples: Example[] = [
   [49, unnamed, 'news.example.net'],
   [56, tablet, 'banner.example.org'],
 ]
+const router = '192.0.2.1'
 const blockedForDevice: BlockedForDevice[] = [
   { name: 'metrics.example.com', time: start - 1.5 * minute },
   { name: 'ads.example.com', time: start - 3.5 * minute },
@@ -127,6 +137,41 @@ function makeQuery(example: Example, time: number, node: string): RecordedQuery 
   }
 }
 
+// The first queries arrive a moment after the dashboard has asked for its numbers.
+let firstArrival: number | undefined
+
+export function countFirstQueries() {
+  addFirstQueries()
+  if (queries.length === 0) return 0
+  return firstQueriesFrom === 'router' ? 214 : 3
+}
+
+export function getFirstClient() {
+  return { name: 'Unnamed device', address: firstQueriesFrom === 'router' ? router : unnamed }
+}
+
+function addFirstQueries() {
+  if (!firstQueriesFrom || queries.length > 0) return
+  const now = Date.now()
+  firstArrival ??= now + 1500
+  if (now < firstArrival) return
+  const { address } = getFirstClient()
+  const first: Example[] = [
+    [4, address, 'www.example.com', 'upstream', 18],
+    [3, address, 'time.example.org', 'upstream', 22],
+    [0, address, 'www.example.com'],
+  ]
+  queries = first.map((example) => makeQuery(example, now - example[0] * 1000, 'pi-2')).reverse()
+}
+
+export async function getFirstQueries(): Promise<FirstQueries> {
+  return answerRead({
+    queries: queries.toReversed().slice(0, 3),
+    count: countFirstQueries(),
+    onlySource: firstQueriesFrom === 'router' ? router : undefined,
+  })
+}
+
 // One arrives every 3 seconds.
 function addArrivals() {
   while (queries.length > 0 && lastArrival + 3000 < Date.now()) {
@@ -136,7 +181,8 @@ function addArrivals() {
 }
 
 export async function getQueryLog(filter: QueryFilter): Promise<QueryLog> {
-  addArrivals()
+  addFirstQueries()
+  if (!firstQueriesFrom) addArrivals()
   if (filter.node === 'nas-1') throw new ApiError('node_unreachable', 'nas-1 has not answered for 4 minutes.')
   const found = queries.filter((query) => fits(query, filter))
   return answerRead({ queries: found.slice(0, pageSize), hasOlder: found.length > pageSize, rememberedSince })

@@ -25,7 +25,17 @@ export function describeRefusal(error: unknown): { save: Save; fields: Record<st
 // Chosen in the address when the UI is opened, such as /blocklists?state=empty, so that each state can be looked at.
 // These work on every page: "loading", "failed" and "no-primary", which refuses every change. The others belong to
 // the example data of a page.
-export const exampleState = new URLSearchParams(location.search).get('state')
+const chosenState = new URLSearchParams(location.search).get('state')
+
+// Whose queries arrive first at a new installation. Setup and "first-query" get those of a device, "only-router" those
+// that a router passes on, and "fresh" gets none.
+export const firstQueriesFrom = getFirstClient()
+export const exampleState = firstQueriesFrom ? 'fresh' : chosenState
+
+function getFirstClient() {
+  if (chosenState === 'only-router') return 'router'
+  return chosenState === 'first-query' || location.pathname.startsWith('/setup') ? 'device' : undefined
+}
 
 export async function answerRead<Data>(data: Data): Promise<Data> {
   await wait(40)

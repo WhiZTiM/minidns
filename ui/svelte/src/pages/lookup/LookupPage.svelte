@@ -5,10 +5,11 @@
   import { addFilter, removeFilter, type NewFilter } from '../../api/filters'
   import { load } from '../../api/load.svelte'
   import { lookUp } from '../../api/lookup'
-  import { getMe } from '../../api/session'
+  import { isAtLeast } from '../../api/session'
   import AllowOrBlockForm from '../../dns/AllowOrBlockForm.svelte'
   import { summarize } from '../../dns/queries'
   import QuerySteps from '../../dns/QuerySteps.svelte'
+  import { getFrame } from '../../frame'
   import { getChoice, go, route, withQuery } from '../../routing.svelte'
   import Button from '../../ui/Button.svelte'
   import EmptyState from '../../ui/EmptyState.svelte'
@@ -23,7 +24,8 @@
   import OtherAnswers from './OtherAnswers.svelte'
   import { queryTypes } from './types'
 
-  const me = load(getMe)
+  const { me } = getFrame()
+  const canChange = isAtLeast(me, 'editor')
   const cluster = load(getCluster)
   const known = load(getKnownClients)
 
@@ -32,10 +34,10 @@
 
   // Undefined until it is known whose answer it is: that of the client in the address, or of this device.
   const question = $derived.by(() => {
-    const client = route.query.get('client') ?? me.data?.device.address
+    const client = route.query.get('client') ?? me.device.address
     const asked = cluster.data?.nodes.find(({ name }) => name === route.query.get('node'))
     const node = asked?.name ?? cluster.data?.servedBy
-    if (!client || !node) return undefined
+    if (!node) return undefined
     return { name: route.query.get('name') ?? '', client, type: getChoice('type', queryTypes), node }
   })
   const answer = load(async () =>
@@ -109,12 +111,13 @@
     {/if}
   {:else if answer.data && summary}
     {const { name, decidedBy, localName, upstream } = $derived(answer.data)}
-    <div class={{ columns: localName || decidedBy === 'blocklist' }}>
+    {const canAllow = $derived(canChange && decidedBy === 'blocklist')}
+    <div class={{ columns: localName || canAllow }}>
       <div class="stack">
         <Verdict
           kind={summary.kind}
           title={summary.title}
-          actions={localName ? edit : upstream && !upstream.answer ? ask : undefined}
+          actions={localName ? canChange ? edit : undefined : upstream && !upstream.answer ? ask : undefined}
         >
           {summary.sentence}
         </Verdict>
@@ -122,7 +125,7 @@
       </div>
       {#if localName}
         <OtherAnswers answers={localName.answers} />
-      {:else if decidedBy === 'blocklist'}
+      {:else if canAllow}
         <Section title="Allow this name">
           {#key name}
             <AllowOrBlockForm decision="allow" {name} groups={known.data?.groups ?? []} {save} onDecide={allow} />

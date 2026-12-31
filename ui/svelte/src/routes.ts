@@ -4,6 +4,10 @@ import Dashboard from './pages/dashboard/Dashboard.svelte'
 import AddBlocklistPage from './pages/blocklists/AddBlocklistPage.svelte'
 import BlocklistsPage from './pages/blocklists/BlocklistsPage.svelte'
 import ClientGroupsPage from './pages/client-groups/ClientGroupsPage.svelte'
+import BlockingStep from './pages/setup/BlockingStep.svelte'
+import JoinPage from './pages/setup/JoinPage.svelte'
+import ResolverStep from './pages/setup/ResolverStep.svelte'
+import UserStep from './pages/setup/UserStep.svelte'
 import AddZonePage from './pages/local-dns/AddZonePage.svelte'
 import ZonePage from './pages/local-dns/ZonePage.svelte'
 import ZonesPage from './pages/local-dns/ZonesPage.svelte'
@@ -29,6 +33,10 @@ interface Route {
 
 // The first that fits is used.
 const routes: Route[] = [
+  { path: '/setup', page: UserStep, hasOwnFrame: true },
+  { path: '/setup/join', page: JoinPage, hasOwnFrame: true },
+  { path: '/setup/resolver', page: ResolverStep, hasOwnFrame: true },
+  { path: '/setup/blocking', page: BlockingStep, hasOwnFrame: true },
   { path: '/', page: Dashboard },
   { path: '/query-log/:id?', page: QueryLogPage },
   { path: '/lookup', page: LookupPage },

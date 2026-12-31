@@ -1,6 +1,6 @@
 # The components of the web UI
 
-Status: done. What remains: Comparison, and checks by hand with VoiceOver and on a phone. The pages are in
+Status: done. What remains: checks by hand with VoiceOver and on a phone. The pages are in
 [their own plan](2026-12-31-002-ui-pages.md). Properties are in the files, and here is only the behaviour.
 
 This plan describes the shared components of the web UI: what each is for, its properties and its
@@ -42,7 +42,7 @@ which do. `src/dns/` also holds the "Why?" drawer, which is assembled from the o
 | [EmptyState](#emptystate) | Nothing to show yet, nothing found, or failed | 6 pages, and every failed part | HTML |
 | [LoadingRows](#loadingrows) | Placeholders of the right size | Every page while it loads | HTML |
 | [ProgressSteps](#progresssteps) | Named steps that take time | `blocklists-adding`, `node-add-*`, `setup-1-join`, `setup-4` | `ol` |
-| [Comparison](#comparison), not built | Versions side by side | `conflicts*`, `record-answers-conflict` | `table` |
+| [Comparison](#comparison), not needed | Versions side by side | `conflicts*`, `record-answers-conflict` | `table` |
 | [CopyText](#copytext) | Something to copy exactly | `cluster-off`, `node-add-failed`, `setup-1-join`, `users-token` | HTML |
 | **Controls** | | | |
 | [Button](#button) | An action, or a link that looks like one | Every page | `button`, `a` |
@@ -247,8 +247,8 @@ listed with their addresses in `src/routes.ts`.
   current one has `aria-current="page"`.
 - On a phone the buttons move under the title. The primary one, or the only one, fills the width. The
   others go into a "…" Menu beside it. `choice` keeps its own width, and tabs scroll sideways.
-- For a role that may only read, the page passes "You can look at this but not change it." as the
-  description.
+- `isReadOnly` adds "You can look at this but not change it." for a role that may only read. The page leaves
+  its actions out.
 
 ### Section
 
@@ -335,8 +335,8 @@ Two or more versions of the same thing side by side: a table with a column for e
 - On a phone the sides of a row stand one above the other, each with its name. No board shows that. RFC 0009
   asks for it.
 
-It is not built. `record-answers-conflict` is made with a [Table](#table), and that was enough. The Conflicts page
-will show whether this component is needed.
+It is not built. `record-answers-conflict` and the Conflicts page are made with a [Table](#table), and that is
+enough.
 
 ### CopyText
 
@@ -358,6 +358,7 @@ no clipboard, and minidns is often opened without it, so the button then selects
 <Menu {items}>Pause blocking</Menu>
 ```
 
+- `look="link"` is for a menu in a row, such as "Add to a group".
 - A button with text gets a chevron. `detail` says what the action costs: "for 10 minutes". For a disabled
   item the reason takes its place, and the arrow keys still reach it.
 - Bits UI brings the keys, typing to find, Escape, and a place on the screen that fits.
@@ -373,6 +374,7 @@ no clipboard, and minidns is often opened without it, so the button then selects
   messages are off.
 - On a phone the summary and the two buttons stay at the bottom of the screen, and `other` stands above
   them at the end of the form.
+- `isReadOnly` shows the fields of a drawer to a role that may not change them, without the last row.
 - The form does not know about requests. Sending, trying again and `Idempotency-Key` belong to the code
   that calls the API.
 
@@ -525,8 +527,6 @@ Done:
 Left:
 
 - The parts by hand with VoiceOver and on a real phone.
-- Comparison. The record editor shows two versions in a Table, and that is enough there. The Conflicts page will show
-  whether the component is needed.
 
 ## Where the sources disagree
 

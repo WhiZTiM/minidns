@@ -210,7 +210,7 @@
         {/if}
       </svg>
       {#if isEmpty}
-        <p>No queries yet. This page checks every 10 seconds.</p>
+        <p>No queries yet.</p>
       {/if}
     </div>
   {/if}

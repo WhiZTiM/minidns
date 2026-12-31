@@ -31,7 +31,7 @@ let filters: Filter[] = [
   { ...example('games.example.com', 'block', 1, 'ada', 260), coversSubdomains: true, group: kids },
   example('tracker.example.org', 'block', 122, 'sam', 17),
 ]
-if (exampleState === 'empty') filters = []
+if (exampleState === 'empty' || exampleState === 'fresh') filters = []
 
 function example(name: string, action: Filter['action'], days: number, addedBy: string, queries: number): Filter {
   const addedAt = Date.now() - days * day

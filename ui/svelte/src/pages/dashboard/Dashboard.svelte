@@ -1,15 +1,18 @@
 <script lang="ts">
+  import { tick } from 'svelte'
   import { getBlocklists } from '../../api/blocklists'
-  import { getCluster } from '../../api/cluster'
   import { load } from '../../api/load.svelte'
-  import { getBlockedForDevice } from '../../api/querylog'
-  import { getMe } from '../../api/session'
+  import { poll } from '../../api/poll.svelte'
+  import { getBlockedForDevice, getFirstQueries } from '../../api/querylog'
+  import { isAtLeast } from '../../api/session'
   import { getStats } from '../../api/stats'
   import { formatTime } from '../../format'
+  import { getFrame } from '../../frame'
   import { blocking } from '../../pause.svelte'
   import { closeTo, getChoice, go, route, setQuery, withQuery } from '../../routing.svelte'
   import { getSummary } from '../../summary'
   import EmptyState from '../../ui/EmptyState.svelte'
+  import { focusPageTitle } from '../../ui/focus'
   import { isPhone } from '../../ui/isPhone'
   import LoadingRows from '../../ui/LoadingRows.svelte'
   import Verdict from '../../ui/Verdict.svelte'
@@ -17,6 +20,8 @@
   import Activity from './Activity.svelte'
   import BusiestClients from './BusiestClients.svelte'
   import { nodeNames, ranges } from './choices'
+  import FirstQueries from './FirstQueries.svelte'
+  import LiveCheck from './LiveCheck.svelte'
   import MostBlockedNames from './MostBlockedNames.svelte'
   import NeedsAttention from './NeedsAttention.svelte'
   import NodeList from './NodeList.svelte'
@@ -27,17 +32,19 @@
   const range = $derived(getChoice('range', ranges) ?? '24h')
   const explainedName = $derived(route.query.get('why'))
 
-  const cluster = load(getCluster)
-  const me = load(getMe)
+  const frame = getFrame()
   const blocks = load(getBlockedForDevice)
   const blocklists = load(getBlocklists)
   const stats = load(() => getStats({ node, range }))
+  // Read again when the first one arrives.
+  const first = load(async () => (isFresh ? undefined : getFirstQueries()))
+  // The end of setup, until a person opens the dashboard.
+  let isWelcoming = $state(false)
 
   const isFresh = $derived(stats.data?.queries === 0)
   const oldLists = $derived(blocklists.data?.lists.filter((list) => list.isOn && list.problem) ?? [])
   const summary = $derived.by(() => {
-    if (!cluster.data) return undefined
-    if (!isFresh) return getSummary(cluster.data, blocking.pause, blocking.now)
+    if (!isFresh) return getSummary(frame.cluster, blocking.pause, blocking.now)
     return {
       mark: 'ok' as const,
       verdict: 'DNS is ready. No queries have arrived yet.',
@@ -47,8 +54,25 @@
   })
   const asked = $derived.by(() => {
     const time = blocks.data?.find((block) => block.name === explainedName)?.time
-    return time ? `at ${formatTime(time)} on ${cluster.data?.servedBy}` : undefined
+    return time ? `at ${formatTime(time)} on ${frame.cluster.servedBy}` : undefined
   })
+
+  const address = $derived(frame.cluster.nodes.find((node) => node.name === frame.cluster.servedBy)!.address)
+
+  $effect(() => {
+    if (isFresh) isWelcoming = true
+  })
+
+  poll(2, () => {
+    if (isFresh) stats.reload()
+  })
+  poll(10, stats.reload)
+
+  async function openDashboard() {
+    isWelcoming = false
+    await tick()
+    focusPageTitle()
+  }
 
   function explain(name: string) {
     go(withQuery('/', { why: name }))
@@ -58,37 +82,20 @@
 <svelte:head><title>Dashboard - minidns</title></svelte:head>
 
 {#snippet setupAddress()}
-  <SetupAddress address={cluster.data!.nodes.find((node) => node.name === cluster.data!.servedBy)!.address} />
+  <SetupAddress {address} />
 {/snippet}
 {#snippet site()}
-  {#if me.data && blocks.data}
-    <SitePanel device={me.data.device} blocks={blocks.data} onExplain={explain} />
+  {#if blocks.data}
+    <SitePanel
+      device={frame.me.device}
+      canPause={isAtLeast(frame.me, 'editor')}
+      blocks={blocks.data}
+      onExplain={explain}
+    />
   {/if}
 {/snippet}
 
-<main>
-  {#if cluster.data && summary}
-    <div class="columns">
-      <div class="status">
-        <Verdict
-          kind={summary.mark}
-          title={summary.verdict}
-          isPageTitle
-          actions={isFresh ? setupAddress : undefined}
-        >
-          {summary.sentence}
-        </Verdict>
-        {#if !isFresh}
-          <!-- A phone shows the panel before the nodes. The order in the document follows what is seen. -->
-          {#if isPhone.current}{@render site()}{/if}
-          <NodeList nodes={cluster.data.nodes} queries={stats.data?.queriesByNode} {range} />
-          {#if oldLists.length > 0}<NeedsAttention lists={oldLists} />{/if}
-        {/if}
-      </div>
-      {#if !isFresh && !isPhone.current}{@render site()}{/if}
-    </div>
-  {/if}
-
+{#snippet numbers()}
   {#if stats.data}
     <Activity
       stats={stats.data}
@@ -112,12 +119,39 @@
   {:else}
     <LoadingRows waitingFor="the nodes" />
   {/if}
+{/snippet}
+
+<main>
+  {#if isWelcoming && !isFresh && first.data}
+    <FirstQueries first={first.data} {address} onOpen={openDashboard} />
+  {:else}
+    <div class="columns">
+      <div class="status">
+        <Verdict
+          kind={summary.mark}
+          title={summary.verdict}
+          isPageTitle
+          actions={isFresh ? setupAddress : undefined}
+        >
+          {summary.sentence}
+        </Verdict>
+        {#if !isFresh}
+          <!-- A phone shows the panel before the nodes. The order in the document follows what is seen. -->
+          {#if isPhone.current}{@render site()}{/if}
+          <NodeList nodes={frame.cluster.nodes} queries={stats.data?.queriesByNode} {range} />
+          {#if oldLists.length > 0}<NeedsAttention lists={oldLists} />{/if}
+        {/if}
+      </div>
+      {#if isFresh}<LiveCheck {address} />{:else if !isPhone.current}{@render site()}{/if}
+    </div>
+    {@render numbers()}
+  {/if}
 </main>
 
-{#if explainedName && me.data}
+{#if explainedName}
   <WhyName
     name={explainedName}
-    client={me.data.device.address}
+    client={frame.me.device.address}
     {asked}
     onClose={() => closeTo(withQuery('/', { why: undefined }))}
   />

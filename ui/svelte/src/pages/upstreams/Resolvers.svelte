@@ -69,7 +69,8 @@
 {#snippet caveat(resolver: Resolver)}
   <p class="small">
     <Status kind="warn">
-      {formatNames(findCutOff(resolver).map(({ node }) => node))} cannot reach {resolver.name}. {describeOthers(resolver)}
+      {formatNames(findCutOff(resolver).map(({ node }) => node))} cannot reach {resolver.name}.
+      {describeOthers(resolver)}
     </Status>
   </p>
 {/snippet}

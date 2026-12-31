@@ -38,7 +38,7 @@
         <span>{me.name} <span class="secondary">{me.role}</span></span>
         <Button look="link" onclick={onSignOut}>Sign out</Button>
       </div>
-      <a href="/settings" onclick={close}>Change password</a>
+      <a href="/settings/password" onclick={close}>Change password</a>
       <p class="caption">{describeServer(cluster).join(' ')}</p>
     </footer>
   </Modal>

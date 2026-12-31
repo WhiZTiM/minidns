@@ -28,7 +28,7 @@
     <div class="search"><Search placeholder="Check a name, or find a client or group" /></div>
   {/if}
   <div class="controls">
-    <StatusPanel {cluster} {summary} />
+    <StatusPanel {cluster} {me} {summary} />
     {#if !isPhone.current}
       <Button
         look="borderless"
@@ -39,7 +39,7 @@
       <Menu
         look="borderless"
         items={[
-          { text: 'Change password', href: '/settings' },
+          { text: 'Change password', href: '/settings/password' },
           { text: 'Sign out', onChoose: signOut },
         ]}
       >

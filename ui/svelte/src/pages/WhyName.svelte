@@ -5,8 +5,10 @@
   import { addFilter, removeFilter, type NewFilter } from '../api/filters'
   import { load } from '../api/load.svelte'
   import { lookUp } from '../api/lookup'
+  import { isAtLeast } from '../api/session'
   import type { ExplainedQuery } from '../dns/queries'
   import WhyDrawer from '../dns/WhyDrawer.svelte'
+  import { getFrame } from '../frame'
   import Drawer from '../ui/Drawer.svelte'
   import EmptyState from '../ui/EmptyState.svelte'
   import { showToast } from '../ui/showToast.svelte'
@@ -24,6 +26,8 @@
   }
   let { name, client, recorded, asked, onClose }: Props = $props()
 
+  const { me } = getFrame()
+  const canDecide = isAtLeast(me, 'editor')
   const known = load(getKnownClients)
   const now = load(() => lookUp({ name, client }))
   let save = $state<Save>()
@@ -60,7 +64,15 @@
 </script>
 
 {#if query && known.data}
-  <WhyDrawer {query} {asked} groups={known.data.groups} {save} onDecide={decide} onUndo={undo} {onClose} />
+  <WhyDrawer
+    {query}
+    {asked}
+    groups={known.data.groups}
+    {save}
+    onDecide={canDecide ? decide : undefined}
+    onUndo={undo}
+    {onClose}
+  />
 {:else if error}
   <Drawer kicker="Why?" title={name} isName {onClose}>
     <EmptyState kind="failed" title="This could not be loaded." action={{ text: 'Retry', onChoose: retry }}>

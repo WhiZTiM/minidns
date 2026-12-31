@@ -24,9 +24,9 @@
   const href = '/client-groups'
   const adding = { text: 'Add group', href: `${href}/add` }
   const columns: Column<ClientGroup>[] = [
-    { title: 'Group', text: (group) => group.name, width: 16, phone: 'title' },
-    { title: 'Addresses', cell: addresses, width: 30, phone: 'second' },
-    { title: 'Used by', cell: uses, width: 34, phone: 'third' },
+    { title: 'Group', text: (group) => group.name, width: 14, phone: 'title' },
+    { title: 'Addresses', cell: addresses, width: 38, phone: 'second' },
+    { title: 'Used by', cell: uses, width: 30, phone: 'third' },
     { title: 'Devices seen today', kind: 'number', cell: devices, phone: 'title-end' },
   ]
 

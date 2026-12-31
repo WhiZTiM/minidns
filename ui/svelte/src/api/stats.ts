@@ -1,4 +1,6 @@
 import { answerRead, exampleState } from './api'
+import { getCluster } from './cluster'
+import { countFirstQueries, getFirstClient } from './querylog'
 
 export type Range = '24h' | '7d'
 export type NodeName = 'all' | 'pi-1' | 'pi-2'
@@ -45,31 +47,38 @@ export const topClients = [
 
 const total = 48210
 const share: Record<NodeName, number> = { all: 1, 'pi-1': 31020 / total, 'pi-2': 17190 / total }
-const queriesByNode =
-  exampleState === 'fine' ? { 'pi-1': 27840, 'pi-2': 14960, 'nas-1': 5410 } : { 'pi-1': 31020, 'pi-2': 17190 }
 
 export async function getStats({ node, range }: { node: NodeName; range: Range }): Promise<Stats> {
   const period = range === '7d' ? 6.6 : 1
-  const factor = exampleState === 'fresh' ? 0 : share[node] * period
+  const { nodes } = await getCluster()
+  const missing = nodes.filter((other) => other.silentMinutes !== undefined).map(({ name }) => name)
+  const isNew = exampleState === 'fresh'
+  const factor = isNew ? countFirstQueries() / total : share[node] * period
   const queries = Math.round(total * factor)
-  const blocked = Math.round(9114 * factor)
+  const blocked = isNew ? 0 : Math.round(9114 * factor)
   const cache = Math.round(queries * 0.61)
   return answerRead({
     queries,
-    clients: node === 'pi-2' ? 14 : 21,
+    clients: isNew ? 1 : node === 'pi-2' ? 14 : 21,
     answers: { cache, upstream: queries - cache - blocked, blocked },
     cacheUsedMB: 48,
     cacheSizeMB: 48,
     answerMs: 0.4,
     upstreamMs: 14,
     buckets: getBuckets(range, factor),
-    topBlocked: scale(topBlocked, factor),
-    topClients: scale(topClients, factor),
-    queriesByNode: Object.fromEntries(
-      Object.entries(queriesByNode).map(([name, count]) => [name, Math.round(count * period)]),
-    ),
-    missing: exampleState === 'fine' || exampleState === 'fresh' ? [] : ['nas-1'],
+    topBlocked: isNew ? [] : scale(topBlocked, factor),
+    topClients: isNew ? [{ ...getFirstClient(), queries }] : scale(topClients, factor),
+    queriesByNode: isNew ? { [nodes[0].name]: queries } : countByNode(missing, period),
+    missing,
   })
+}
+
+// Of the nodes that answered.
+function countByNode(missing: string[], period: number) {
+  const counts = missing.includes('nas-1')
+    ? { 'pi-1': 31020, 'pi-2': 17190 }
+    : { 'pi-1': 27840, 'pi-2': 14960, 'nas-1': 5410 }
+  return Object.fromEntries(Object.entries(counts).map(([name, count]) => [name, Math.round(count * period)]))
 }
 
 function scale<Row extends { queries: number }>(rows: Row[], factor: number) {

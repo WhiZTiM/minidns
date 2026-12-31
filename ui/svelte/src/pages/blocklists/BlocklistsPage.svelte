@@ -3,7 +3,9 @@
   import { getBlocklists, refreshBlocklist, updateBlocklist, type Blocklist } from '../../api/blocklists'
   import { load } from '../../api/load.svelte'
   import { poll } from '../../api/poll.svelte'
+  import { isAtLeast } from '../../api/session'
   import { formatCount } from '../../format'
+  import { getFrame } from '../../frame'
   import { closeTo } from '../../routing.svelte'
   import Drawer from '../../ui/Drawer.svelte'
   import EmptyState from '../../ui/EmptyState.svelte'
@@ -27,9 +29,12 @@
     { title: 'Blocked, 24 h', kind: 'number', cell: blockedCount, phone: 'more' },
   ]
 
+  const { me } = getFrame()
+  const canChange = isAtLeast(me, 'editor')
   const blocklists = load(getBlocklists)
 
   const lists = $derived(blocklists.data?.lists)
+  const hasActions = $derived(canChange && lists?.length !== 0)
   const openList = $derived(lists?.find((list) => list.id === id))
   const listsInUse = $derived(lists?.filter((list) => list.isOn) ?? [])
   const upToDate = $derived(listsInUse.filter((list) => !list.fetching && !list.problem))
@@ -99,7 +104,7 @@
   <span class="only-wide">{describeClients(list)}</span><span class="only-phone">{describeForClients(list)}</span>
 {/snippet}
 {#snippet listState(list: Blocklist)}
-  <BlocklistState {list} onRefresh={(acceptShrink) => refresh(list, acceptShrink)} />
+  <BlocklistState {list} onRefresh={canChange ? (acceptShrink) => refresh(list, acceptShrink) : undefined} />
 {/snippet}
 {#snippet footer()}
   <p>
@@ -116,8 +121,9 @@
 <Page
   title="Blocklists"
   description="Names on these lists are not answered."
-  action={lists?.length === 0 ? undefined : { text: 'Add list', href: '/blocklists/add' }}
-  otherActions={lists?.length === 0 ? undefined : [{ text: 'Update all now', onChoose: refreshAll }]}
+  isReadOnly={!canChange}
+  action={hasActions ? { text: 'Add list', href: '/blocklists/add' } : undefined}
+  otherActions={hasActions ? [{ text: 'Update all now', onChoose: refreshAll }] : undefined}
 >
   {#if blocklists.error}
     <EmptyState
@@ -128,7 +134,10 @@
       {blocklists.error.message}
     </EmptyState>
   {:else if lists?.length === 0}
-    <EmptyState title="Nothing is blocked." action={{ text: 'Choose a list', href: '/blocklists/add' }}>
+    <EmptyState
+      title="Nothing is blocked."
+      action={canChange ? { text: 'Choose a list', href: '/blocklists/add' } : undefined}
+    >
       A blocklist is a list of names, such as those of ad servers. minidns does not answer for a name on a list, so the
       ad or tracker does not load.
     </EmptyState>
@@ -149,11 +158,12 @@
 
 {#if openList}
   {#key openList.id}
-    {#if openList.fetching && !openList.updatedAt}
+    {#if canChange && openList.fetching && !openList.updatedAt}
       <FetchDrawer list={openList} onDeleted={finishDeleting} onClose={closeDrawer} />
     {:else}
       <BlocklistDrawer
         list={openList}
+        isReadOnly={!canChange}
         onRefresh={(acceptShrink) => refresh(openList, acceptShrink)}
         onSaved={(isOn) => finishSaving(openList, isOn)}
         onDeleted={finishDeleting}

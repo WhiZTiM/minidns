@@ -128,8 +128,9 @@
   }
 
   .action .content {
-    display: inline-flex;
+    display: flex;
     align-items: center;
+    justify-content: flex-end;
     min-height: calc(1.25rem + 15px);
     margin-bottom: -1px;
   }
@@ -260,7 +261,9 @@
     flex: 0 0 132px;
   }
 
+  /* Positioned, so that it lies above the area that takes the taps on a button in the line below. */
   .stacked .chevron {
+    position: relative;
     grid-area: 1 / 3;
   }
 

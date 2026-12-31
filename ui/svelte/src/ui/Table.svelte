@@ -191,12 +191,14 @@
   }
 
   .stacked,
-  .stacked tbody,
-  .stacked :is(.group, .below, .group th, .below td) {
+  .stacked > tbody,
+  .stacked > tbody > :is(.group, .below),
+  .stacked > tbody > .group > th,
+  .stacked > tbody > .below > td {
     display: block;
   }
 
-  .stacked tbody {
+  .stacked > tbody {
     border-top: 1px solid var(--line-strong);
   }
 

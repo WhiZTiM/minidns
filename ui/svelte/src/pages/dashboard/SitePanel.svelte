@@ -8,13 +8,14 @@
 
   interface Props {
     device: Me['device']
+    canPause: boolean
     // What was blocked for the device in the last 10 minutes.
     blocks: BlockedForDevice[]
     onExplain: (name: string) => void
   }
-  let { device, blocks, onExplain }: Props = $props()
+  let { device, canPause, blocks, onExplain }: Props = $props()
 
-  let buttons: HTMLElement
+  let buttons = $state<HTMLElement>()
 
   const isPaused = $derived(blocking.pause !== null)
   const pauseText = $derived.by(() => {
@@ -27,7 +28,7 @@
   $effect.pre(() => {
     void isPaused
     if (buttons?.contains(document.activeElement)) {
-      tick().then(() => buttons.querySelector('button')?.focus())
+      tick().then(() => buttons?.querySelector('button')?.focus())
     }
   })
 </script>
@@ -58,21 +59,24 @@
     </ul>
   {/if}
 
-  <div class="pause">
-    <p class="small secondary" role="status">{pauseText}</p>
-    <div class="buttons" role="group" aria-label={pauseText} bind:this={buttons}>
-      {#if isPaused}
-        <Button look="primary" onclick={resumeBlocking}>Resume blocking</Button>
-        {#if blocking.pause?.until}
-          <Button onclick={() => extendPause(5)}>Add 5 min</Button>
+  <!-- Without the buttons, the title of the page says when blocking is paused. -->
+  {#if canPause}
+    <div class="pause">
+      <p class="small secondary" role="status">{pauseText}</p>
+      <div class="buttons" role="group" aria-label={pauseText} bind:this={buttons}>
+        {#if isPaused}
+          <Button look="primary" onclick={resumeBlocking}>Resume blocking</Button>
+          {#if blocking.pause?.until}
+            <Button onclick={() => extendPause(5)}>Add 5 min</Button>
+          {/if}
+        {:else}
+          <Button onclick={() => pauseBlocking(5)}>5 min</Button>
+          <Button onclick={() => pauseBlocking(30)}>30 min</Button>
+          <Button onclick={() => pauseBlocking(null)}>Until I resume</Button>
         {/if}
-      {:else}
-        <Button onclick={() => pauseBlocking(5)}>5 min</Button>
-        <Button onclick={() => pauseBlocking(30)}>30 min</Button>
-        <Button onclick={() => pauseBlocking(null)}>Until I resume</Button>
-      {/if}
+      </div>
     </div>
-  </div>
+  {/if}
 </section>
 
 <style>

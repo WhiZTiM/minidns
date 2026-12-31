@@ -29,5 +29,9 @@
 
 <Section title="Most blocked names">
   {#snippet aside()}<a href="/query-log?result=blocked">All blocked queries</a>{/snippet}
-  <Table label="Most blocked names" {columns} rows={names} getKey={(blocked) => blocked.name} />
+  {#if names.length > 0}
+    <Table label="Most blocked names" {columns} rows={names} getKey={(blocked) => blocked.name} />
+  {:else}
+    <p class="secondary">Nothing was blocked in this time.</p>
+  {/if}
 </Section>

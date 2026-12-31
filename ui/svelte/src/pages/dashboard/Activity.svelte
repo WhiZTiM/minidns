@@ -42,7 +42,8 @@
       <div>
         <div class="figure"><a class="quiet" href="/query-log">{formatCount(stats.queries)}</a></div>
         <div class="secondary">
-          queries from <a class="quiet" href="/client-groups">{stats.clients} clients</a>
+          queries from
+          <a class="quiet" href="/client-groups">{stats.clients} {stats.clients === 1 ? 'client' : 'clients'}</a>
         </div>
       </div>
       <AnswerBar {stats} />

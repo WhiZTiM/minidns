@@ -25,6 +25,7 @@ export const known: KnownClients = {
   ],
 }
 if (exampleState === 'empty' || exampleState === 'fresh') known.groups = []
+if (exampleState === 'fresh') known.devices = []
 
 // getKnownClients returns what a person can choose clients from: the groups, and the devices seen lately.
 export async function getKnownClients(): Promise<KnownClients> {

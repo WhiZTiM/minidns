@@ -11,10 +11,11 @@
     { color: 'var(--mark-blocked)', text: 'Blocked', count: stats.answers.blocked, result: 'blocked' },
   ])
   const columns = $derived(parts.map((part) => `${part.count}fr`).join(' '))
+  const labelColumns = $derived(parts.map((part) => `minmax(max-content, ${part.count}fr)`).join(' '))
 </script>
 
 <!-- Svelte sets the custom property from the script, which the Content-Security-Policy allows. -->
-<div class="answers" style:--columns={columns}>
+<div class="answers" style:--columns={columns} style:--label-columns={labelColumns}>
   <h3 class="small caption">How they were answered</h3>
   <div class="bar" aria-hidden="true">
     {#each parts as part (part.text)}<div style:background={part.color}></div>{/each}
@@ -79,17 +80,16 @@
     text-align: right;
   }
 
-  /* Each label starts at the left edge of its part of the bar. */
+  /* Each label starts at the left edge of its part of the bar, unless a small part leaves no room for it. */
   @media (width >= 1120px) {
     ul {
       display: grid;
-      grid-template-columns: var(--columns);
-      gap: 2px;
+      grid-template-columns: var(--label-columns);
+      gap: 2px 12px;
     }
 
     li {
       display: block;
-      min-width: 0;
       min-height: 0;
       border: 0;
       font-size: 0.9375rem;

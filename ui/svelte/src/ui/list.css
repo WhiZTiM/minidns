@@ -11,6 +11,8 @@
   border-radius: var(--radius-surface);
   outline: 0;
   background: var(--overlay);
+  /* The cell that a menu opens from may be aligned to the right. */
+  text-align: left;
 }
 
 .list-heading {

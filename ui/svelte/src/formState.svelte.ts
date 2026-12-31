@@ -25,6 +25,11 @@ export class FormState<Values extends object> {
     return this.#save ?? (this.hasChanges ? { kind: 'changed' } : undefined)
   }
 
+  // The same without "Not saved yet", for a form where nothing was saved before.
+  get outcome() {
+    return this.#save
+  }
+
   // send returns whether `write` was accepted. If not, the form says why.
   async send(write: (values: Values) => Promise<unknown>) {
     if (this.hasUnchosenText) {

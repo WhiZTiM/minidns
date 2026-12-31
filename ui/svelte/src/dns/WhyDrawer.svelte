@@ -18,7 +18,8 @@
     asked?: string
     groups: { id: string; name: string }[]
     save?: Save
-    onDecide: ComponentProps<typeof AllowOrBlockForm>['onDecide']
+    // Left out for a person who may not decide.
+    onDecide?: ComponentProps<typeof AllowOrBlockForm>['onDecide']
     onUndo: () => void
     onClose: () => void
   }
@@ -66,7 +67,7 @@
   >
     <QuerySteps {query} />
   </Disclosure>
-  {#if !isDecided && query.decidedBy !== 'local name'}
+  {#if onDecide && !isDecided && query.decidedBy !== 'local name'}
     <Section title={decision === 'allow' ? 'Allow this name' : 'Block this name'}>
       <AllowOrBlockForm {decision} name={query.name} {groups} {save} {onDecide} />
     </Section>

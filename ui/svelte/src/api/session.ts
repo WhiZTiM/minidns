@@ -1,3 +1,5 @@
+import { getRootUser } from './setup'
+
 export type Role = 'viewer' | 'editor' | 'admin' | 'root'
 
 export interface Me {
@@ -15,7 +17,7 @@ export const exampleRole = roles.find((role) => role === new URLSearchParams(loc
 
 export async function getMe(): Promise<Me> {
   const device = { name: 'Office laptop', address: '192.0.2.22' }
-  return { name: exampleNames[exampleRole], role: exampleRole, device }
+  return { name: getRootUser() ?? exampleNames[exampleRole], role: exampleRole, device }
 }
 
 // Each role can also do what those before it can.

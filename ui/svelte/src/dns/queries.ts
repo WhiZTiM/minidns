@@ -1,3 +1,4 @@
+import type { Query } from '../api/querylog'
 import { formatCount, formatNames } from '../format'
 import type { MarkKind } from '../ui/Mark.svelte'
 
@@ -96,4 +97,12 @@ function summarizeLocalName({ client }: ExplainedQuery, { answers, used }: Expla
   const place = isLast ? 'last' : ordinals[used]
   const count = answers.length > 1 ? `, with the ${place} of its ${answers.length} answers` : ''
   return { title, sentence: `${start}The local name decides this${count}.` }
+}
+
+export function describeResult({ result, by, isAllowed }: Query): { kind?: MarkKind; text: string } {
+  if (result === 'blocked') return { kind: 'blocked', text: by ? `Blocked by ${by}` : 'Blocked by hand' }
+  if (result === 'failed') return { kind: 'bad', text: 'No answer from upstream' }
+  if (result === 'local') return { text: 'Local name' }
+  const source = result === 'cache' ? 'from cache' : `by ${by}`
+  return { text: isAllowed ? `Allowed, answered ${source}` : `Answered ${source}` }
 }

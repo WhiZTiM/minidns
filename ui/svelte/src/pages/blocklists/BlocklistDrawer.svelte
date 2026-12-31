@@ -11,12 +11,13 @@
 
   interface Props {
     list: Blocklist
+    isReadOnly: boolean
     onRefresh: (acceptShrink?: boolean) => void
     onSaved: (isOn: boolean) => void
     onDeleted: () => void
     onClose: () => void
   }
-  let { list, onRefresh, onSaved, onDeleted, onClose }: Props = $props()
+  let { list, isReadOnly, onRefresh, onSaved, onDeleted, onClose }: Props = $props()
 
   // svelte-ignore state_referenced_locally
   const form = makeBlocklistForm(list)
@@ -34,11 +35,14 @@
 
 <Drawer kicker="Blocklist" title={list.name} hasChanges={form.hasChanges} {onClose}>
   <div class="lines">
-    <BlocklistState {list} {onRefresh} />
+    <BlocklistState {list} onRefresh={isReadOnly ? undefined : onRefresh} />
     <dl class="facts">
       <div>
         <dt>Address</dt>
-        <dd><code>{list.address}</code> <a class="small" href="/blocklists/{list.id}/address">Change</a></dd>
+        <dd>
+          <code>{list.address}</code>
+          {#if !isReadOnly}<a class="small" href="/blocklists/{list.id}/address">Change</a>{/if}
+        </dd>
       </div>
       {#if list.updatedAt}
         <div>
@@ -55,13 +59,16 @@
       {/if}
       {#if list.isUpdatedDaily && list.isOn && list.updatedAt}<div><dt>Next update</dt><dd>In 21 hours</dd></div>{/if}
     </dl>
-    <div class="row">
-      <Button disabled={list.fetching !== undefined} onclick={() => onRefresh()}>Update now</Button>
-    </div>
+    {#if !isReadOnly}
+      <div class="row">
+        <Button disabled={list.fetching !== undefined} onclick={() => onRefresh()}>Update now</Button>
+      </div>
+    {/if}
   </div>
   <Form
     submitText="Save"
     save={form.save}
+    {isReadOnly}
     onSubmit={save}
     onCancel={onClose}
     other={{ text: 'Delete list', onChoose: () => (isDeleting = true) }}

@@ -4,6 +4,7 @@
   import { load } from '../../api/load.svelte'
   import { poll } from '../../api/poll.svelte'
   import { getQueryLog, type Query, type QueryFilter as LogPart } from '../../api/querylog'
+  import { describeResult } from '../../dns/queries'
   import { formatCount, formatTime, formatTimeWithSeconds } from '../../format'
   import { closeTo, route, setQuery, withQuery } from '../../routing.svelte'
   import Button from '../../ui/Button.svelte'
@@ -18,7 +19,7 @@
   import { periods } from './periods'
   import QueryDrawer from './QueryDrawer.svelte'
   import QueryFilter from './QueryFilter.svelte'
-  import { describeNothing, describeResult } from './results'
+  import { describeNothing } from './results'
 
   // The query whose drawer is open.
   let { id }: { id?: string } = $props()

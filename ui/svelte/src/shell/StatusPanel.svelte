@@ -3,6 +3,7 @@
   import { Popover } from 'bits-ui'
   import { MediaQuery } from 'svelte/reactivity'
   import type { Cluster, ClusterNode } from '../api/cluster'
+  import { isAtLeast, type Me } from '../api/session'
   import { formatMinutes } from '../format'
   import { blocking, pauseBlocking, resumeBlocking } from '../pause.svelte'
   import type { Summary } from '../summary'
@@ -11,7 +12,7 @@
   import Mark from '../ui/Mark.svelte'
   import Menu from '../ui/Menu.svelte'
 
-  let { cluster, summary }: { cluster: Cluster; summary: Summary } = $props()
+  let { cluster, me, summary }: { cluster: Cluster; me: Me; summary: Summary } = $props()
 
   // Leaves the room to the search.
   const isNarrow = new MediaQuery('width < 1120px')
@@ -54,7 +55,9 @@
             </ul>
             <div class="end">
               <a href="/cluster" onclick={() => (isOpen = false)}>Open cluster</a>
-              {#if blocking.pause}
+              {#if !isAtLeast(me, 'editor')}
+                <!-- The status above says it when blocking is paused. -->
+              {:else if blocking.pause}
                 <Button onclick={resumeBlocking}>Resume blocking</Button>
               {:else}
                 <Menu

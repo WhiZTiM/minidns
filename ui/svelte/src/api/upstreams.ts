@@ -89,7 +89,7 @@ let resolvers: SavedResolver[] = [
     ? makeResolver('b', 'default', 'Resolver B', 'plain', '2001:db8::54', 19)
     : makeResolver('b', 'default', 'Resolver B', 'plain', '2001:db8::53', 21),
   makeResolver('office', 'office', 'Office resolver', 'plain', '192.0.2.153', 32),
-  makeResolver('filtering', 'family', 'Filtering', 'https', 'https://family.example.com/dns-query', 48, '198.51.100.80'),
+  makeResolver('filtering', 'family', 'Filtering', 'https', 'https://family.example.com/dns', 48, '198.51.100.80'),
 ]
 let rules: (RuleSettings & { id: string })[] = [
   { id: 'corp', domain: 'corp.example.com', clients: [], groupId: 'office' },
@@ -101,6 +101,9 @@ let watching: Upstreams['watching']
 if (isSingle) {
   groups = groups.slice(0, 1)
   resolvers = resolvers.slice(0, 2)
+}
+if (exampleState === 'fresh') {
+  resolvers = [makeResolver('router', 'default', 'Router or provider', 'plain', '192.0.2.1', 9)]
 }
 if (isSingle || exampleState === 'no-rules') rules = []
 if (isWatching) watch('You changed Resolver B.')
@@ -141,6 +144,25 @@ export async function saveResolver(settings: ResolverSettings, id: string = cryp
   const next = { ...settings, id, tookMs: saved?.tookMs ?? 23 }
   resolvers = saved ? resolvers.map((other) => (other === saved ? next : other)) : [...resolvers, next]
   watch(`You ${saved ? 'changed' : 'added'} ${settings.name}.`)
+}
+
+export type FirstResolver = Omit<ResolverSettings, 'groupId'>
+
+// getPublicResolvers returns the short list that setup offers.
+export async function getPublicResolvers(): Promise<FirstResolver[]> {
+  return answerRead([
+    { name: 'Resolver A', address: 'dns.example.net', protocol: 'tls', bootstrap: '198.51.100.53' },
+    { name: 'Resolver C', address: 'https://dns.example.org/dns-query', protocol: 'https', bootstrap: '198.51.100.54' },
+  ])
+}
+
+// replaceResolvers makes this one the only resolver, during setup.
+export async function replaceResolvers(resolver: FirstResolver) {
+  await confirmWrite()
+  const [{ id }] = resolvers
+  const settings = { ...resolver, groupId: defaultId }
+  checkResolver(settings, id)
+  resolvers = [{ ...settings, id, tookMs: 9 }]
 }
 
 export async function deleteResolver(id: string) {
@@ -280,7 +302,7 @@ function checkResolver({ name, address, protocol, bootstrap, groupId }: Resolver
   else if (isTaken) fields.name = `There is a resolver ${name} already.`
   const isWeb = /^https:\/\/[^\s/]+/.test(address)
   if (!address) fields.address = 'Type the address of the resolver.'
-  else if (protocol === 'https' && !isWeb) fields.address = 'For DNS over HTTPS, type an address that starts with https://.'
+  else if (protocol === 'https' && !isWeb) fields.address = 'Type an address that starts with https://.'
   else if (protocol !== 'https' && /[\s/]/.test(address)) fields.address = 'Type only an address or a host name.'
   if (readHostName(address) && readPrefix(bootstrap)?.addressCount !== 1n) {
     fields.bootstrap = 'Type an IP address, such as 192.0.2.53.'

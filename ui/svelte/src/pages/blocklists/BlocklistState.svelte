@@ -6,7 +6,12 @@
   import Status from '../../ui/Status.svelte'
   import { describeProblem } from './describe'
 
-  let { list, onRefresh }: { list: Blocklist; onRefresh: (acceptShrink?: boolean) => void } = $props()
+  interface Props {
+    list: Blocklist
+    // Left out for a person who may not change the list.
+    onRefresh?: (acceptShrink?: boolean) => void
+  }
+  let { list, onRefresh }: Props = $props()
 </script>
 
 {#if !list.isOn}
@@ -24,15 +29,17 @@
         {:else}Could not be fetched{/if}
       </strong>
     </Status>
-    <div class="under-words small">
-      {#if list.problem.kind === 'shrunk'}
-        <Button look="link" onclick={() => onRefresh(true)}>Use the new version anyway</Button>
-        <Button look="link" onclick={() => onRefresh()}>Fetch it again</Button>
-      {:else}
-        <Button look="link" onclick={() => onRefresh()}>Try again</Button>
-        <a href="/blocklists/{list.id}/address">Change the address</a>
-      {/if}
-    </div>
+    {#if onRefresh}
+      <div class="under-words small">
+        {#if list.problem.kind === 'shrunk'}
+          <Button look="link" onclick={() => onRefresh(true)}>Use the new version anyway</Button>
+          <Button look="link" onclick={() => onRefresh()}>Fetch it again</Button>
+        {:else}
+          <Button look="link" onclick={() => onRefresh()}>Try again</Button>
+          <a href="/blocklists/{list.id}/address">Change the address</a>
+        {/if}
+      </div>
+    {/if}
   </div>
 {:else}
   <Status kind="ok">Updated {formatAge(list.updatedAt!)}</Status>

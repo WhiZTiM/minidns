@@ -46,11 +46,13 @@
     display: none;
   }
 
-  strong {
-    flex: none;
+  /* The title wraps only when the words after it have given up their room. */
+  .secondary {
+    flex-shrink: 99;
   }
 
   .chevron {
+    flex: none;
     display: flex;
   }
 
