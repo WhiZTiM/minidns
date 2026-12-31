@@ -1,11 +1,15 @@
 <script lang="ts">
   import { load } from '../../api/load.svelte'
+  import { isAtLeast } from '../../api/session'
   import { getZones, type Zone } from '../../api/zones'
   import { formatCount } from '../../format'
+  import { getFrame } from '../../frame'
   import EmptyState from '../../ui/EmptyState.svelte'
   import Page from '../../ui/Page.svelte'
   import Table, { type Column } from '../../ui/Table.svelte'
   import LoadState from './LoadState.svelte'
+
+  const canChange = isAtLeast(getFrame().me, 'editor')
 
   type ListedZone = Zone & { nameCount: number }
 
@@ -32,11 +36,12 @@
 <Page
   title="Local DNS"
   description="Names that minidns answers itself, for the machines in your home."
-  action={isEmpty ? undefined : { text: 'Add name', href: '/local-dns/add-name' }}
-  otherActions={isEmpty ? [] : [{ text: 'Add zone', href: '/local-dns/add-zone' }]}
+  isReadOnly={!canChange}
+  action={isEmpty || !canChange ? undefined : { text: 'Add name', href: '/local-dns/add-name' }}
+  otherActions={isEmpty || !canChange ? [] : [{ text: 'Add zone', href: '/local-dns/add-zone' }]}
 >
   {#if isEmpty}
-    <EmptyState title={firstName} action={{ text: 'Add name', href: '/local-dns/add-name' }}>
+    <EmptyState title={firstName} action={canChange ? { text: 'Add name', href: '/local-dns/add-name' } : undefined}>
       minidns puts the name in a zone, and makes the zone if there is none yet.
     </EmptyState>
   {:else if zones.data}

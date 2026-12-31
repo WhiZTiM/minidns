@@ -55,7 +55,7 @@
       {#if merge}
         <p>
           {formatNames(merge.nodes)} lost contact {formatAge(merge.at)}.
-          {merge.items.length > 0 ? 'Some of their changes wait for a choice.' : 'Their changes were merged automatically.'}
+          {merge.items.length > 0 ? 'Some changes wait for a choice.' : 'Their changes were merged automatically.'}
           <a href="/cluster/conflicts">Open the report</a>
         </p>
       {/if}

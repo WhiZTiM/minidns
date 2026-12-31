@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { MediaQuery } from 'svelte/reactivity'
   import { ApiError } from '../../api/api'
   import { applyAgain, leaveSafeMode, type Check, type RevertedChange, type SafeMode } from '../../api/health'
   import { formatTime } from '../../format'
@@ -24,12 +25,14 @@
   const changes = $derived(count === 1 ? '1 change' : `${count} changes`)
   const failing = $derived(checks.filter((check) => check.result !== 'passing'))
 
+  // The buttons stand under the row where they have no room at its end.
+  const isNarrow = new MediaQuery('(width < 1000px)')
   const columns = $derived<Column<RevertedChange>[]>([
     { title: 'Change', cell: change, width: 34, phone: 'title' },
-    { title: 'By', kind: 'name', text: ({ by }) => by, width: 7, phone: 'more' },
-    { title: 'At', text: ({ at }) => formatTime(at), width: 7, phone: 'title-end' },
-    { title: 'Its part in the failure', cell: part, width: 22, phone: 'second' },
-    ...(isRoot ? [{ title: 'Actions', kind: 'action' as const, cell: actions }] : []),
+    { title: 'By', kind: 'name', text: ({ by }) => by, width: isNarrow.current ? 12 : 7, phone: 'more' },
+    { title: 'At', text: ({ at }) => formatTime(at), width: isNarrow.current ? 12 : 7, phone: 'title-end' },
+    { title: 'Its part in the failure', cell: part, width: isNarrow.current ? undefined : 22, phone: 'second' },
+    ...(isRoot && !isNarrow.current ? [{ title: 'Actions', kind: 'action' as const, cell: actions }] : []),
   ])
 
   async function leave() {
@@ -80,6 +83,10 @@
     </div>
   {/if}
 {/snippet}
+{#snippet title()}
+  DNS stopped working on <span class="node">{safeMode.node}</span>, so {changes}
+  {count === 1 ? 'was' : 'were'} reverted.
+{/snippet}
 {#snippet leaveButton()}
   <div class="leave">
     <Button look="primary" disabled={isLeaving} onclick={leave}>Leave safe mode</Button>
@@ -96,7 +103,7 @@
 {:else}
   <Verdict
     kind="bad"
-    title="DNS stopped working on {safeMode.node}, so {changes} {count === 1 ? 'was' : 'were'} reverted."
+    {title}
     actions={isRoot ? leaveButton : undefined}
   >
     At {formatTime(safeMode.at)} {safeMode.reason}. minidns put back the settings from before, on every node, and DNS is
@@ -104,7 +111,14 @@
   </Verdict>
 {/if}
 <Section title={count === 1 ? 'The change that was reverted' : `The ${count} changes that were reverted`}>
-  <Table label="Reverted changes" {columns} rows={safeMode.changes} getKey={({ id }) => id} />
+  <Table
+    label="Reverted changes"
+    {columns}
+    rows={safeMode.changes}
+    getKey={({ id }) => id}
+    hasBelow={(change) => isRoot && isNarrow.current && !change.isAppliedAgain}
+    below={actions}
+  />
 </Section>
 
 <style>
@@ -121,13 +135,18 @@
   }
 
   .actions {
-    justify-content: flex-end;
-    padding-block: 8px;
+    padding-top: 4px;
   }
 
-  @media (width < 1000px) {
+  @media (width >= 1000px) {
     .actions {
-      justify-content: flex-start;
+      justify-content: flex-end;
+      padding-block: 8px;
     }
+  }
+
+  /* Its name does not go over two lines. */
+  .node {
+    white-space: nowrap;
   }
 </style>

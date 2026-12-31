@@ -7,7 +7,7 @@
   import AnswerText from '../record/AnswerText.svelte'
   import { describeClients, readAnswer } from '../record/draft'
 
-  let { zone, names }: { zone: Zone; names: LocalName[] } = $props()
+  let { zone, names, canChange }: { zone: Zone; names: LocalName[]; canChange: boolean } = $props()
 
   // Both columns have one line for each answer, and on a phone the answers name their clients themselves.
   const columns: Column<LocalName>[] = [
@@ -58,7 +58,7 @@
 {:else}
   <EmptyState
     title="This zone has no names yet."
-    action={{ text: 'Add name', href: `/local-dns/${encodeURIComponent(zone.name)}/add-name` }}
+    action={canChange ? { text: 'Add name', href: `/local-dns/${encodeURIComponent(zone.name)}/add-name` } : undefined}
   />
 {/if}
 

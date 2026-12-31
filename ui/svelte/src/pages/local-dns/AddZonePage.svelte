@@ -1,13 +1,18 @@
 <script lang="ts">
   import { describeRefusal } from '../../api/api'
+  import { isAtLeast } from '../../api/session'
   import { addZone, type Unlisted } from '../../api/zones'
+  import { getFrame } from '../../frame'
   import { askBeforeLeaving, closeTo } from '../../routing.svelte'
+  import EmptyState from '../../ui/EmptyState.svelte'
   import Form from '../../ui/Form.svelte'
   import Page from '../../ui/Page.svelte'
   import { showToast } from '../../ui/showToast.svelte'
   import type { Save } from '../../ui/types'
   import { getDomainError, readName } from './names'
   import ZoneFields from './ZoneFields.svelte'
+
+  const canChange = isAtLeast(getFrame().me, 'editor')
 
   let typedName = $state('')
   let unlisted = $state<Unlisted | ''>('')
@@ -59,7 +64,13 @@
   description="A zone is a domain whose names you list yourself."
   parents={[{ text: 'Local DNS', href: '/local-dns' }]}
 >
-  <Form submitText="Add zone" onSubmit={submit} onCancel={() => closeTo('/local-dns')} {save} {summary}>
-    <ZoneFields bind:name={typedName} bind:unlisted nameError={isChecked ? nameError : undefined} {isChecked} />
-  </Form>
+  {#if !canChange}
+    <EmptyState title="You cannot add a zone." action={{ text: 'Open Local DNS', href: '/local-dns' }}>
+      Ask an administrator to make you an editor.
+    </EmptyState>
+  {:else}
+    <Form submitText="Add zone" onSubmit={submit} onCancel={() => closeTo('/local-dns')} {save} {summary}>
+      <ZoneFields bind:name={typedName} bind:unlisted nameError={isChecked ? nameError : undefined} {isChecked} />
+    </Form>
+  {/if}
 </Page>

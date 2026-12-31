@@ -58,3 +58,12 @@ test('a zone that does not exist offers nothing to do in it', async ({ page }) =
   await expect(page.getByText('There is no zone nothing.example.com.')).toBeVisible()
   await expect(page.getByRole('link', { name: 'Add name' })).toHaveCount(0)
 })
+
+test('a viewer reads zones and names, and changes nothing', async ({ page }) => {
+  await page.goto('/local-dns/home.example.com?as=viewer')
+  await expect(page.getByText('You can look at this but not change it.')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Add name' })).toHaveCount(0)
+  await page.getByRole('link', { name: 'nas' }).click()
+  await expect(page.getByRole('row', { name: /^Guests/ })).toContainText('Name does not exist')
+  await expect(page.getByRole('textbox', { name: 'Points to' })).toHaveCount(0)
+})

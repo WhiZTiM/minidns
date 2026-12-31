@@ -124,9 +124,9 @@
     joinError = undefined
   }
 
-  async function finishRemoving(name: string) {
+  async function finishRemoving() {
     await onChanged()
-    showToast({ text: `Removed ${name} from the cluster.` })
+    showToast({ text: 'Removed the node from the cluster.' })
   }
 
   function closeWeights() {
@@ -196,8 +196,7 @@
 </div>
 
 {#if asked?.about === 'remove'}
-  {const node = $derived(asked.node)}
-  <RemoveNode {node} onRemoved={() => finishRemoving(node.name)} onCancel={closeDialog} />
+  <RemoveNode node={asked.node} onRemoved={finishRemoving} onCancel={closeDialog} />
 {:else if asked}
   <Dialog
     title="Allow {asked.node.name} to be joined?"

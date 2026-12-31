@@ -18,15 +18,11 @@
   // A single node needs no column that names it.
   const columns: Column<Check>[] = [
     { title: 'Check', cell: check, width: 40, phone: 'title' },
-    ...(cluster.nodes.length > 1 ? [{ title: 'On', text: describeNodes, width: 14, phone: 'second' as const }] : []),
+    ...(cluster.nodes.length > 1 ? [{ title: 'On', cell: where, width: 14, phone: 'second' as const }] : []),
     { title: 'Since', cell: since, width: 14, phone: 'second-end' },
     { title: 'What to do', cell: advice, phone: 'third' },
   ]
   const filled = $derived(groups.filter((group) => group.checks.length > 0))
-
-  function describeNodes({ nodes }: Check) {
-    return nodes.length === cluster.nodes.length ? `All ${nodes.length} nodes` : nodes.join(', ')
-  }
 </script>
 
 {#snippet check({ name, text, result }: Check)}
@@ -34,6 +30,14 @@
   <Status kind={result === 'passing' ? 'ok' : result} detail={code}>
     {#if result === 'bad'}<strong>{text}</strong>{:else}{text}{/if}
   </Status>
+{/snippet}
+{#snippet where({ nodes }: Check)}
+  {#if nodes.length === cluster.nodes.length}All {nodes.length} nodes
+  {:else}
+    {#each nodes as node, index (node)}
+      <span class="node">{node}{index < nodes.length - 1 ? ',' : ''}</span>{' '}
+    {/each}
+  {/if}
 {/snippet}
 {#snippet since({ since }: Check)}{#if since}{formatAge(since)}{/if}{/snippet}
 {#snippet advice({ advice }: Check)}
@@ -48,3 +52,10 @@
   {footer}
   {loadMore}
 />
+
+<style>
+  /* Its name does not go over two lines. */
+  .node {
+    white-space: nowrap;
+  }
+</style>

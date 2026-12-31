@@ -92,7 +92,9 @@ const merge: Merge = {
           id: 'blocked',
           title: 'Setting: answer for a blocked name',
           noun: 'setting',
-          parts: [{ title: 'Value', values: [{ text: 'The name does not exist' }, { text: '0.0.0.0, ::', isName: true }] }],
+          parts: [
+            { title: 'Value', values: [{ text: 'The name does not exist' }, { text: '0.0.0.0, ::', isName: true }] },
+          ],
           changes: [
             { by: 'ada', time: '13:51' },
             { by: 'sam', time: '14:05' },

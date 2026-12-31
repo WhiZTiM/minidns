@@ -1,4 +1,4 @@
-<!-- The frame around a page: navigation, status and banners. It shows the page when it knows the cluster and the user. -->
+<!-- The frame around a page: navigation, status and banners. The page comes when the cluster and the user are known. -->
 <script lang="ts">
   import type { Snippet } from 'svelte'
   import { getCluster } from '../api/cluster'

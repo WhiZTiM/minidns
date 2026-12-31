@@ -75,8 +75,9 @@ export interface PublicCheck {
   example?: string
 }
 
-let zones: Zone[] = exampleState === 'empty' ? [] : exampleZones
-let names: LocalName[] = exampleState === 'empty' ? [] : exampleNames
+const isEmpty = exampleState === 'empty' || exampleState === 'fresh'
+let zones: Zone[] = isEmpty ? [] : exampleZones
+let names: LocalName[] = isEmpty ? [] : exampleNames
 let isConflictDue = exampleState === 'conflict'
 
 export async function getZones(): Promise<(Zone & { nameCount: number })[]> {

@@ -19,8 +19,8 @@
     </div>
     <CopyText label="3. Restart minidns" text="systemctl restart minidns" />
     <p class="small secondary">
-      After the restart this page offers “Add node”. The key is a secret, and minidns never shows it: every node of the
-      cluster gets the same one in its own config.yaml.
+      After the restart this page offers “Add node”. The key is a secret, and minidns never shows it: every node of
+      the cluster gets the same one in its own config.yaml.
     </p>
   </div>
 </Section>

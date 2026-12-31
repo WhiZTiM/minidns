@@ -12,7 +12,13 @@
   import type { Save } from '../../ui/types'
   import { getTtlOptions } from './ttl'
 
-  let { zone, names, onSaved }: { zone: Zone; names: LocalName[]; onSaved: () => Promise<void> } = $props()
+  interface Props {
+    zone: Zone
+    names: LocalName[]
+    canChange: boolean
+    onSaved: () => Promise<void>
+  }
+  let { zone, names, canChange, onSaved }: Props = $props()
 
   // svelte-ignore state_referenced_locally
   let unlisted = $state(zone.unlisted)
@@ -61,6 +67,7 @@
 
 <Form
   submitText="Save"
+  isReadOnly={!canChange}
   onSubmit={submit}
   save={isUnsaved ? { kind: 'changed' } : save}
   disabled={hasChanges || save ? !hasChanges : 'Nothing has changed.'}
@@ -80,14 +87,16 @@
     hint="Used by names that do not set their own time."
   />
 </Form>
-<Section title="Delete this zone">
-  <div class="lines">
-    <p class="secondary">
-      {#if names.length > 0}Its {nameCount} go with it. {whatDevicesGet}{:else}It has no names.{/if}
-    </p>
-    <div><Button onclick={() => (isDeleting = true)}>Delete zone</Button></div>
-  </div>
-</Section>
+{#if canChange}
+  <Section title="Delete this zone">
+    <div class="lines">
+      <p class="secondary">
+        {#if names.length > 0}Its {nameCount} go with it. {whatDevicesGet}{:else}It has no names.{/if}
+      </p>
+      <div><Button onclick={() => (isDeleting = true)}>Delete zone</Button></div>
+    </div>
+  </Section>
+{/if}
 
 {#if isDeleting}
   <Dialog

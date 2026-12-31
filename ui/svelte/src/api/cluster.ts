@@ -38,7 +38,15 @@ export interface Cluster {
   isLost?: boolean
 }
 
-export type JoinFailure = 'unreachable' | 'auth' | 'not_joinable' | 'version' | 'wrong_cluster' | 'full' | 'self' | 'busy'
+export type JoinFailure =
+  | 'unreachable'
+  | 'self'
+  | 'auth'
+  | 'version'
+  | 'not_joinable'
+  | 'wrong_cluster'
+  | 'full'
+  | 'busy'
 
 export interface Join {
   address: string

@@ -1,7 +1,9 @@
 <!-- One zone, with its names or its settings. -->
 <script lang="ts">
   import { load } from '../../api/load.svelte'
+  import { isAtLeast } from '../../api/session'
   import { getNames, getZone } from '../../api/zones'
+  import { getFrame } from '../../frame'
   import { route } from '../../routing.svelte'
   import Page from '../../ui/Page.svelte'
   import LoadState from './LoadState.svelte'
@@ -9,6 +11,8 @@
   import ZoneSettings from './ZoneSettings.svelte'
 
   let { zone: name }: { zone: string } = $props()
+
+  const canChange = isAtLeast(getFrame().me, 'editor')
 
   const loaded = load(async () => {
     const [zone, names] = await Promise.all([getZone(name), getNames(name)])
@@ -29,6 +33,7 @@
   title={name}
   isName
   {description}
+  isReadOnly={!canChange}
   parents={[{ text: 'Local DNS', href: '/local-dns' }]}
   tabs={isMissing
     ? []
@@ -37,13 +42,13 @@
         { text: 'Settings', href: settingsHref },
       ]}
   currentHref={route.path}
-  action={isMissing ? undefined : { text: 'Add name', href: `${href}/add-name` }}
+  action={isMissing || !canChange ? undefined : { text: 'Add name', href: `${href}/add-name` }}
 >
   {#if !loaded.data}
     <LoadState what="The zone" error={loaded.error} onRetry={loaded.reload} />
   {:else if isSettings}
-    <ZoneSettings {...loaded.data} onSaved={loaded.reload} />
+    <ZoneSettings {...loaded.data} {canChange} onSaved={loaded.reload} />
   {:else}
-    <NameTable {...loaded.data} />
+    <NameTable {...loaded.data} {canChange} />
   {/if}
 </Page>

@@ -44,6 +44,7 @@
   const count = $derived(merge.items.length)
   const items = $derived(count === 1 ? '1 item' : `${count} items`)
   const those = $derived(count === 1 ? 'this item' : `these ${count} items`)
+  const nodes = $derived(formatNames(merge.sides.map((side) => side.node)))
   const inUse = $derived(merge.sides.find((side) => side.isInUse)!)
   const kept = $derived(new Set(merge.items.map((item) => choices[item.id])))
   // Undefined if the items are not all kept from the same side.
@@ -113,9 +114,10 @@
   <a href={link.href}>{link.text}</a> <span class="secondary">{rest}</span>
 {/snippet}
 
-<Verdict kind="warn" title="{formatNames(merge.sides.map((side) => side.node))} {merge.sides.length > 2 ? 'all' : 'both'} changed the same {items}.">
-  They could not reach each other for a while, and each took changes. DNS is answering, with {inUse.node}’s version of the
-  {items} for now. Until {isRoot ? 'you choose' : 'root chooses'} a side, {those} cannot be changed. Everything else can.
+<Verdict kind="warn" title="{nodes} {merge.sides.length > 2 ? 'all' : 'both'} changed the same {items}.">
+  They could not reach each other for a while, and each took changes. DNS is answering, with {inUse.node}’s version of
+  the {items} for now. Until {isRoot ? 'you choose' : 'root chooses'} a side, {those} cannot be changed. Everything else
+  can.
 </Verdict>
 
 <Section title="Changed on both sides" aside={separateLink}>
@@ -129,7 +131,7 @@
       <SideTable {merge} {choices} items={merge.items} />
     {:else if isRoot}
       {#each merge.items as item (item.id)}
-        <div class="item">
+        <div class="related item">
           <RadioGroup
             label={describeItem(item)}
             options={getOptions(false)}
@@ -161,7 +163,12 @@
 
 {#if merge.mismatches.length > 0}
   <Section title="Not settled by choosing a side">
-    <Table label="Not settled by choosing a side" columns={mismatchColumns} rows={merge.mismatches} getKey={({ id }) => id} />
+    <Table
+      label="Not settled by choosing a side"
+      columns={mismatchColumns}
+      rows={merge.mismatches}
+      getKey={({ id }) => id}
+    />
   </Section>
 {/if}
 <MergeReport {merge} />
