@@ -5,6 +5,7 @@ The minidns server, written in Go. This directory is the root of the Go module.
 Intended structure, created as it is needed:
 
 - `cmd/minidns/`: the main package. Keep it thin: flags, config loading, wiring.
+- `api/`: the HTTP API and its description.
 - `internal/`: everything else, one package per concern.
 
 Run Go commands from this directory:
@@ -33,7 +34,8 @@ go run ./cmd/minidns lookup --dot example.com
   There is no cache or blocking yet.
 - `--http-listener` and `--https-listener` answer `GET /healthz`, and `GET /metrics` in the Prometheus text
   format. Anyone who can reach them can read the metrics, which contain no names from queries and no client
-  addresses. Paths under `/api/` are for the API, which has no endpoints yet. All other paths are for the web
+  addresses. Paths under `/api/` are for the API, which has only its own
+  description yet, at `/api/v1/openapi.json`. All other paths are for the web
   UI, which is a placeholder.
 
 In a container with a memory limit, the server keeps its own memory below 80% of it where it can. Set `GOMEMLIMIT`,
@@ -53,6 +55,11 @@ go run ./cmd/minidns serve --dev
 go run ./cmd/minidns serve --http-listener 0.0.0.0:80 --https-listener 0.0.0.0:443
 go run ./cmd/minidns serve --dns-listener 0.0.0.0:53
 ```
+
+## API description
+
+`api/openapi/openapi.yaml` describes the HTTP API by hand. It is built into the server, which answers
+`GET /api/v1/openapi.json` with it. [How to change it](../docs/dev-doc/API_DESCRIPTION.md).
 
 ## Databases
 

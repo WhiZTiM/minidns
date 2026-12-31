@@ -1,0 +1,8 @@
+# Rules for `make api`. Every finding is an error.
+extends:
+  - recommended-strict
+rules:
+  # The shared parts are written down before the first operation that uses them.
+  no-unused-components: off
+  # No operation can be refused yet.
+  operation-4xx-response: off

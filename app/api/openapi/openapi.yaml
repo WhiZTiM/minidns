@@ -1,0 +1,179 @@
+# The contract of the HTTP API. After a change, run `make api`. docs/dev-doc/API_DESCRIPTION.md says more.
+openapi: 3.1.0
+info:
+  title: minidns API
+  version: 0.1.0
+  license:
+    name: Apache-2.0
+    identifier: Apache-2.0
+  description: |-
+    This describes only what the server answers today, so it is short.
+
+    The operations to come are designed in RFC 0008. They will put every answer in the same **envelope**,
+    in which `c` says which nodes took part.
+
+servers:
+  - url: /api/v1
+
+# There is no signing in yet.
+security: []
+
+tags:
+  - name: Description
+    description: The contract of the API.
+
+paths:
+  /openapi.json:
+    get:
+      operationId: getDescription
+      tags: [Description]
+      summary: Read this description
+      description: |-
+        The OpenAPI 3.1 description of the API, for tools and for the reference in the web UI.
+
+        It is the document itself, without the envelope, because tools expect it that way.
+      parameters:
+        - name: If-None-Match
+          in: header
+          description: The `ETag` of a copy that the client has. If it is still right, the answer is 304.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The description.
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                type: object
+                description: An OpenAPI 3.1 document.
+        '304':
+          description: The client's copy is still right.
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+
+# The parts that every operation will share, as RFC 0008 proposes them. No operation uses the schemas yet.
+components:
+  headers:
+    ETag:
+      description: The version of what was read.
+      schema:
+        type: string
+
+  schemas:
+    ClusterInfo:
+      type: object
+      description: Which nodes took part in the request. On a single node both are the same.
+      required: [p, s]
+      properties:
+        p:
+          type: string
+          description: "Processed by: the node that handled the request."
+          examples: [node-a]
+        s:
+          type: string
+          description: "Self: the node that the client is connected to."
+          examples: [node-b]
+
+    Envelope:
+      type: object
+      description: What every answer has.
+      required: [c, data]
+      properties:
+        c:
+          $ref: '#/components/schemas/ClusterInfo'
+        data:
+          description: What was asked for.
+
+    WriteEnvelope:
+      description: The answer to a write that succeeded.
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          required: [changeset, warnings]
+          properties:
+            changeset:
+              type: string
+              description: The changeset that the write produced.
+              examples: [cs-42]
+            warnings:
+              type: array
+              description: |-
+                What was accepted but is probably not what was meant. The shape of a warning is not decided yet.
+
+    ListEnvelope:
+      description: One page of a list.
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          required: [page]
+          properties:
+            data:
+              type: array
+              description: The entries.
+            page:
+              type: object
+              required: [next]
+              properties:
+                next:
+                  type: string
+                  description: The cursor of the next page.
+
+    FanOutEnvelope:
+      description: An answer that was put together from several nodes.
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          required: [missing]
+          properties:
+            missing:
+              type: array
+              description: The nodes that did not answer. If there are any, `data` is not complete.
+              items:
+                type: string
+
+    Error:
+      type: object
+      description: The answer to a request that failed.
+      required: [c, error]
+      properties:
+        c:
+          $ref: '#/components/schemas/ClusterInfo'
+        error:
+          type: object
+          required: [code, message, retryable, details]
+          properties:
+            code:
+              type: string
+              description: For programs. It does not change.
+              enum:
+                - invalid_request
+                - validation_failed
+                - unauthenticated
+                - forbidden
+                - safe_mode
+                - not_found
+                - unknown_node
+                - conflict_unresolved
+                - write_requires_primary
+                - in_use
+                - version_mismatch
+                - too_large
+                - rate_limited
+                - no_primary
+                - node_unreachable
+                - halted
+            message:
+              type: string
+              description: For people. It may change.
+            retryable:
+              type: boolean
+              description: Whether the same request may succeed later without any change.
+            details:
+              type: object
+              description: |-
+                What it holds depends on the code. For `validation_failed` it lists each problem with the path of
+                its field, and for `in_use` what depends on the item.

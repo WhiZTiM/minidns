@@ -1,6 +1,7 @@
 # Describe the API in OpenAPI, generate types from it, and serve it
 
-Status: draft. Nothing is started. [Three decisions](#decisions-needed) come first. A fourth,
+Status: in progress. The description of its own endpoint, `make api`, its handler and the API reference page of step 8 are
+done. [Three decisions](#decisions-needed) come before the rest. A fourth,
 [the page that shows the description](#the-page-that-shows-the-description), is made: we build our own.
 
 The API of [RFC 0008](../rfc/0008-api-design.md) gets a hand-written OpenAPI 3.1 description. Go types
@@ -25,7 +26,7 @@ recommends.
 
 ```mermaid
 flowchart LR
-    src["app/internal/api/openapi/*.yaml<br/>written by hand, one file per area"]
+    src["app/api/openapi/*.yaml<br/>written by hand, one file per area"]
     src -- "Redocly: lint, bundle" --> bundle["openapi.gen.json"]
     bundle -- "oapi-codegen, models only" --> gotypes["types.gen.go"]
     bundle -- "openapi-typescript" --> tstypes["ui/svelte/src/api/schema.gen.ts"]
@@ -64,7 +65,7 @@ Each step is one commit or a few.
    - `schema.gen.ts` with openapi-typescript, a new dev dependency of `ui/svelte`, as is Redocly CLI.
 
    `make api-check` runs the same and fails if a checked-in file changes.
-5. **Serve it.** A package `app/internal/api` embeds the bundle gzipped and serves it at
+5. **Serve it.** A package `app/api` embeds the bundle gzipped and serves it at
    `GET /api/v1/openapi.json`, with an `ETag`, and unpacked for a client that does not accept gzip.
    The router mounts it. It holds no secret, so it is served without signing in.
 6. **Keep them in step.** The API's routes are registered from one table. A test reads the embedded
