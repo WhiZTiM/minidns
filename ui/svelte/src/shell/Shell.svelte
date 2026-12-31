@@ -1,13 +1,14 @@
 <!-- The frame around a page: navigation, status and banners. The page comes when cluster and user are known. -->
 <script lang="ts">
   import type { Snippet } from 'svelte'
+  import { getBrokenLists } from '../api/blocklists'
   import { getCluster } from '../api/cluster'
   import { load } from '../api/load.svelte'
   import { poll } from '../api/poll.svelte'
   import { getMe } from '../api/session'
   import { setFrame } from '../frame'
   import { blocking, runPauseClock } from '../pause.svelte'
-  import { getSummary } from '../summary'
+  import { getStatus } from '../summary'
   import { isPhone } from '../ui/isPhone'
   import Banners from './Banners.svelte'
   import Search from './Search.svelte'
@@ -18,6 +19,7 @@
 
   const loaded = load(getCluster)
   const me = load(getMe)
+  const brokenLists = load(getBrokenLists)
   const cluster = $derived(loaded.data && { ...loaded.data, isLost: Boolean(loaded.error) })
 
   setFrame({
@@ -39,7 +41,7 @@
 
   // The role may change too.
   async function reload() {
-    await Promise.all([loaded.reload(), me.reload()])
+    await Promise.all([loaded.reload(), me.reload(), brokenLists.reload()])
   }
 </script>
 
@@ -47,7 +49,12 @@
   <div class="shell">
     {#if !isPhone.current}<Sidebar {cluster} />{/if}
     <div class="page">
-      <TopBar {cluster} me={me.data} summary={getSummary(cluster, blocking.pause, blocking.now)} />
+      <TopBar
+        {cluster}
+        me={me.data}
+        status={getStatus(cluster, blocking.pause, brokenLists.data ?? [])}
+        brokenLists={brokenLists.data ?? []}
+      />
       <Banners {cluster} me={me.data} />
       {@render children()}
       {#if isPhone.current}<div class="search"><Search placeholder="Check a name" /></div>{/if}

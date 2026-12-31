@@ -1,7 +1,8 @@
 <script lang="ts">
+  import type { Blocklist } from '../api/blocklists'
   import type { Cluster } from '../api/cluster'
   import type { Me } from '../api/session'
-  import type { Summary } from '../summary'
+  import type { Status } from '../summary'
   import { getOtherTheme, switchTheme } from '../theme.svelte'
   import Button from '../ui/Button.svelte'
   import { isPhone } from '../ui/isPhone'
@@ -11,7 +12,13 @@
   import Search from './Search.svelte'
   import StatusPanel from './StatusPanel.svelte'
 
-  let { cluster, me, summary }: { cluster: Cluster; me: Me; summary: Summary } = $props()
+  interface Props {
+    cluster: Cluster
+    me: Me
+    status: Status
+    brokenLists: Blocklist[]
+  }
+  let { cluster, me, status, brokenLists }: Props = $props()
 
   const otherTheme = $derived(getOtherTheme())
 
@@ -28,7 +35,7 @@
     <div class="search"><Search placeholder="Check a name, or find a client or group" /></div>
   {/if}
   <div class="controls">
-    <StatusPanel {cluster} {me} {summary} />
+    <StatusPanel {cluster} {me} {status} {brokenLists} />
     {#if !isPhone.current}
       <Button
         look="borderless"

@@ -1,18 +1,24 @@
-<!-- The state in the top bar, and the nodes behind it. -->
+<!-- The state in the top bar. It opens the nodes, and what else needs attention. -->
 <script lang="ts">
   import { Popover } from 'bits-ui'
   import { MediaQuery } from 'svelte/reactivity'
+  import type { Blocklist } from '../api/blocklists'
   import type { Cluster, ClusterNode } from '../api/cluster'
   import { isAtLeast, type Me } from '../api/session'
-  import { formatMinutes } from '../format'
-  import { blocking, pauseBlocking, resumeBlocking } from '../pause.svelte'
-  import type { Summary } from '../summary'
+  import { formatAge, formatMinutes, formatTime } from '../format'
+  import { blocking, resumeBlocking } from '../pause.svelte'
+  import type { Status } from '../summary'
   import Button from '../ui/Button.svelte'
   import Icon from '../ui/Icon.svelte'
   import Mark from '../ui/Mark.svelte'
-  import Menu from '../ui/Menu.svelte'
 
-  let { cluster, me, summary }: { cluster: Cluster; me: Me; summary: Summary } = $props()
+  interface Props {
+    cluster: Cluster
+    me: Me
+    status: Status
+    brokenLists: Blocklist[]
+  }
+  let { cluster, me, status, brokenLists }: Props = $props()
 
   // Leaves the room to the search.
   const isNarrow = new MediaQuery('width < 1120px')
@@ -25,12 +31,15 @@
   }
 </script>
 
+{#snippet others()}<span class="secondary others">and {status.otherCount} more</span>{/snippet}
+
 <Popover.Root bind:open={isOpen}>
   <Popover.Trigger>
     {#snippet child({ props })}
       <Button {...props} look="borderless">
-        <Mark kind={summary.mark} />
-        {isNarrow.current ? summary.shortStatus : summary.status}
+        <Mark kind={status.mark} />
+        {isNarrow.current ? status.shortText : status.text}
+        {#if status.otherCount > 0 && !isNarrow.current}{@render others()}{/if}
         <Icon name="chevron" size={14} />
       </Button>
     {/snippet}
@@ -40,7 +49,7 @@
       {#if open}
         <div {...wrapperProps}>
           <div {...props} aria-label="Status" class="panel">
-            <strong>{summary.status}</strong>
+            <p><strong>{status.text}</strong> {#if status.otherCount > 0}{@render others()}{/if}</p>
             <ul class="rows">
               {#each cluster.nodes as node (node.name)}
                 <li>
@@ -52,23 +61,34 @@
                   </div>
                 </li>
               {/each}
+              {#if blocking.pause}
+                <li>
+                  <Mark kind="warn" />
+                  <div>
+                    <strong>Blocking</strong>
+                    <p class="small secondary">
+                      Paused {blocking.pause.until ? `until ${formatTime(blocking.pause.until)}` : 'until someone resumes it'}
+                    </p>
+                  </div>
+                </li>
+              {/if}
+              {#each brokenLists as list (list.id)}
+                <li>
+                  <Mark kind="warn" />
+                  <div class="broken-list">
+                    <strong>{list.name}</strong> <span class="secondary">Blocklist</span>
+                    <p class="small secondary">
+                      {list.updatedAt ? `Last updated ${formatAge(list.updatedAt)}` : 'Could not be fetched'}
+                    </p>
+                  </div>
+                  <a href="/blocklists/{list.id}" onclick={() => (isOpen = false)}>Open list</a>
+                </li>
+              {/each}
             </ul>
             <div class="end">
               <a href="/cluster" onclick={() => (isOpen = false)}>Open cluster</a>
-              {#if !isAtLeast(me, 'editor')}
-                <!-- The status above says it when blocking is paused. -->
-              {:else if blocking.pause}
-                <Button onclick={resumeBlocking}>Resume blocking</Button>
-              {:else}
-                <Menu
-                  items={[
-                    { text: 'For 5 minutes', onChoose: () => pauseBlocking(5) },
-                    { text: 'For 30 minutes', onChoose: () => pauseBlocking(30) },
-                    { text: 'Until I resume', onChoose: () => pauseBlocking(null) },
-                  ]}
-                >
-                  Pause blocking
-                </Menu>
+              {#if blocking.pause && isAtLeast(me, 'editor')}
+                <Button onclick={resumeBlocking}>Resume ad blocking</Button>
               {/if}
             </div>
           </div>
@@ -99,6 +119,20 @@
     display: flex;
     align-items: baseline;
     gap: 10px;
+  }
+
+  .others {
+    font-weight: 400;
+  }
+
+  .broken-list {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  li a {
+    flex: none;
   }
 
   .end {

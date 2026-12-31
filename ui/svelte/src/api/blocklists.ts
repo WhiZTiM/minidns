@@ -120,6 +120,12 @@ export async function getBlocklists(): Promise<Blocklists> {
   return answerRead({ lists, uniqueNames: names - Math.round(shared * 0.84356), memoryMB: Math.ceil(names / 50_000) })
 }
 
+// getBrokenLists returns the lists in use whose last update failed. The status in the top bar names them.
+export async function getBrokenLists(): Promise<Blocklist[]> {
+  const { lists } = await getBlocklists()
+  return lists.filter((list) => list.isOn && list.problem && !list.fetching)
+}
+
 export async function addBlocklist(typed: BlocklistSettings): Promise<Blocklist> {
   await confirmWrite()
   check(typed)

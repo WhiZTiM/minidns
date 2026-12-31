@@ -14,7 +14,7 @@ test.describe('with three nodes', () => {
     await dialog.getByRole('button', { name: 'Remove node' }).click()
     await expect(page.getByRole('dialog')).toHaveCount(0)
     await expect(page.getByRole('row', { name: /^nas-1/ })).toHaveCount(0)
-    await expect(page.getByRole('button', { name: 'Healthy' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Trackers list is 9 days old' })).toBeVisible()
   })
 
   test('another node is preferred, and changes wait meanwhile', async ({ page }) => {
@@ -278,7 +278,7 @@ test.describe('banners', () => {
   test('one is shown, and the other is one click away', async ({ page }) => {
     await page.goto('/query-log?state=two-banners')
     await expect(page.getByText('Two nodes changed the same items')).toHaveCount(0)
-    await page.getByRole('button', { name: 'and 1 more' }).click()
+    await page.getByRole('button', { name: 'and 1 more', exact: true }).click()
     await page.getByRole('link', { name: 'Resolve' }).click()
     await expect(page.getByRole('heading', { name: 'pi-1 and pi-2 both changed' })).toBeVisible()
     await expect(page.getByRole('link', { name: 'Resolve' })).toHaveCount(0)

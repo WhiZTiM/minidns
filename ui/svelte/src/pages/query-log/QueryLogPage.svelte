@@ -26,10 +26,10 @@
 
   const columns: Column<Query>[] = [
     { title: 'Time', cell: time, width: 10, phone: 'title-end' },
-    { title: 'Client', cell: client, width: 19, phone: 'second-end' },
-    { title: 'Name', kind: 'name', text: (query) => query.name, width: 31, phone: 'title' },
-    { title: 'Result', cell: result, width: 25, phone: 'second' },
-    { title: 'Took', kind: 'number', cell: took, width: 8, phone: 'more' },
+    { title: 'Client', cell: client, width: 17, phone: 'second-end' },
+    { title: 'Name', kind: 'name', text: (query) => query.name, width: 30, phone: 'title' },
+    { title: 'Result', cell: result, width: 27, phone: 'second' },
+    { title: 'Took', kind: 'number', cell: took, width: 9, phone: 'more' },
     { title: 'Why', kind: 'action', cell: why, phone: 'more' },
   ]
 

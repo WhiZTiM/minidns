@@ -2,7 +2,7 @@ import { expect, test } from './fixtures'
 
 // Each page has an action for an editor, which a viewer does not see. Reloading the page chooses the role again.
 const pages = [
-  { path: '/', action: 'Until I resume' },
+  { path: '/', action: 'Pause ad blocking?' },
   { path: '/?why=ads.example.com', action: 'Allow name' },
   { path: '/lookup?name=ads.example.com&client=192.0.2.70', action: 'Allow name' },
   { path: '/blocklists', action: 'Update all now' },

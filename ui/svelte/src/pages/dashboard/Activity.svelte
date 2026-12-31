@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte'
   import type { NodeName, Range, Stats } from '../../api/stats'
   import { formatCount, formatNames } from '../../format'
   import Select from '../../ui/Select.svelte'
@@ -11,8 +12,10 @@
     stats: Stats
     node: NodeName
     range: Range
+    // At the end of the row of the selects.
+    aside?: Snippet
   }
-  let { stats, node = $bindable(), range = $bindable() }: Props = $props()
+  let { stats, node = $bindable(), range = $bindable(), aside }: Props = $props()
 
   function getOptions<Value extends string>(texts: Record<Value, string>) {
     return Object.entries<string>(texts).map(([value, text]) => ({ value: value as Value, text }))
@@ -21,9 +24,12 @@
 
 <section aria-label="Activity">
   <div class="controls">
-    <div class="selects">
-      <Select label="Period" isCompact options={getOptions(ranges)} bind:value={range} />
-      <Select label="Node" isCompact options={getOptions(nodeNames)} bind:value={node} />
+    <div class="row">
+      <div class="selects">
+        <Select label="Period" isCompact options={getOptions(ranges)} bind:value={range} />
+        <Select label="Node" isCompact options={getOptions(nodeNames)} bind:value={node} />
+      </div>
+      {@render aside?.()}
     </div>
     {#if stats.missing.length > 0 && node === 'all'}
       <p class="small">
@@ -62,9 +68,15 @@
 
   .controls {
     display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .row {
+    display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 12px 16px;
+    gap: 8px 16px;
   }
 
   .selects {
@@ -75,7 +87,7 @@
   .totals {
     display: flex;
     flex-direction: column;
-    gap: 24px 64px;
+    gap: 16px;
   }
 
   .figure {
@@ -87,13 +99,6 @@
   .speed {
     margin-top: -8px;
     text-wrap: pretty;
-  }
-
-  @media (width >= 1120px) {
-    .totals {
-      flex-direction: row;
-      align-items: flex-end;
-    }
   }
 
   @media (width < 768px) {

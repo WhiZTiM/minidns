@@ -47,6 +47,13 @@ test.describe('on a phone', () => {
   })
 })
 
+test('a table has a frame, except where it is stacked', async ({ page }) => {
+  const table = page.getByRole('table', { name: 'Allowed names' })
+  await expect(table.locator('..')).toHaveCSS('border-top-width', '1px')
+  await page.setViewportSize(phone)
+  await expect(table.locator('..')).toHaveCSS('border-top-width', '0px')
+})
+
 test('a click on a row opens its detail, but selecting text does not', async ({ page }) => {
   const client = page.getByRole('table', { name: 'Queries' }).getByText('Office laptop')
   await client.scrollIntoViewIfNeeded()

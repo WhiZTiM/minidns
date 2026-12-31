@@ -41,7 +41,7 @@
     { title: health.watch ? `Other checks, ${passingOn.toLowerCase()}` : passingOn, checks: shown },
   ])
   const stillPassing = { text: 'Passing since the change' }
-  const summary = $derived(getSummary(frame.cluster, null, now))
+  const summary = $derived(getSummary(frame.cluster))
   const seconds = $derived(health.watch && Math.max(0, Math.ceil((health.watch.until - now) / 1000)))
 
   poll(1, () => (now = Date.now()))

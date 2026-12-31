@@ -20,6 +20,7 @@
   import { isPhone } from './isPhone'
   import { keepRowFocus } from './keepRowFocus'
   import LoadingRows from './LoadingRows.svelte'
+  import { isInModal } from './modalContext'
   import TableRow from './TableRow.svelte'
   import Text from './Text.svelte'
   import type { Action, Content } from './types'
@@ -66,6 +67,9 @@
 
   const isMedium = new MediaQuery('(width < 1000px)')
   const isStacked = $derived(isPhone.current || (isMedium.current && columns.length >= 5))
+  // A drawer is a frame already, and a phone has no room for one.
+  const isInDrawer = isInModal()
+  const isFramed = $derived(!isStacked && !isInDrawer)
 </script>
 
 {#snippet row(row: Row)}
@@ -74,6 +78,7 @@
     {columns}
     {row}
     {isStacked}
+    {isFramed}
     rowKey={getKey(row)}
     detailHref={detailHref?.(row)}
     hasBelow={isBelowShown}
@@ -85,47 +90,49 @@
 {/snippet}
 
 <div>
-  <!-- The roles are written out because a browser drops them when a table is laid out as a grid. -->
-  <!-- svelte-ignore a11y_no_redundant_roles -->
-  <table role="table" aria-label={label} aria-colcount={columns.length} class={{ stacked: isStacked }}>
-    <thead role="rowgroup" class={{ 'visually-hidden': isStacked }}>
-      <tr role="row">
-        {#each columns as column, index (column.title)}
-          <th
-            role="columnheader"
-            scope="col"
-            aria-colindex={index + 1}
-            class={column.kind}
-            style:width={column.width && `${column.width}%`}
-          >
-            <span class={{ 'visually-hidden': column.kind === 'action' }}>{column.title}</span>
-          </th>
-        {/each}
-      </tr>
-    </thead>
-    <tbody role="rowgroup" {@attach keepRowFocus}>
-      {#if rows}
-        {#each rows as entry (getKey(entry))}{@render row(entry)}{/each}
-      {:else if groups}
-        {#each groups as group (group.title)}
-          {const link = $derived(groupLink?.(group))}
-          <tr role="row" class="group">
-            <th role="rowheader" scope="colgroup" colspan={columns.length}>
-              <div>
-                <span><strong>{group.title}</strong> {@render groupNote?.(group)}</span>
-                {#if link}
-                  {#if link.href}<a href={link.href}>{link.text}</a>
-                  {:else}<Button look="link" disabled={link.disabled} onclick={link.onChoose}>{link.text}</Button>{/if}
-                {/if}
-              </div>
+  <div class={{ framed: isFramed }}>
+    <!-- The roles are written out because a browser drops them when a table is laid out as a grid. -->
+    <!-- svelte-ignore a11y_no_redundant_roles -->
+    <table role="table" aria-label={label} aria-colcount={columns.length} class={{ stacked: isStacked }}>
+      <thead role="rowgroup" class={{ 'visually-hidden': isStacked }}>
+        <tr role="row">
+          {#each columns as column, index (column.title)}
+            <th
+              role="columnheader"
+              scope="col"
+              aria-colindex={index + 1}
+              class={column.kind}
+              style:width={column.width && `${column.width}%`}
+            >
+              <span class={{ 'visually-hidden': column.kind === 'action' }}>{column.title}</span>
             </th>
-          </tr>
-          {#each group.rows as entry (getKey(entry))}{@render row(entry)}{/each}
-        {/each}
-      {/if}
-    </tbody>
-  </table>
-  {#if !rows && !groups}<div class="loading"><LoadingRows {waitingFor} /></div>{/if}
+          {/each}
+        </tr>
+      </thead>
+      <tbody role="rowgroup" {@attach keepRowFocus}>
+        {#if rows}
+          {#each rows as entry (getKey(entry))}{@render row(entry)}{/each}
+        {:else if groups}
+          {#each groups as group (group.title)}
+            {const link = $derived(groupLink?.(group))}
+            <tr role="row" class="group">
+              <th role="rowheader" scope="colgroup" colspan={columns.length}>
+                <div>
+                  <span><strong>{group.title}</strong> {@render groupNote?.(group)}</span>
+                  {#if link}
+                    {#if link.href}<a href={link.href}>{link.text}</a>
+                    {:else}<Button look="link" disabled={link.disabled} onclick={link.onChoose}>{link.text}</Button>{/if}
+                  {/if}
+                </div>
+              </th>
+            </tr>
+            {#each group.rows as entry (getKey(entry))}{@render row(entry)}{/each}
+          {/each}
+        {/if}
+      </tbody>
+    </table>
+    {#if !rows && !groups}<div class="loading"><LoadingRows {waitingFor} /></div>{/if}
+  </div>
   {#if footer || loadMore}
     <div class="footer small secondary">
       {#if footer}<div class="lines"><Text content={footer} /></div>{/if}
@@ -188,6 +195,43 @@
   .below td {
     padding: 0 0 12px;
     border-bottom: 1px solid var(--line);
+  }
+
+  .framed {
+    overflow: clip;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-surface);
+  }
+
+  .framed thead th {
+    padding: 8px 12px;
+    background: var(--panel);
+  }
+
+  .framed .group th {
+    padding: 10px 12px;
+    border-bottom-color: var(--line);
+    background: var(--panel);
+  }
+
+  .framed .below td {
+    padding-inline: 12px;
+  }
+
+  /* The frame is the last line. */
+  .framed .below:last-child td,
+  .framed .loading :global(.placeholder:last-child) {
+    border-bottom: 0;
+  }
+
+  .framed .loading :global(.placeholder) {
+    padding-inline: 12px;
+  }
+
+  .framed .loading :global(p:not(:empty)) {
+    margin: 0;
+    padding: 12px;
+    border-top: 1px solid var(--line);
   }
 
   .stacked,

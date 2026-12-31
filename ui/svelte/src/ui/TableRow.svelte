@@ -9,10 +9,11 @@
     rowKey: string
     detailHref?: string
     isStacked: boolean
+    isFramed: boolean
     // Its line is then under what stands below it.
     hasBelow: boolean
   }
-  let { columns, row, rowKey, detailHref, isStacked, hasBelow }: Props = $props()
+  let { columns, row, rowKey, detailHref, isStacked, isFramed, hasBelow }: Props = $props()
 
   const id = $props.id()
   let isOpen = $state(false)
@@ -50,7 +51,13 @@
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_redundant_roles -->
 <tr
   role="row"
-  class={{ stacked: isStacked, 'opens-detail': detailHref, 'opens-here': hasChevron, 'has-below': hasBelow }}
+  class={{
+    stacked: isStacked,
+    framed: isFramed,
+    'opens-detail': detailHref,
+    'opens-here': hasChevron,
+    'has-below': hasBelow,
+  }}
   data-row-key={rowKey}
   onclick={openFromRow}
   onauxclick={openFromRow}
@@ -108,7 +115,12 @@
     padding-right: 0;
   }
 
-  .has-below .cell {
+  .framed .cell {
+    padding-inline: 12px;
+  }
+
+  .has-below .cell,
+  .framed:last-child .cell {
     border-bottom: 0;
   }
 
@@ -127,6 +139,11 @@
     padding-block: 0;
   }
 
+  /* The gap before it is that of the column at its left. */
+  .framed .action {
+    padding-left: 0;
+  }
+
   .action .content {
     display: flex;
     align-items: center;
@@ -140,17 +157,17 @@
     cursor: pointer;
   }
 
-  /* The fill goes a little beyond the text at both ends. */
+  /* Without a frame the fill goes a little beyond the text at both ends. */
   @media (hover: hover) {
     .opens-detail:not(.stacked):hover .cell {
       background: var(--hover);
     }
 
-    .opens-detail:not(.stacked):hover .cell:first-child {
+    .opens-detail:not(.stacked, .framed):hover .cell:first-child {
       box-shadow: -8px 0 var(--hover);
     }
 
-    .opens-detail:not(.stacked):hover .cell:last-child {
+    .opens-detail:not(.stacked, .framed):hover .cell:last-child {
       box-shadow: 8px 0 var(--hover);
     }
   }

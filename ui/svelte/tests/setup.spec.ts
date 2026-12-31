@@ -24,7 +24,8 @@ test('setup leads to the dashboard, which waits for the first query', async ({ p
   expect(second!.y).toBeGreaterThan(first!.y + first!.height)
   expect(second!.width).toBe(first!.width)
   await page.getByRole('button', { name: 'Open the dashboard' }).click()
-  await expect(page.getByRole('heading', { name: 'DNS is working.', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeFocused()
+  await expect(page.getByRole('region', { name: 'Activity' })).toBeVisible()
 })
 
 test('the password is kept nowhere', async ({ page }) => {

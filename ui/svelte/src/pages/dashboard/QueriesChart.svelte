@@ -269,6 +269,29 @@
     text-align: right;
   }
 
+  /* As Table has it. */
+  @media (width >= 768px) {
+    table {
+      overflow: clip;
+      border: 1px solid var(--line-strong);
+      border-radius: var(--radius-surface);
+    }
+
+    th,
+    td {
+      padding-inline: 12px;
+    }
+
+    thead th {
+      padding: 8px 12px;
+      background: var(--panel);
+    }
+
+    tbody tr:last-child > * {
+      border-bottom: 0;
+    }
+  }
+
   .frame {
     position: relative;
     height: 252px;

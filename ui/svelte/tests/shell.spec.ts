@@ -12,13 +12,38 @@ test('a menu that was closed leaves the page usable', async ({ page }) => {
   await expect(page).toHaveTitle(/Dashboard/)
 })
 
-test('blocking is paused from the status, and the page can be used after it', async ({ page }) => {
+test('the status names the worst problem, counts the others and leads to each', async ({ page }) => {
+  await page.getByRole('button', { name: 'Degraded: nas-1 unreachable and 1 more' }).click()
+  const status = page.getByRole('dialog', { name: 'Status' })
+  await expect(status.getByText('No answer for 4 minutes')).toBeVisible()
+  await expect(status.getByRole('button')).toHaveCount(0)
+  await status.getByRole('link', { name: 'Open list' }).click()
+  const list = page.getByRole('dialog', { name: 'Trackers' })
+  await expect(list).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(list).toBeHidden()
+
   await page.getByRole('button', { name: /^Degraded/ }).click()
-  await page.getByRole('button', { name: 'Pause blocking' }).click()
-  await page.getByRole('menuitem', { name: 'For 5 minutes' }).click()
-  await page.getByRole('button', { name: 'Resume blocking' }).last().click()
-  await page.getByRole('link', { name: 'Open cluster' }).click()
+  await status.getByRole('link', { name: 'Open cluster' }).click()
   await expect(page).toHaveURL(/\/cluster$/)
+})
+
+test('all is well without a count', async ({ page }) => {
+  await page.goto('/?state=fine')
+  await expect(page.getByRole('button', { name: 'Healthy', exact: true })).toBeVisible()
+})
+
+test('a pause is ended from the status of any page', async ({ page }) => {
+  await page.goto('/?state=fine')
+  // The button moves when the numbers arrive.
+  await page.getByText('queries from').waitFor()
+  await page.getByRole('button', { name: 'Pause ad blocking?' }).click()
+  await page.getByRole('button', { name: '5 min' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.getByRole('navigation').getByRole('link', { name: 'Query log' }).click()
+  await page.getByRole('button', { name: /^Blocking paused until \d\d:\d\d$/ }).click()
+  await page.getByRole('dialog', { name: 'Status' }).getByRole('button', { name: 'Resume ad blocking' }).click()
+  await expect(page.getByRole('button', { name: 'Healthy' })).toBeVisible()
 })
 
 test('a search opens the lookup', async ({ page }) => {

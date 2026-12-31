@@ -1,3 +1,4 @@
+import type { Blocklist } from './api/blocklists'
 import type { Cluster } from './api/cluster'
 import { formatMinutes, formatNames, formatTime } from './format'
 import type { MarkKind } from './ui/Mark.svelte'
@@ -12,8 +13,8 @@ export interface Summary {
 
 const healthy = { mark: 'ok', status: 'Healthy', shortStatus: 'Healthy' } as const
 
-// getSummary says how DNS is doing. The most serious state comes first.
-export function getSummary(cluster: Cluster, pause: { until: number | null } | null, now: number): Summary {
+// getSummary says how the nodes are doing. The most serious state comes first.
+export function getSummary(cluster: Cluster): Summary {
   const { safeMode, conflicts, fullDisk } = cluster
   if (cluster.isLost) {
     return {
@@ -91,20 +92,38 @@ export function getSummary(cluster: Cluster, pause: { until: number | null } | n
       shortStatus: 'Degraded',
     }
   }
-  if (pause) {
-    const end = pause.until
-      ? `until ${formatTime(pause.until)}, ${formatMinutes(Math.ceil((pause.until - now) / 60_000))} from now`
-      : 'until someone resumes it'
-    return {
-      mark: 'warn',
-      verdict: 'DNS is answering. Blocking is paused.',
-      sentence: `Nothing is blocked ${end}. Paused by ada.`,
-      status: 'Blocking paused',
-      shortStatus: 'Paused',
-    }
-  }
   const nodes = cluster.nodes.length > 1 ? `All ${cluster.nodes.length} nodes are answering.` : 'The node is answering.'
-  return { ...healthy, verdict: 'DNS is working.', sentence: `${nodes} Nothing needs attention.` }
+  return { ...healthy, verdict: 'DNS is working.', sentence: nodes }
+}
+
+export interface Status {
+  mark: MarkKind
+  text: string
+  shortText: string // For the top bar of a phone.
+  // Problems beside the one that the text names.
+  otherCount: number
+}
+
+// getStatus is what the top bar says: the most serious problem, and how many others there are.
+export function getStatus(cluster: Cluster, pause: { until: number | null } | null, brokenLists: Blocklist[]): Status {
+  const summary = getSummary(cluster)
+  const node = { mark: summary.mark, text: summary.status, shortText: summary.shortStatus }
+  const problems = summary.mark === 'ok' ? [] : [node]
+  if (pause) {
+    const text = pause.until ? `Blocking paused until ${formatTime(pause.until)}` : 'Blocking paused'
+    problems.push({ mark: 'warn', text, shortText: 'Paused' })
+  }
+  for (const list of brokenLists) {
+    problems.push({ mark: 'warn', text: describeBrokenList(list), shortText: 'Old list' })
+  }
+  return { ...(problems[0] ?? node), otherCount: Math.max(0, problems.length - 1) }
+}
+
+function describeBrokenList({ name, updatedAt }: Blocklist) {
+  if (!updatedAt) return `${name} list could not be fetched`
+  const days = Math.floor((Date.now() - updatedAt) / (24 * 60 * 60_000))
+  if (days === 0) return `${name} list was not updated`
+  return `${name} list is ${days === 1 ? '1 day' : `${days} days`} old`
 }
 
 // "1 change was", "2 changes were"
