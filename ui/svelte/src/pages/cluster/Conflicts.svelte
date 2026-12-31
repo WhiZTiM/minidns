@@ -96,10 +96,10 @@
       error = describeRefusal(refusal).save.text
       return
     }
-    const text = `${count === 1 ? 'The conflict is' : `All ${count} conflicts are`} settled.`
+    const settled = count === 1 ? 'The conflict is' : count === 2 ? 'Both conflicts are' : `All ${count} conflicts are`
     isConfirming = false
     await onChanged()
-    showToast({ text })
+    showToast({ text: `${settled} settled.` })
   }
 
   function cancel() {
