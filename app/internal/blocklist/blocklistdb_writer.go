@@ -30,6 +30,7 @@ const (
 	bdbEntrySize        = 8
 	bdbChecksumSize     = 4
 	bdbBucketNumberSize = 4
+	bdbBucketIndexSize  = (bdbBucketCount + 1) * 4
 
 	// maxSetTableBytes bounds the memory for unique sets while compiling.
 	maxSetTableBytes = 4 << 20
@@ -170,7 +171,7 @@ func (w *bdbWriter) measure(ctx context.Context) error {
 	subscriptionsOffset := int64(bdbHeaderSize + len(w.seed) + len(w.filter.Bytes()))
 	w.setsOffset = subscriptionsOffset + int64(len(w.subscriptions))*2
 	w.indexOffset = w.setsOffset + int64(w.sets.count())*4 + int64(w.sets.memberCount())*2
-	w.bucketsOffset = w.indexOffset + (bdbBucketCount+1)*4 + bdbChecksumSize
+	w.bucketsOffset = w.indexOffset + bdbBucketIndexSize + bdbChecksumSize
 	w.fileSize = w.bucketsOffset
 	for _, count := range w.entryCounts {
 		w.fileSize += bucketSize(count)
@@ -286,7 +287,7 @@ func (w *bdbWriter) encodeSets() []byte {
 }
 
 func (w *bdbWriter) encodeBucketIndex() []byte {
-	buf := make([]byte, 0, (bdbBucketCount+1)*4)
+	buf := make([]byte, 0, bdbBucketIndexSize)
 	offset := w.bucketsOffset
 	for _, count := range w.entryCounts {
 		buf = binary.BigEndian.AppendUint32(buf, uint32(offset))

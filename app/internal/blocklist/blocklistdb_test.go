@@ -13,7 +13,7 @@ import (
 
 const testListedName = "ads.example.com"
 
-// testBdb describes a database file up to the end of its sets. The later sections are not read yet.
+// testBdb describes a database file without entries.
 type testBdb struct {
 	kind          dbKind
 	subscriptions []uint16
@@ -44,7 +44,11 @@ func (db testBdb) encode(t *testing.T) []byte {
 	buf = append(buf, bdbMagicVersion[:]...)
 	buf = binary.BigEndian.AppendUint32(buf, 1)     // entryCount
 	buf = binary.BigEndian.AppendUint32(buf, 1<<16) // bucketCount
-	buf = binary.BigEndian.AppendUint32(buf, 0)     // bucketIndexOffset
+	indexOffset := 64 + len(seed) + len(filter.Bytes()) + len(db.subscriptions)*2 + len(db.sets)*4
+	for _, set := range db.sets {
+		indexOffset += len(set) * 2
+	}
+	buf = binary.BigEndian.AppendUint32(buf, uint32(indexOffset))
 	buf = binary.BigEndian.AppendUint32(buf, db.setCount)
 	buf = binary.BigEndian.AppendUint16(buf, uint16(len(db.subscriptions)))
 	buf = append(buf, 10, byte(db.kind)) // a filter of 1 KiB
@@ -69,7 +73,10 @@ func (db testBdb) encode(t *testing.T) []byte {
 			buf = binary.BigEndian.AppendUint16(buf, list)
 		}
 	}
-	return append(buf, make([]byte, 64)...) // stands in for the later sections
+	for range 1<<16 + 1 { // Every bucket is empty.
+		buf = binary.BigEndian.AppendUint32(buf, uint32(indexOffset+(1<<16+1)*4+4))
+	}
+	return binary.BigEndian.AppendUint32(buf, crc32.ChecksumIEEE(buf[64:]))
 }
 
 func TestBdbReaderReadsDatabase(t *testing.T) {
@@ -120,6 +127,7 @@ func TestBdbReaderRejectsDamage(t *testing.T) {
 		"too many sets":     {func(db *testBdb) { db.setCount = 1 << 30 }, "greater than a million"},
 		"odd set size":      {func(db *testBdb) { db.lastSetExtra = 1 }, "offset"},
 		"oversized set":     {func(db *testBdb) { db.lastSetExtra = 1 << 30 }, "size"},
+		"unknown list":      {func(db *testBdb) { db.sets[0][0] = 3 }, "there is no list 3"},
 		"set end too small": {func(db *testBdb) { db.lastSetExtra = ^uint32(3) }, "offset"},
 	} {
 		t.Run(name, func(t *testing.T) {

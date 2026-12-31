@@ -24,7 +24,7 @@ const (
 
 const (
 	BlockRuleExact         BlockRule = 0b0000_0010
-	BlockRuleAllSubdomains           = 0b0000_0100
+	BlockRuleAllSubdomains BlockRule = 0b0000_0100
 )
 
 const bdbHeaderSize = 64
@@ -110,6 +110,9 @@ type bdbBodyRaw struct {
 }
 
 type bdbBodyDeserialized struct {
+	// hashSeed is the siphash seed for every name in the database
+	hashSeed [16]byte
+
 	bloomFilter *hashing.BloomFilter
 
 	// subscriptionList <subscription-list> segment, its size is determined by bdbHeader.subscriptionListCount
@@ -118,6 +121,9 @@ type bdbBodyDeserialized struct {
 	// uniqueSetList <uniqueSet-list> segment
 	// specifies the offset from the end of <uniqueSet-list> onwards
 	uniqueSetList [][]uint16
+
+	// bucketIndex <bucket-index> segment. Bucket n is from bucketIndex[n] up to bucketIndex[n+1]
+	bucketIndex []uint32
 }
 
 type bdbReader struct {
@@ -146,9 +152,17 @@ func newBdbReader(reader io.ReaderAt) (*bdbReader, error) {
 		return nil, err
 	}
 
+	// the body is only parsed if it is not damaged
+	if err := r.verifyBody(); err != nil {
+		return nil, err
+	}
+
 	// parse essential part of the body
 	if err := r.parseBody(); err != nil {
 		return nil, err
+	}
+	if err := r.parseBucketIndex(); err != nil {
+		return nil, fmt.Errorf("failed to parse <bucket-index>: %w", err)
 	}
 
 	return r, nil
@@ -170,6 +184,9 @@ func (r *bdbReader) parseHeader(buff []byte) error {
 
 	// 04. extract bucketCount
 	r.header.bucketCount = binary.BigEndian.Uint32(buff[28:32])
+	if r.header.bucketCount != bdbBucketCount {
+		return fmt.Errorf("invalid bucket count, got %d", r.header.bucketCount)
+	}
 
 	//// ---- 32Bytes here
 
@@ -210,6 +227,30 @@ func (r *bdbReader) parseHeader(buff []byte) error {
 	return nil
 }
 
+// bodyChecksumOffset is where the body ends, right after the <bucket-index>.
+func (r *bdbReader) bodyChecksumOffset() int64 {
+	return int64(r.header.bucketIndexOffset) + bdbBucketIndexSize
+}
+
+func (r *bdbReader) verifyBody() error {
+	checksum := crc32.NewIEEE()
+	body := io.NewSectionReader(r.reader, bdbHeaderSize, r.bodyChecksumOffset()-bdbHeaderSize)
+	if n, err := io.Copy(checksum, body); err != nil {
+		return fmt.Errorf("failed to read body: %w", err)
+	} else if n != body.Size() {
+		return fmt.Errorf("failed to read body: %w", io.ErrUnexpectedEOF)
+	}
+
+	var saved [bdbChecksumSize]byte
+	if err := r.readAt(saved[:], r.bodyChecksumOffset()); err != nil {
+		return fmt.Errorf("failed to read body checksum: %w", err)
+	}
+	if binary.BigEndian.Uint32(saved[:]) != checksum.Sum32() {
+		return fmt.Errorf("invalid body checksum")
+	}
+	return nil
+}
+
 func (r *bdbReader) parseBody() (err error) {
 	// read offset
 	offset := int64(64)
@@ -222,6 +263,7 @@ func (r *bdbReader) parseBody() (err error) {
 		return fmt.Errorf("failed to read hash seed: %w", err)
 	}
 	offset += int64(len(raw.hashSeed))
+	r.bodyBase.hashSeed = raw.hashSeed
 
 	// 02. Read bloom-filter
 	bloomSize := uint32(1 << r.header.bloomFilterSizeLog2)
@@ -306,10 +348,47 @@ func (r *bdbReader) parseBodyUniqueSetList(offset int64, localBuffer []byte) (er
 		count := len(localBuffer) / 2
 		r.bodyBase.uniqueSetList[i] = make([]uint16, count)
 		for x, _ := range r.bodyBase.uniqueSetList[i] {
-			r.bodyBase.uniqueSetList[i][x] = binary.BigEndian.Uint16(localBuffer[x*2:])
+			list := binary.BigEndian.Uint16(localBuffer[x*2:])
+			if list >= r.header.subscriptionListCount {
+				return fmt.Errorf("invalid <uniqueSet-list>, there is no list %d", list)
+			}
+			r.bodyBase.uniqueSetList[i][x] = list
 		}
 	}
 
+	return nil
+}
+
+func (r *bdbReader) parseBucketIndex() error {
+	buf := make([]byte, bdbBucketIndexSize)
+	if err := r.readAt(buf, int64(r.header.bucketIndexOffset)); err != nil {
+		return err
+	}
+	index := make([]uint32, bdbBucketCount+1)
+	for i := range index {
+		index[i] = binary.BigEndian.Uint32(buf[i*4:])
+	}
+
+	// lookups rely on these checks to slice buckets safely
+	if int64(index[0]) != r.bodyChecksumOffset()+bdbChecksumSize {
+		return fmt.Errorf("the first bucket is at %d, not after the body", index[0])
+	}
+	for i, start := range index[:bdbBucketCount] {
+		end := index[i+1]
+		if end == start {
+			continue
+		}
+		if end < start+bdbEntrySize+bdbChecksumSize || (end-start-bdbChecksumSize)%bdbEntrySize != 0 {
+			return fmt.Errorf("invalid size of bucket %d", i)
+		}
+	}
+	// a truncated file fails here, and not later in some lookups
+	if end := index[bdbBucketCount]; end > index[0] {
+		if err := r.readAt(make([]byte, 1), int64(end)-1); err != nil {
+			return fmt.Errorf("failed to read the last bucket: %w", err)
+		}
+	}
+	r.bodyBase.bucketIndex = index
 	return nil
 }
 
@@ -321,15 +400,6 @@ func (r *bdbReader) readAt(p []byte, off int64) error {
 	if readLen != len(p) {
 		return fmt.Errorf("failed to read expected number of bytes")
 	}
-	return nil
-}
-
-type blocklistLookupResult struct {
-	itemID    int32
-	blockRule BlockRule
-}
-
-func (r *bdbReader) lookup(records []string) []blocklistLookupResult {
 	return nil
 }
 
