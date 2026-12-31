@@ -1,10 +1,12 @@
 <script lang="ts">
+  import { onMount } from 'svelte'
   import type { ClusterNode } from '../../api/cluster'
   import type { LookupQuestion, QueryType } from '../../api/lookup'
   import type { KnownClients } from '../../dns/clients'
   import Button from '../../ui/Button.svelte'
   import Combobox from '../../ui/Combobox.svelte'
   import Disclosure from '../../ui/Disclosure.svelte'
+  import { isPhone } from '../../ui/isPhone'
   import Select from '../../ui/Select.svelte'
   import TextField from '../../ui/TextField.svelte'
   import { queryTypes } from './types'
@@ -30,6 +32,7 @@
   let type = $derived<QueryType | ''>(question.type ?? '')
   let node = $derived(question.node!)
   let isChecked = $state(false)
+  let form: HTMLFormElement
 
   const typedClient = $derived(client.trim().toLowerCase())
   const typeText = $derived(types.find((option) => option.value === type)!.text)
@@ -55,6 +58,12 @@
     return typedClient === question.client || texts.some((text) => text?.toLowerCase().includes(typedClient))
   }
 
+  // Typing can start at once. Not on a phone, where the keyboard would cover the page.
+  onMount(() => {
+    const isUserElsewhere = document.activeElement?.matches('input')
+    if (!question.name && !isPhone.current && !isUserElsewhere) form.querySelector('input')?.focus()
+  })
+
   function submit(event: SubmitEvent) {
     event.preventDefault()
     isChecked = true
@@ -64,7 +73,7 @@
   }
 </script>
 
-<form class="related" novalidate onsubmit={submit}>
+<form bind:this={form} class="related" novalidate onsubmit={submit}>
   <div class="question">
     <div class="name">
       <TextField
@@ -97,6 +106,11 @@
 </form>
 
 <style>
+  /* Short, so that the button is near the end of a typed name. */
+  form {
+    max-width: 680px;
+  }
+
   .question {
     display: flex;
     flex-wrap: wrap;
@@ -109,11 +123,11 @@
   }
 
   .question .field-row {
-    flex: 0 1 280px;
+    flex: 0 1 300px;
     min-width: 0;
   }
 
-  @media (width < 1120px) {
+  @media (width < 768px) {
     .question .field-row {
       flex: 1 1 100%;
     }
