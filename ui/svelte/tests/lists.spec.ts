@@ -49,9 +49,11 @@ test('an open list lies over what follows it', async ({ page }) => {
   await page.getByRole('combobox', { name: 'Upstream group' }).click()
   const option = page.getByRole('option', { name: /Family filter/ })
   await expect(option).toBeVisible()
-  const isOnTop = await option.evaluate((element) => {
-    const { x, y, width, height } = element.getBoundingClientRect()
-    return element.contains(document.elementFromPoint(x + width / 2, y + height / 2))
-  })
-  expect(isOnTop).toBe(true)
+  // The list is drawn a moment before it is moved to its place.
+  const isOnTop = () =>
+    option.evaluate((element) => {
+      const { x, y, width, height } = element.getBoundingClientRect()
+      return element.contains(document.elementFromPoint(x + width / 2, y + height / 2))
+    })
+  await expect.poll(isOnTop).toBe(true)
 })
