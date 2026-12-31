@@ -13,7 +13,7 @@ import (
 )
 
 const (
-	defaultCompileBufferSize = 32 << 20
+	defaultCompileBufferSize = 1 << 20
 	minCompileBufferSize     = 1 << 20
 	defaultMaxNames          = 20_000_000
 )
@@ -29,9 +29,9 @@ type ListSource struct {
 // CompileOptions trades memory for disk writes. The compiled names are the same whatever they are. The
 // zero value uses the defaults.
 type CompileOptions struct {
-	// BufferSize is the memory for sorting names, in bytes: 32 MiB by default and 1 MiB at least. Each
-	// different name on a list takes 16 bytes. If all fit, only the compiled file is written to disk.
-	// Otherwise a temporary file takes 10 more bytes for each. The rest of the compiler needs up to
+	// BufferSize is the memory for sorting names, in bytes. The default is also the least: 1 MiB. More
+	// makes compiling a little faster. Each different name on a list takes 16 bytes. If all fit, only the
+	// compiled file is written to disk. Otherwise a temporary file takes 10 more bytes for each. The rest of the compiler needs up to
 	// about 10 MiB for two million names, mostly for the filter.
 	BufferSize int
 	// TempDir is where the temporary file goes: the directory of the compiled file by default.

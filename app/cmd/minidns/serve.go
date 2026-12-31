@@ -42,6 +42,7 @@ func newServeCmd() *cobra.Command {
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			logger := slog.New(slog.NewTextHandler(cmd.ErrOrStderr(), nil))
+			limitMemory(logger)
 
 			if dev && config.HTTPAddr == "" && config.HTTPSAddr == "" {
 				config.HTTPAddr = devHTTPAddr

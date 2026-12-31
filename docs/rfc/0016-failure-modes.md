@@ -73,7 +73,7 @@ flowchart LR
 | A list contains a name that breaks the network, such as a major domain | Sites unreachable | A user report | Allowlist, lookup page, disabling the list |
 | The process stops during a compile | Temporary files left behind | Startup | Compile into new files and swap by rename. Clean up at start |
 | The compiled file is damaged | Wrong lookups | Checksums on every section, checked on open, and on every bucket, checked on read | Rebuild from the stored lists |
-| Compiling needs more memory than is available | Pressure on DNS | `sys.memory` | Compile partition by partition, with a limit on the size of a partition, on one goroutine that yields to queries |
+| Compiling needs more memory than is available | Pressure on DNS | `sys.memory` | Sort in a buffer of fixed size, with a temporary file for the rest, on one goroutine |
 
 ### Storage and resources
 

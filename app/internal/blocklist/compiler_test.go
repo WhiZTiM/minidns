@@ -194,18 +194,18 @@ func TestCompileIsTheSameWithAnyBuffer(t *testing.T) {
 		sources = append(sources, textSource(subscription, list.String()))
 	}
 
-	inMemory, result := compileForTest(t, sources, CompileOptions{})
+	inMemory, result := compileForTest(t, sources, CompileOptions{BufferSize: 32 << 20})
 	if result.SpillSize != 0 {
-		t.Errorf("wrote %d temporary bytes with the default buffer", result.SpillSize)
+		t.Errorf("wrote %d temporary bytes with a large buffer", result.SpillSize)
 	}
 	if got := decodeCompiled(t, inMemory); !maps.EqualFunc(got, want, slices.Equal[[]uint16]) {
 		t.Error("the compiled names differ from the lists")
 	}
 
 	tempDir := t.TempDir()
-	spilled, result := compileForTest(t, sources, CompileOptions{BufferSize: 1, TempDir: tempDir})
+	spilled, result := compileForTest(t, sources, CompileOptions{TempDir: tempDir})
 	if result.SpillSize == 0 {
-		t.Error("the smallest buffer did not need a temporary file")
+		t.Error("the default buffer did not need a temporary file")
 	}
 	if !bytes.Equal(spilled, inMemory) {
 		t.Error("the file depends on the buffer size")
