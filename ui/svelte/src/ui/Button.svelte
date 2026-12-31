@@ -1,0 +1,139 @@
+<script lang="ts" module>
+  import type { Snippet } from 'svelte'
+  import type { HTMLButtonAttributes } from 'svelte/elements'
+  import type { IconName } from './Icon.svelte'
+
+  type ButtonProps = {
+    // A string is the reason, shown beside the button.
+    disabled?: boolean | string
+  } & ({ look?: 'plain' | 'primary' | 'borderless'; href?: string } | { look: 'link'; href?: undefined }) &
+    ({ children: Snippet; icon?: IconName } | { children?: undefined; icon: IconName; 'aria-label': string }) &
+    Omit<HTMLButtonAttributes, 'disabled' | 'class' | 'style' | 'children'>
+</script>
+
+<script lang="ts">
+  import Icon from './Icon.svelte'
+
+  let { look = 'plain', icon, href, disabled, onclick, children, ...attributes }: ButtonProps = $props()
+
+  const id = $props.id()
+  const isLink = $derived(href !== undefined)
+  const reason = $derived(typeof disabled === 'string' ? disabled : undefined)
+
+  // A disabled button keeps the focus and can be read, so it is not disabled for the browser.
+  function click(event: MouseEvent & { currentTarget: HTMLButtonElement }) {
+    if (disabled) event.preventDefault()
+    else onclick?.(event)
+  }
+</script>
+
+<!-- One element in every state, or it would lose the focus when the state changes. -->
+<svelte:element
+  this={isLink ? 'a' : 'button'}
+  type={isLink ? undefined : 'button'}
+  aria-describedby={reason && id}
+  {...attributes}
+  href={disabled ? undefined : href}
+  role={isLink && disabled ? 'link' : attributes.role}
+  tabindex={isLink && disabled ? 0 : attributes.tabindex}
+  aria-disabled={disabled ? 'true' : undefined}
+  class={['button', look, { square: !children }]}
+  onclick={click}
+>
+  {#if icon}<Icon name={icon} />{/if}{@render children?.()}
+</svelte:element>
+{#if reason}<span {id} class="small secondary">{reason}</span>{/if}
+
+<style>
+  .button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    max-width: 100%;
+    height: var(--control-height);
+    padding: 0 12px;
+    border: 1px solid var(--line-control);
+    border-radius: var(--radius-control);
+    background: transparent;
+    color: var(--text);
+    font: 500 var(--type-control) var(--font-text);
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .primary {
+    border-color: var(--text);
+    background: var(--text);
+    color: var(--page);
+    font-weight: 600;
+  }
+
+  .borderless {
+    gap: 8px;
+    padding: 0 10px;
+    border: 0;
+    font-weight: 400;
+  }
+
+  .square {
+    flex: none;
+    width: var(--control-height);
+    padding: 0;
+  }
+
+  .link {
+    position: relative;
+    height: auto;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-small);
+    font: inherit;
+    text-decoration: underline 1px var(--line-control);
+    text-underline-offset: 3px;
+  }
+
+  /* A phone keeps the hover after a tap, so only a pointer that can hover gets it. */
+  @media (hover: hover) {
+    .plain:hover,
+    .borderless:hover {
+      background: var(--hover);
+    }
+
+    .primary:hover {
+      opacity: 0.86;
+    }
+
+    .link:hover {
+      text-decoration: underline 2px var(--text);
+    }
+  }
+
+  .plain:active,
+  .borderless:active {
+    background: var(--line-strong);
+  }
+
+  .primary:active {
+    opacity: 0.72;
+  }
+
+  .button[aria-disabled] {
+    border-color: var(--line-strong);
+    background: transparent;
+    color: var(--text-caption);
+    opacity: 1;
+    text-decoration: none;
+    cursor: not-allowed;
+  }
+
+  /* On a phone a link keeps its size and takes taps on a height of 44 px. */
+  @media (width < 768px) {
+    .link::after {
+      content: '';
+      position: absolute;
+      inset: calc(50% - 22px) 0;
+    }
+  }
+</style>

@@ -3,7 +3,7 @@
 export type Range = '24h' | '7d'
 export type NodeName = 'all' | 'pi-1' | 'pi-2'
 
-export interface Bucket {
+interface Bucket {
   time: string
   answered: number
   blocked: number
@@ -48,11 +48,6 @@ export const nodes: ClusterNode[] = [
   { name: 'nas-1', role: 'Standby', queries: null },
 ]
 
-export const problems = [
-  { id: 'node', severity: 'major', text: 'nas-1 unreachable for 4 minutes' },
-  { id: 'list', severity: 'minor', text: 'List "Trackers" is 9 days old' },
-] as const
-
 export const clients: Client[] = [
   { name: 'Living room TV', address: '192.0.2.70', queries: 12870 },
   { name: 'Unnamed device', address: '192.0.2.21', queries: 9431 },
@@ -80,8 +75,9 @@ export function getDashboard(node: NodeName, range: Range): Dashboard {
     const wave = 0.55 + 0.45 * Math.sin((i / 48) * 2 * Math.PI + 1.2) + 0.12 * Math.sin(i * 1.9)
     const total = Math.max(120, 1004 * wave * 1.8)
     const minutes = 14 * 60 + i * 30
+    const clock = `${String(Math.floor(minutes / 60) % 24).padStart(2, '0')}:${i % 2 ? '30' : '00'}`
     return {
-      time: range === '24h' ? `${String(Math.floor(minutes / 60) % 24).padStart(2, '0')}:${i % 2 ? '30' : '00'}` : `Day ${Math.floor(i / 7) + 1}`,
+      time: range === '24h' ? clock : `Day ${Math.floor(i / 7) + 1}`,
       answered: scale(total * 0.81),
       blocked: scale(total * 0.19),
     }

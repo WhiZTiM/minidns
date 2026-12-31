@@ -7,10 +7,13 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings"
+    "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
+    "test": "playwright test --project=chromium --project=webkit",
+    "test:firefox": "playwright test --project=firefox"
   },
   "devDependencies": {
     "@internationalized/date": "^3.12.4",
+    "@playwright/test": "^1.66.1",
     "@sveltejs/vite-plugin-svelte": "^7.4.0",
     "@types/node": "^26.6.12",
     "bits-ui": "^2.24.4",

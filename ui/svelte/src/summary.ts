@@ -1,7 +1,6 @@
 import { formatMinutes, formatNames, formatTime } from './format'
 import { getNodes, minutesSinceAnswer, user, type MockState } from './mockRedesign'
-
-export type MarkKind = 'ok' | 'warn' | 'bad'
+import type { MarkKind } from './ui/Mark.svelte'
 
 export interface Summary {
   mark: MarkKind
@@ -26,10 +25,11 @@ export function getSummary(state: MockState, pause: { until: number | null } | n
   if (state === 'degraded') {
     const { answering, missing } = getNodeNames(state)
     const names = formatNames(missing)
+    const minutes = formatMinutes(minutesSinceAnswer['nas-1'])
     return {
       mark: 'warn',
       verdict: 'DNS is answering. One node is not.',
-      sentence: `${formatNames(answering)} are answering queries. ${names} has not answered for ${formatMinutes(minutesSinceAnswer['nas-1'])}.`,
+      sentence: `${formatNames(answering)} are answering queries. ${names} has not answered for ${minutes}.`,
       status: `Degraded: ${names} unreachable`,
       shortStatus: 'Degraded',
     }

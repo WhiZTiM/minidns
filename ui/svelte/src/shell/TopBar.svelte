@@ -1,0 +1,88 @@
+<script lang="ts">
+  import { user, type MockState } from '../mockRedesign'
+  import type { Summary } from '../summary'
+  import { getOtherTheme, switchTheme } from '../theme.svelte'
+  import Button from '../ui/Button.svelte'
+  import Icon from '../ui/Icon.svelte'
+  import { isPhone } from '../ui/isPhone'
+  import Mark from '../ui/Mark.svelte'
+  import PhoneMenu from './PhoneMenu.svelte'
+  import Search from './Search.svelte'
+
+  let { state, summary }: { state: MockState; summary: Summary } = $props()
+
+  const otherTheme = $derived(getOtherTheme())
+</script>
+
+<header>
+  {#if isPhone.current}
+    <PhoneMenu {state} />
+    <span class="wordmark">minidns.</span>
+  {:else}
+    <div class="search"><Search placeholder="Check a name, or find a client or group" /></div>
+  {/if}
+  <div class="controls">
+    <Button look="borderless">
+      <Mark kind={summary.mark} />
+      {isPhone.current ? summary.shortStatus : summary.status}
+      <Icon name="chevron" size={14} />
+    </Button>
+    {#if !isPhone.current}
+      <Button
+        look="borderless"
+        icon={otherTheme === 'dark' ? 'moon' : 'sun'}
+        aria-label="Switch to the {otherTheme} theme"
+        onclick={switchTheme}
+      />
+      <Button look="borderless">
+        {user.name}<span class="caption">{user.role}</span><Icon name="chevron" size={14} />
+      </Button>
+    {/if}
+  </div>
+</header>
+
+<style>
+  header {
+    display: flex;
+    /* Large text needs a second line. */
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    /* The line at the bottom edge comes on top of the height. */
+    box-sizing: content-box;
+    min-height: 3.25rem;
+    padding: 0 20px 0 32px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .search {
+    flex: 1 1 80px;
+    min-width: 0;
+    max-width: 360px;
+  }
+
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-left: auto;
+  }
+
+  /* Quieter than the buttons of a page, also on a phone. */
+  .controls > :global(button) {
+    font-size: 0.875rem;
+  }
+
+  .wordmark {
+    font: 700 var(--type-section-title) var(--font-names);
+    letter-spacing: -0.01em;
+  }
+
+  @media (width < 768px) {
+    header {
+      gap: 4px;
+      padding: 0 8px 0 4px;
+    }
+  }
+</style>

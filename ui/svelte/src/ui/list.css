@@ -1,0 +1,59 @@
+/* The open list of Menu, Select and Combobox. */
+
+.list {
+  /* Bits UI copies it to the element that it places. */
+  z-index: var(--layer-list);
+  max-width: calc(100vw - 32px);
+  max-height: min(400px, var(--bits-floating-available-height));
+  padding: 4px;
+  overflow-y: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-surface);
+  outline: 0;
+  background: var(--overlay);
+}
+
+.list-heading {
+  padding: 6px 8px 2px;
+  color: var(--text-caption);
+  font: 600 var(--type-caption) var(--font-text);
+}
+
+.list-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--list-row-height);
+  padding: 6px 8px;
+  border-radius: var(--radius-small);
+  outline: 0;
+  color: var(--text);
+  font: 400 var(--type-body) var(--font-text);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  user-select: none;
+}
+
+.list-item[data-highlighted] {
+  background: var(--hover);
+}
+
+@media (forced-colors: active) {
+  .list-item[data-highlighted] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
+.list-item[aria-disabled='true'] {
+  color: var(--text-caption);
+  cursor: default;
+}
+
+.list-detail {
+  margin-left: auto;
+  color: var(--text-secondary);
+  font: 400 var(--type-small) var(--font-text);
+  text-align: right;
+}

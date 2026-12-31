@@ -1,0 +1,250 @@
+/* The look of plain HTML, and the few classes that a page may use. */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text);
+  font: 400 var(--type-body) var(--font-text);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+p,
+ol,
+ul,
+dl,
+dd {
+  margin: 0;
+  padding: 0;
+}
+
+ol,
+ul {
+  list-style: none;
+}
+
+h1,
+h2,
+h3 {
+  font: inherit;
+  font-weight: 600;
+}
+
+strong {
+  font-weight: 600;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+a {
+  color: var(--text);
+  text-decoration: underline 1px var(--line-control);
+  text-underline-offset: 3px;
+}
+
+a:hover {
+  text-decoration: underline 2px var(--text);
+}
+
+/* A name or a number that leads to its detail. */
+a.quiet {
+  text-decoration: none;
+}
+
+a.quiet:hover {
+  text-decoration: underline 1px;
+}
+
+code {
+  font-family: var(--font-names);
+  font-size: 0.93em;
+  /* Or the other typeface would make the line higher. */
+  line-height: 1;
+  overflow-wrap: anywhere;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-small);
+}
+
+/* Text */
+
+.small {
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+}
+
+.secondary {
+  color: var(--text-secondary);
+}
+
+.caption {
+  color: var(--text-caption);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The sections of a page. */
+
+main {
+  display: flex;
+  flex-direction: column;
+  gap: 48px;
+  min-width: 0;
+  max-width: 1264px;
+  padding: 32px 32px 64px;
+}
+
+@media (width < 768px) {
+  main {
+    gap: 32px;
+    padding: 24px 16px 32px;
+  }
+}
+
+/* Space between things. The parts of a section, things that work together, lines of one thing, and buttons. */
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.related {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.lines {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Buttons that share the whole width on a phone. The button of a menu or a select keeps its own. */
+
+.wide-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (width < 768px) {
+  .wide-buttons > :is(a, button):not([aria-haspopup]) {
+    flex: 1 1 0;
+  }
+}
+
+/* Fields side by side with a button after them. The button stands beside the inputs, under the height of a label. */
+
+.field-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.field-row > * {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.field-row > :is(a, button) {
+  flex: none;
+  margin-top: calc(1.125rem + 6px);
+}
+
+/* A main column and a narrow one beside it. */
+
+.columns {
+  display: grid;
+  gap: 32px 48px;
+  align-items: start;
+}
+
+.columns > * {
+  min-width: 0;
+}
+
+@media (width >= 1120px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr) 320px;
+  }
+}
+
+/* A list with a line under each row. */
+
+.rows {
+  border-top: 1px solid var(--line-strong);
+}
+
+.rows > li {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+/* Label and value pairs: <dl class="facts"> with a <div> around each pair. */
+
+.facts {
+  border-top: 1px solid var(--line-strong);
+}
+
+.facts > div {
+  display: flex;
+  gap: 16px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.facts dt {
+  flex: 0 0 132px;
+  color: var(--text-secondary);
+}
+
+.facts dd {
+  min-width: 0;
+}
+
+/* Words that only one layout needs. */
+
+@media (width < 768px) {
+  .only-wide {
+    display: none;
+  }
+}
+
+@media (width >= 768px) {
+  .only-phone {
+    display: none;
+  }
+}

@@ -1,0 +1,82 @@
+<!-- Why a query got its answer, and the form that changes it. The dashboard and the query log use it. -->
+<script lang="ts">
+  import { pages } from '../pageLinks'
+  import Button from '../ui/Button.svelte'
+  import Disclosure from '../ui/Disclosure.svelte'
+  import Drawer from '../ui/Drawer.svelte'
+  import Section from '../ui/Section.svelte'
+  import type { Save } from '../ui/types'
+  import Verdict from '../ui/Verdict.svelte'
+  import AllowOrBlockForm from './AllowOrBlockForm.svelte'
+  import { getDecidingStep, summarize, type ExplainedQuery } from './queries'
+  import QuerySteps from './QuerySteps.svelte'
+
+  interface Props {
+    // After a decision, what minidns does now.
+    query: ExplainedQuery
+    // Where and when it was asked: "at 13:58:07 on pi-1".
+    asked: string
+    groups: { id: string; name: string }[]
+    save?: Save
+    onDecide: (choice: { name: string; coversSubdomains: boolean; groupId?: string }) => void
+    onClose: () => void
+  }
+  let { query, asked, groups, save, onDecide, onClose }: Props = $props()
+
+  const storageKey = 'query-steps'
+
+  let areStepsOpen = $state(localStorage.getItem(storageKey) === 'open')
+  let answer: HTMLElement
+
+  const summary = $derived(summarize(query))
+  const isDecided = $derived(save?.kind === 'saved')
+  const decision = $derived(summary.kind === 'blocked' ? 'allow' : 'block')
+
+  $effect(() => localStorage.setItem(storageKey, areStepsOpen ? 'open' : 'closed'))
+
+  // The form with the button that was pressed is gone then.
+  $effect(() => {
+    if (isDecided) answer.focus()
+  })
+</script>
+
+<Drawer kicker="Why?" title={query.name} isName {onClose}>
+  <div tabindex="-1" bind:this={answer}>
+    {#if isDecided}
+      <Verdict kind="ok" title={query.byHand?.decision === 'block' ? 'Blocked now.' : 'Allowed now.'}>
+        A device may remember the old answer for up to a minute.
+      </Verdict>
+    {:else}
+      <Verdict kind={summary.kind} title={summary.title}>{summary.sentence}</Verdict>
+    {/if}
+  </div>
+  <Disclosure
+    title={isDecided ? 'What minidns does now' : 'How minidns decided'}
+    summary="Step {getDecidingStep(query)} of 5"
+    bind:isOpen={areStepsOpen}
+  >
+    <QuerySteps {query} />
+  </Disclosure>
+  {#if !isDecided && query.decidedBy !== 'local name'}
+    <Section title={decision === 'allow' ? 'Allow this name' : 'Block this name'}>
+      <AllowOrBlockForm {decision} name={query.name} {groups} {save} {onDecide} />
+    </Section>
+  {/if}
+  <div class="end related">
+    <p class="small secondary">
+      {#if isDecided}
+        Changed your mind? Remove the name under <a href={pages.allowedNames}>Allowed and blocked</a>.
+      {:else}
+        This is what happened {asked}. The settings may have changed since.
+      {/if}
+    </p>
+    <div class="wide-buttons"><Button href={pages.lookup}>Check what happens now</Button></div>
+  </div>
+</Drawer>
+
+<style>
+  .end {
+    margin-top: auto;
+    text-wrap: pretty;
+  }
+</style>

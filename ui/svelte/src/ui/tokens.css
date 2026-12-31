@@ -1,0 +1,79 @@
+/* The colours, type and sizes of the design. A component uses these and has no colour of its own. */
+
+:root {
+  color-scheme: light dark;
+
+  --page: light-dark(#fbfbf9, #151716);
+  --sidebar: light-dark(#f1f1ed, #101211);
+  --panel: light-dark(#f1f1ed, #1f2221);
+  --overlay: light-dark(#ffffff, #1f2221);
+  /* What the pointer is on, the current entry, and placeholders. */
+  --hover: light-dark(#e6e6e0, #2a2e2c);
+
+  --line: light-dark(#ddddd7, #2e3230);
+  /* The first line of a list, the edge of an overlay, and a pressed button. */
+  --line-strong: light-dark(#c2c2bb, #454a47);
+  --line-control: light-dark(#85857f, #7a7f7c);
+
+  --text: light-dark(#1b1d1c, #eceeec);
+  --text-secondary: light-dark(#4f5351, #b7bbb8);
+  --text-caption: light-dark(#686c69, #959a97);
+
+  --mark-ok: light-dark(#1b7f47, #4fc381);
+  --mark-warn: light-dark(#b26200, #e8a83c);
+  --mark-bad: light-dark(#c5321d, #ff8370);
+  --mark-blocked: light-dark(#3b48c4, #96a0ff);
+  --focus: var(--mark-blocked);
+
+  --bar-cache: light-dark(#454a48, #c2c6c3);
+  --bar-upstream: light-dark(#8b908d, #6c726f);
+  --bar-answered: light-dark(#5f6462, #7f8582);
+
+  --scrim: light-dark(rgb(27 29 28 / 32%), rgb(0 0 0 / 56%));
+
+  --font-text: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-names: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+
+  /* Size and line height, for the font property: font: 600 var(--type-title) var(--font-text). */
+  --type-page-verdict: 1.625rem / 2rem;
+  --type-page-title: 1.375rem / 1.75rem;
+  --type-verdict: 1.25rem / 1.625rem;
+  --type-overlay-title: 1.125rem / 1.625rem;
+  --type-section-title: 0.9375rem / 1.25rem;
+  --type-sentence: 0.9375rem / 1.375rem;
+  --type-body: 0.875rem / 1.25rem;
+  --type-control: 0.875rem / 1.25rem;
+  --type-small: 0.8125rem / 1.125rem;
+  --type-caption: 0.75rem / 1rem;
+
+  /* What holds text grows with it, so it is in rem. */
+  --control-height: 2.25rem;
+  --list-row-height: 2rem;
+  --sidebar-width: 208px;
+
+  --radius-surface: 8px;
+  --radius-control: 6px;
+  --radius-small: 4px;
+
+  --layer-toast: 5;
+  --layer-modal: 10;
+  --layer-list: 20;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+@media (width < 768px) {
+  :root {
+    /* A phone zooms in on a field with smaller text. */
+    --type-control: 1rem / 1.25rem;
+    --type-page-verdict: 1.375rem / 1.75rem;
+    --control-height: 2.75rem;
+    --list-row-height: 2.75rem;
+  }
+}
