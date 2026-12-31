@@ -64,9 +64,8 @@
 {/snippet}
 {#snippet change({ name }: ClusterNode)}
   {#if setting.nodeValues?.[name] !== undefined}
-    <Button look="link" aria-label="Use {describeValue(getValue(setting), setting)} on {name}" onclick={() => remove(name)}>
-      Use {describeValue(getValue(setting), setting)}
-    </Button>
+    {const text = $derived(`Use ${describeValue(getValue(setting), setting)}`)}
+    <Button look="link" aria-label="{text} on {name}" onclick={() => remove(name)}>{text}</Button>
   {:else if name !== editedNode}
     <Button look="link" aria-label="Set for this node, {name}" onclick={() => edit(name)}>Set for this node</Button>
   {/if}

@@ -53,7 +53,7 @@ export async function addUser({ name, role, password }: { name: string; role: Ro
   const fields: Record<string, string> = {}
   if (!name) fields.name = 'Type a name.'
   else if (users.some((user) => user.name === name)) fields.name = 'This user exists already.'
-  if (password.length < 8) fields.password = 'Use at least 8 characters.'
+  if (password.length < 12) fields.password = 'Use at least 12 characters.'
   refuse(fields)
   users = [...users, { name, role }]
 }
@@ -61,7 +61,7 @@ export async function addUser({ name, role, password }: { name: string; role: Ro
 // The password is left out if it stays as it is.
 export async function saveUser(name: string, { role, password }: { role: Role; password?: string }) {
   await confirmWrite()
-  if (password !== undefined && password.length < 8) refuse({ password: 'Use at least 8 characters.' })
+  if (password !== undefined && password.length < 12) refuse({ password: 'Use at least 12 characters.' })
   users = users.map((user) => (user.name === name ? { ...user, role } : user))
 }
 
@@ -75,7 +75,7 @@ export async function changePassword(current: string, next: string) {
   await confirmWrite()
   const fields: Record<string, string> = {}
   if (!current) fields.current = 'Type the password that you use now.'
-  if (next.length < 8) fields.next = 'Use at least 8 characters.'
+  if (next.length < 12) fields.next = 'Use at least 12 characters.'
   refuse(fields)
 }
 

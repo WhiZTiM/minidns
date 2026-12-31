@@ -156,9 +156,7 @@ function checkValue(key: string, value: string) {
   const { options, builtIn, example } = settings.find((setting) => setting.key === key)!
   if (options || value === builtIn) return
   const form = /\ds$/.test(builtIn) ? /^\d+(ms|s|m)$/ : /^\d+(KB|MB|GB)$/
-  if (!form.test(value)) throw new ApiError('validation_failed', 'Not saved.', { value: `Type ${lowerFirst(example!)}` })
-}
-
-function lowerFirst(text: string) {
-  return text[0].toLowerCase() + text.slice(1)
+  if (form.test(value)) return
+  const hint = `Type ${example![0].toLowerCase()}${example!.slice(1)}`
+  throw new ApiError('validation_failed', 'Not saved.', { value: hint })
 }

@@ -47,7 +47,7 @@
       label="New password"
       type="password"
       autocomplete="new-password"
-      hint="At least 8 characters."
+      hint="At least 12 characters."
       bind:value={form.values.next}
       error={form.errors.next}
     />

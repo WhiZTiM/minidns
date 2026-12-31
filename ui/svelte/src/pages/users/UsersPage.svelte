@@ -64,7 +64,7 @@
 {/snippet}
 {#snippet role(user: User)}
   {const { text, short } = $derived(findRole(user.role))}
-  {text} <span class="secondary">{short}</span>
+  {text}: <span class="secondary">{short}</span>
 {/snippet}
 {#snippet lastSignIn(user: User)}
   {#if user.lastSignIn}{formatAge(user.lastSignIn)}{:else}<span class="secondary">Never</span>{/if}

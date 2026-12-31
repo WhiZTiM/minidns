@@ -34,7 +34,7 @@
       label="Password"
       type="password"
       autocomplete="new-password"
-      hint="At least 8 characters. They can change it after they sign in."
+      hint="At least 12 characters. They can change it after they sign in."
       bind:value={form.values.password}
       error={form.errors.password}
     />

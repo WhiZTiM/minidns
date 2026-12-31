@@ -8,7 +8,8 @@
   import TextField from '../../ui/TextField.svelte'
   import { closeSetting, openSetting } from './openSetting'
   import SettingBelow from './SettingBelow.svelte'
-  import { describeSource, getValue } from './values'
+  import Source from './Source.svelte'
+  import { getValue } from './values'
 
   let { settings, onSaved }: { settings: Setting[]; onSaved: () => Promise<void> } = $props()
 
@@ -19,7 +20,7 @@
   const openKey = $derived(route.query.get('edit') ?? route.query.get('nodes'))
   const found = $derived(settings.filter(({ key }) => key.includes(searched.trim().toLowerCase())))
 
-  const nodeColumn: Column<Setting> = { title: 'Different on a node', cell: onNodes, width: 22, phone: 'third' }
+  const nodeColumn: Column<Setting> = { title: 'Different on a node', cell: onNodes, width: 22, phone: 'more' }
   const columns: Column<Setting>[] = $derived([
     { title: 'Key', kind: 'name', text: ({ key }) => key, width: 32, phone: 'title' },
     { title: 'Value', kind: 'name', text: getValue, width: 16, phone: 'title-end' },
@@ -30,13 +31,14 @@
 </script>
 
 {#snippet source(setting: Setting)}
-  <span class={{ secondary: setting.value === undefined }}>{describeSource(setting, isAlone)}</span>
+  <Source {setting} {isAlone} />
 {/snippet}
 {#snippet onNodes({ key, nodeValues = {} }: Setting)}
   {#each Object.entries(nodeValues) as [node, value] (node)}
     <Button look="link" aria-label="{key} on {node}" onclick={() => openSetting('nodes', key)}>
       {node}: {value}
     </Button>
+  {:else}<span class="only-phone">None</span>
   {/each}
 {/snippet}
 {#snippet edit({ key, isReadOnly }: Setting)}

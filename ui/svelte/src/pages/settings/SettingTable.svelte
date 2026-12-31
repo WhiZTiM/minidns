@@ -6,8 +6,9 @@
   import Table, { type Column } from '../../ui/Table.svelte'
   import { closeSetting, openSetting } from './openSetting'
   import SettingBelow from './SettingBelow.svelte'
+  import Source from './Source.svelte'
   import Value from './Value.svelte'
-  import { describeSource, describeValue, getValue } from './values'
+  import { describeNodes, getValue } from './values'
 
   let { settings, onSaved }: { settings: Setting[]; onSaved: () => Promise<void> } = $props()
 
@@ -20,7 +21,7 @@
     groupNames.map((title) => ({ title, rows: settings.filter((setting) => setting.common?.group === title) })),
   )
 
-  const nodeColumn: Column<Setting> = { title: 'On the nodes', cell: onNodes, width: 19, phone: 'third' }
+  const nodeColumn: Column<Setting> = { title: 'On the nodes', cell: onNodes, width: 19, phone: 'more' }
   const columns: Column<Setting>[] = $derived([
     { title: 'Setting', cell: title, width: 28, phone: 'title' },
     { title: 'Value', cell: value, width: 18, phone: 'title-end' },
@@ -29,13 +30,6 @@
     ...(isAlone ? [] : [nodeColumn]),
     { title: 'Change', kind: 'action', cell: edit, width: 6 },
   ])
-
-  function describeNodes(setting: Setting) {
-    const values = Object.entries(setting.nodeValues ?? {})
-    if (values.length === 0) return 'Same on all nodes'
-    if (values.length > 1) return `${values.length} nodes differ`
-    return `${values[0][0]} uses ${describeValue(values[0][1], setting)}`
-  }
 </script>
 
 {#snippet title({ key, common }: Setting)}
@@ -43,18 +37,19 @@
 {/snippet}
 {#snippet value(setting: Setting)}<Value {setting} value={getValue(setting)} />{/snippet}
 {#snippet source(setting: Setting)}
-  <span class={{ secondary: setting.value === undefined }}>{describeSource(setting, isAlone)}</span>
+  <Source {setting} {isAlone} />
 {/snippet}
 {#snippet otherwise(setting: Setting)}
-  {#if setting.value !== undefined}<Value {setting} value={setting.builtIn} />{/if}
+  {#if setting.value !== undefined}<Value {setting} value={setting.builtIn} />
+  {:else}<span class="only-phone">The same</span>{/if}
 {/snippet}
 {#snippet onNodes(setting: Setting)}
   {#if setting.nodeValues}
     {const text = $derived(describeNodes(setting))}
-    {#if Object.keys(setting.nodeValues).length === 0}<span class="secondary">{text}</span>
+    {#if !text}<span class="secondary">Same on all nodes</span>
     {:else if route.query.get('nodes') === setting.key}{text}
     {:else}<Button look="link" onclick={() => openSetting('nodes', setting.key)}>{text}</Button>{/if}
-  {/if}
+  {:else}<span class="only-phone">Always the same</span>{/if}
 {/snippet}
 {#snippet edit({ key, common }: Setting)}
   {#if key !== openKey}

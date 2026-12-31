@@ -24,3 +24,11 @@ export function describeSource({ value, isReadOnly }: Setting, isAlone: boolean)
   if (value === undefined) return 'Built in'
   return isAlone ? 'Set here' : 'Set for all nodes'
 }
+
+// describeNodes says how many nodes have a value of their own: "pi-2 uses 16MB". Undefined if none has.
+export function describeNodes(setting: Setting) {
+  const values = Object.entries(setting.nodeValues ?? {})
+  if (values.length === 0) return undefined
+  if (values.length > 1) return `${values.length} nodes differ`
+  return `${values[0][0]} uses ${describeValue(values[0][1], setting)}`
+}

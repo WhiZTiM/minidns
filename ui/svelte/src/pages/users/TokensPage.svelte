@@ -28,10 +28,14 @@
   const columns: Column<Token>[] = [
     { title: 'Token', text: ({ name }) => name, width: 26, phone: 'title' },
     { title: 'Acts as', cell: actsAs, width: 30, phone: 'second' },
-    { title: 'Expires', text: ({ expiresAt }) => (expiresAt ? day.format(expiresAt) : 'Never'), width: 18, phone: 'more' },
+    { title: 'Expires', text: describeExpiry, width: 18, phone: 'more' },
     { title: 'Last used', cell: lastUsed, phone: 'title-end' },
     { title: 'Revoke', kind: 'action', cell: revoke, width: 9 },
   ]
+
+  function describeExpiry({ expiresAt }: Token) {
+    return expiresAt ? day.format(expiresAt) : 'Never'
+  }
 
   function close() {
     closeTo('/settings/tokens')
@@ -43,9 +47,9 @@
     await loaded.reload()
   }
 
-  async function finishRevoking(name: string) {
+  async function finishRevoking() {
     await loaded.reload()
-    showToast({ text: `Revoked the token for ${name}.` })
+    showToast({ text: 'Revoked the token.' })
   }
 </script>
 
@@ -102,7 +106,7 @@
     title="Revoke the token for {name}?"
     actionText="Revoke token"
     onDelete={() => revokeToken(id)}
-    onDeleted={() => finishRevoking(name)}
+    onDeleted={finishRevoking}
     onCancel={() => (revoked = undefined)}
   >
     <p>What uses it can no longer reach minidns. This cannot be undone, but you can make a new token.</p>
