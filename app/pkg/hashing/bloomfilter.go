@@ -69,7 +69,12 @@ func parseBloomSeed(seed []byte) ([16]byte, error) {
 
 // Add adds name to the filter.
 func (f *BloomFilter) Add(name string) {
-	pos, step, mask := f.probeSequence(name)
+	f.AddHash(SipHash24(f.seed, name))
+}
+
+// AddHash adds the name whose SipHash24 under the filter's seed is hash.
+func (f *BloomFilter) AddHash(hash uint64) {
+	pos, step, mask := f.probeSequence(hash)
 	for range bloomProbes {
 		p := pos & mask
 		f.bits[p>>3] |= 1 << (p & 7)
@@ -79,7 +84,12 @@ func (f *BloomFilter) Add(name string) {
 
 // Test reports whether name was possibly added. False means that it certainly was not.
 func (f *BloomFilter) Test(name string) bool {
-	pos, step, mask := f.probeSequence(name)
+	return f.TestHash(SipHash24(f.seed, name))
+}
+
+// TestHash is Test for the name whose SipHash24 under the filter's seed is hash.
+func (f *BloomFilter) TestHash(hash uint64) bool {
+	pos, step, mask := f.probeSequence(hash)
 	for range bloomProbes {
 		p := pos & mask
 		if f.bits[p>>3]&(1<<(p&7)) == 0 {
@@ -96,10 +106,9 @@ func (f *BloomFilter) Bytes() []byte {
 	return f.bits
 }
 
-// probeSequence returns the first bit position for name, the distance between positions, and the
+// probeSequence returns the first bit position for hash, the distance between positions, and the
 // mask that keeps them inside the filter. The step is odd, so the positions never repeat.
-func (f *BloomFilter) probeSequence(name string) (pos, step, mask uint32) {
-	hash := SipHash24(f.seed, name)
+func (f *BloomFilter) probeSequence(hash uint64) (pos, step, mask uint32) {
 	// For the largest filter the size in bits wraps to 0, and the mask is still right.
 	return uint32(hash), uint32(hash>>32) | 1, uint32(len(f.bits))*8 - 1
 }
