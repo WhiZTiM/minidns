@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	_ "embed"
 	"encoding/hex"
+	"fmt"
 	"io"
 	"net/http"
 	"strconv"
@@ -27,20 +28,17 @@ func hashDescription() string {
 
 // NewDescriptionHandler returns the handler for GET /api/v1/openapi.json. It answers without signing in, because the
 // description holds nothing secret.
-func NewDescriptionHandler() http.Handler {
-	return http.HandlerFunc(serveDescription)
-}
+func NewDescriptionHandler() Handler { return serveDescription }
 
 // serveDescription writes the OpenAPI description of the API. For the few clients that do not accept gzip it is
 // unpacked each time, instead of being kept in memory.
-func serveDescription(w http.ResponseWriter, req *http.Request) {
+func serveDescription(w http.ResponseWriter, req *http.Request) error {
 	body, etag := descriptionGzip, `"`+descriptionVersion+`-gzip"`
 	isGzip := acceptsGzip(req.Header.Values("Accept-Encoding"))
 	if !isGzip {
 		var err error
 		if body, err = unpackDescription(); err != nil {
-			writeDescriptionError(w)
-			return
+			return fmt.Errorf("unpack the description of the API: %w", err)
 		}
 		etag = `"` + descriptionVersion + `"`
 	}
@@ -56,16 +54,7 @@ func serveDescription(w http.ResponseWriter, req *http.Request) {
 	}
 	// It also answers HEAD, If-None-Match and Range.
 	http.ServeContent(w, req, "", time.Time{}, bytes.NewReader(body))
-}
-
-// writeDescriptionError has the envelope of RFC 0008, but the RFC has no code for a fault of the server, and the names
-// of the nodes are not known here.
-func writeDescriptionError(w http.ResponseWriter) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusInternalServerError)
-	// Too late to tell the client if this fails.
-	_, _ = io.WriteString(w, `{"c":{"p":"","s":""},"error":{"code":"internal_error",`+
-		`"message":"The description of the API is damaged.","retryable":false,"details":{}}}`)
+	return nil
 }
 
 func unpackDescription() ([]byte, error) {

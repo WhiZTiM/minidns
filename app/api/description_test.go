@@ -9,13 +9,17 @@ import (
 	"net/http/httptest"
 	"os"
 	"testing"
+
+	"github.com/WhiZTiM/minidns/app/api/models"
 )
 
 func getDescription(method string, header http.Header) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(method, "/api/v1/openapi.json", nil)
 	req.Header = header
 	recorder := httptest.NewRecorder()
-	NewDescriptionHandler().ServeHTTP(recorder, req)
+	if err := NewDescriptionHandler()(recorder, req); err != nil {
+		http.Error(recorder, err.Error(), http.StatusInternalServerError)
+	}
 	return recorder
 }
 
@@ -34,11 +38,13 @@ func TestEmbeddedDescriptionIsUpToDate(t *testing.T) {
 }
 
 func TestDescriptionError(t *testing.T) {
-	recorder := httptest.NewRecorder()
-	writeDescriptionError(recorder)
-	if recorder.Code != http.StatusInternalServerError || !json.Valid(recorder.Body.Bytes()) {
-		t.Errorf("status %d with body %s", recorder.Code, recorder.Body)
-	}
+	intact := descriptionGzip
+	t.Cleanup(func() { descriptionGzip = intact })
+	descriptionGzip = []byte("damaged")
+
+	route := Route{Method: "GET", Path: "/openapi.json", Handler: NewDescriptionHandler(), IsPublic: true}
+	recorder := send(newTestAPI(t).NewHandler([]Route{route}), newTestRequest("GET", "/openapi.json", ""))
+	checkError(t, recorder, http.StatusInternalServerError, models.CodeInternalError)
 }
 
 func TestServeDescription(t *testing.T) {

@@ -5,7 +5,8 @@ The minidns server, written in Go. This directory is the root of the Go module.
 Intended structure, created as it is needed:
 
 - `cmd/minidns/`: the main package. Keep it thin: flags, config loading, wiring.
-- `api/`: the HTTP API and its description.
+- `api/`: the HTTP API and its description. `api/models/` has its JSON types, without HTTP.
+- `router/`: which handler answers each path, with the table of the API's routes.
 - `internal/`: everything else, one package per concern.
 
 Run Go commands from this directory:
@@ -38,6 +39,11 @@ go run ./cmd/minidns lookup --dot example.com
   description yet, at `/api/v1/openapi.json`. All other paths are for the web
   UI, which is a placeholder.
 
+The API answers only if the `Host` header is `localhost`, an address of the system, its host name, or that name with
+`.local`. For another name or address, such as that of a reverse proxy or of a container's host, repeat
+`--http-allowed-host` for each. Nobody can sign in yet, so everything but the description is refused. Only with `--dev`,
+and only if every HTTP and HTTPS listener is on a loopback IP address, whoever reaches the API is root.
+
 In a container with a memory limit, the server keeps its own memory below 80% of it where it can. Set `GOMEMLIMIT`,
 such as `GOMEMLIMIT=100MiB`, to choose another limit, or to have one outside a container.
 
@@ -56,7 +62,9 @@ go run ./cmd/minidns serve --http-listener 0.0.0.0:80 --https-listener 0.0.0.0:4
 go run ./cmd/minidns serve --dns-listener 0.0.0.0:53
 ```
 
-## API description
+## API
+
+[How to add an endpoint](../docs/dev-doc/API_ENDPOINTS.md).
 
 `api/openapi/openapi.yaml` describes the HTTP API by hand. It is built into the server, which answers
 `GET /api/v1/openapi.json` with it. [How to change it](../docs/dev-doc/API_DESCRIPTION.md).

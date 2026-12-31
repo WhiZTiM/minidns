@@ -6,6 +6,8 @@ import (
 	"net/http"
 
 	"github.com/VictoriaMetrics/metrics"
+
+	"github.com/WhiZTiM/minidns/app/api"
 )
 
 // Router sends API paths to the API, and paths that nothing else answers to the web UI.
@@ -14,15 +16,16 @@ type Router struct {
 	metrics *metrics.Set
 }
 
-// NewRouter returns a router that serves metricsSet, and the metrics of the process, at /metrics.
-func NewRouter(metricsSet *metrics.Set) *Router {
+// NewRouter returns a router that serves metricsSet, and the metrics of the process, at /metrics. nodeAPI answers the
+// paths under /api/.
+func NewRouter(metricsSet *metrics.Set, nodeAPI *api.API) *Router {
 	r := &Router{
 		mux:     http.NewServeMux(),
 		metrics: metricsSet,
 	}
 	r.mux.HandleFunc("GET /healthz", r.serveHealth)
 	r.mux.HandleFunc("GET /metrics", r.serveMetrics)
-	r.mux.HandleFunc("/api/", r.serveUnknownAPIPath)
+	r.mux.Handle("/api/", nodeAPI.NewHandler(apiRoutes))
 	r.mux.HandleFunc("/", r.serveUI)
 	return r
 }
@@ -43,13 +46,6 @@ func (r *Router) serveMetrics(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
 	r.metrics.WritePrometheus(w)
 	metrics.WriteProcessMetrics(w)
-}
-
-// serveUnknownAPIPath answers in JSON, so that an API client never gets a page of the web UI.
-func (r *Router) serveUnknownAPIPath(w http.ResponseWriter, _ *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusNotFound)
-	io.WriteString(w, `{"error":{"code":"not_found","message":"There is no such API path.","retryable":false}}`+"\n")
 }
 
 // serveUI is a placeholder until there is a web UI. It answers every path, because the UI will have pages at
