@@ -109,8 +109,17 @@ func (p *PostOffice) deliver(ctx context.Context, to string, envelope MsgEnvelop
 
 // receive handles a message that sender delivered. The reply is nil if there is none.
 func (p *PostOffice) receive(ctx context.Context, sender string, envelope MsgEnvelope) (any, error) {
-	if !envelope.isValid() || envelope.From != sender {
+	if !envelope.isValid() {
 		return nil, errBadEnvelope
+	}
+
+	if err := envelope.checkRoute(sender, p.members.Self().Name); err != nil {
+		return nil, err
+	}
+
+	// A relay could claim any writer, and handlers rely on an authenticated one.
+	if len(envelope.Via) > 0 {
+		return nil, errRelayed
 	}
 
 	if p.seen.isRepeated(envelope) {

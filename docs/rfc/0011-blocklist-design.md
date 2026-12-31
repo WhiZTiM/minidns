@@ -290,7 +290,8 @@ Steps 1 and 2 are immediate. Step 3 takes as long as decompressing the lists con
 ### Limits
 
 Every size is bounded: download size, decompressed size, line length, names in total and the number of
-lists, which cannot exceed 32,768. Exceeding a limit rejects that list and keeps the previous copy, and
+lists. A user can add up to 1,024 lists, block and allow lists together. Users with about 300 have been
+seen, and the format allows 32,768 in each file. Exceeding a limit rejects that list and keeps the previous copy, and
 never affects the other lists.
 
 ## Alternatives
@@ -331,13 +332,11 @@ never affects the other lists.
    [0010](0010-dns-engine.md) a `seq`, but the [schema draft](../../app/sql-schema.sql) has only the URL. A
    number that is used again after a list is deleted must not lead to the wrong list. A hash of the URL
    would avoid that.
-4. How many lists should a user be able to add? The format allows 32,768. Users with about 300 have been
-   seen. 1,024 is suggested.
-5. Should `@@||example.com^` inside a blocklist be honoured as an exception, as AdGuard Home does?
+4. Should `@@||example.com^` inside a blocklist be honoured as an exception, as AdGuard Home does?
    Pi-hole counts it as invalid, and this RFC follows Pi-hole.
-6. Is one global compiled file right, or one per list so that a single list can be updated without
+5. Is one global compiled file right, or one per list so that a single list can be updated without
    recompiling the rest? One file gives deduplication and one lookup per name.
-7. Regular-expression lists, which Pi-hole supports, are not covered.
+6. Regular-expression lists, which Pi-hole supports, are not covered.
 
 [ftl]: https://github.com/pi-hole/FTL/blob/master/src/database/gravity-db.c
 [agh-syntax]: https://github.com/AdguardTeam/KnowledgeBaseDNS/blob/master/docs/general/dns-filtering-syntax.md

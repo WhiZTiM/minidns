@@ -36,6 +36,9 @@ go run ./cmd/minidns lookup --dot example.com
   addresses. Paths under `/api/` are for the API, which has no endpoints yet. All other paths are for the web
   UI, which is a placeholder.
 
+In a container with a memory limit, the server keeps its own memory below 80% of it where it can. Set `GOMEMLIMIT`,
+such as `GOMEMLIMIT=100MiB`, to choose another limit, or to have one outside a container.
+
 With `--dev`, DNS defaults to `127.0.0.1:8753`, and HTTP to `127.0.0.1:8778` if neither HTTP flag is given.
 On macOS, use `0.0.0.0` rather than `[::]` for DNS, or IPv4 clients get no replies over UDP.
 

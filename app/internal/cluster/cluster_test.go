@@ -377,6 +377,7 @@ func TestBadMessages(t *testing.T) {
 		"no ID":              {`{"v":1,"from":"b","type":"x"}`, http.StatusBadRequest},
 		"long ID":            {`{"v":1,"id":"` + strings.Repeat("1", maxIDLength+1) + `","from":"b","type":"x"}`, http.StatusBadRequest},
 		"from another node":  {`{"v":1,"id":"1","from":"c","type":"x"}`, http.StatusBadRequest},
+		"relayed":            {`{"v":1,"id":"6","from":"c","via":["b"],"type":"x"}`, http.StatusBadRequest},
 		"heartbeat, no body": {`{"v":1,"id":"2","from":"b","type":"heartbeat"}`, http.StatusBadRequest},
 		"heartbeat, null":    {`{"v":1,"id":"3","from":"b","type":"heartbeat","body":null}`, http.StatusBadRequest},
 		"unknown type":       {`{"v":1,"id":"4","from":"b","type":"x","new":true}`, http.StatusNoContent},
@@ -460,6 +461,31 @@ func TestMarkSilentPeers(t *testing.T) {
 		time.Sleep(time.Second)
 		check(false, 3)
 	})
+}
+
+func TestCheckRoute(t *testing.T) {
+	for name, tt := range map[string]struct {
+		from    string
+		via     []string
+		isValid bool
+	}{
+		"direct":              {"b", nil, true},
+		"direct, forged":      {"c", nil, false},
+		"relayed":             {"c", []string{"d", "b"}, true},
+		"relayed, forged":     {"c", []string{"b", "d"}, false},
+		"writer not in route": {"b", []string{"c"}, false},
+		"passed self already": {"c", []string{"self", "b"}, false},
+		"written by self":     {"self", []string{"b"}, false},
+		"longest route":       {"c", []string{"d", "e", "f", "g", "h", "b"}, true},
+		"route too long":      {"c", []string{"d", "e", "f", "g", "h", "i", "b"}, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			err := MsgEnvelope{From: tt.from, Via: tt.via}.checkRoute("b", "self")
+			if (err == nil) != tt.isValid {
+				t.Errorf("got %v, want valid %t", err, tt.isValid)
+			}
+		})
+	}
 }
 
 func TestSeenMessagesForgetsTheOldest(t *testing.T) {

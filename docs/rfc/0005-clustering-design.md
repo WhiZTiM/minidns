@@ -218,6 +218,9 @@ Rules for routing:
   through a neighbour that hears the target, with a hop limit. If the target is not what the request
   expects, for example it is no longer primary, it refuses instead of passing the request on. This
   prevents loops while nodes disagree.
+- A request that is passed on lists the nodes that did so, in order. Their number is the hop count. A node
+  refuses a request that lists the node itself, and one whose last listed node is not the one that delivered
+  it. The earlier names cannot be verified, so they are for debugging only.
 - If the target cannot be reached, the call fails with a retryable error.
 - Writes carry an idempotency key. The key is stored with the changeset and replicated, so a retry
   after a timeout is not applied twice even if the primary changed in between.
