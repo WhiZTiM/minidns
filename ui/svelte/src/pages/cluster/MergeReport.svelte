@@ -16,13 +16,14 @@
   const hasMore = $derived(shown.length < merge.merged.length)
 
   const columns: Column<MergedItem>[] = [
-    { title: 'Item', cell: item, width: 30, phone: 'title' },
-    { title: 'What happened', text: ({ whatHappened }) => whatHappened, width: 54, phone: 'second' },
+    { title: 'Item', cell: item, width: 41, phone: 'title' },
+    { title: 'What happened', text: ({ whatHappened }) => whatHappened, width: 45, phone: 'second', opened: setAside },
     { title: 'Written by', cell: writers, phone: 'title-end' },
   ]
 </script>
 
 {#snippet item({ item, name }: MergedItem)}{item} {#if name}<code>{name}</code>{/if}{/snippet}
+{#snippet setAside({ setAside }: MergedItem)}<p class="small secondary">Set aside: {setAside}.</p>{/snippet}
 {#snippet writers({ writtenBy }: MergedItem)}<code>{writtenBy.join(', ')}</code>{/snippet}
 
 {#if merge.items.length === 0}
@@ -36,6 +37,7 @@
     {columns}
     rows={shown}
     getKey={({ id }) => id}
+    canOpen={({ setAside }) => setAside !== undefined}
     footer={hasMore ? `${shown.length} of ${merge.merged.length} items` : undefined}
     loadMore={hasMore
       ? { text: `Show all ${merge.merged.length}`, onChoose: () => (areAllShown = true) }

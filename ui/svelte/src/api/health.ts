@@ -59,12 +59,12 @@ const openedAt = Date.now()
 
 const texts: Record<string, string> = {
   'dns.self_query': 'minidns answers its own test query',
-  'dns.upstream.any': 'Every group of resolvers has one that answers',
-  'dns.listening': 'minidns is listening for DNS queries',
+  'dns.upstream.any': 'Every group of resolvers answers',
+  'dns.listening': 'minidns listens for DNS queries',
   'store.integrity': 'The settings database is intact',
   'store.disk_space': 'There is enough free disk space',
   'sys.memory': 'Memory in use is under the limit',
-  'cluster.primary_known': 'The nodes know which of them is the primary',
+  'cluster.primary_known': 'The nodes agree on the primary',
   'dns.snapshot.valid': 'The settings could be loaded',
   'dns.upstream.all': 'Every resolver answers',
   'dns.clients.refused': 'No client outside the home network asks',
@@ -76,7 +76,7 @@ const texts: Record<string, string> = {
   'cluster.conflicts': 'No change waits for a decision',
   'cluster.quarantined': 'Every node uses the newest settings',
   'cluster.converged': 'All nodes have the same settings',
-  'cluster.versions': 'All nodes run the same version of minidns',
+  'cluster.versions': 'All nodes run the same version',
   'sys.clock': 'The clocks of the nodes agree',
 }
 
@@ -165,7 +165,7 @@ async function getExampleProblems(answering: string[]): Promise<Check[]> {
     problems.push(
       {
         name: 'dns.upstream.any',
-        text: 'No resolver in the group Default answers',
+        text: 'No resolver in Default answers',
         nodes: ['pi-1'],
         result: 'bad',
         since: safeMode.at,
@@ -173,7 +173,7 @@ async function getExampleProblems(answering: string[]): Promise<Check[]> {
       },
       {
         name: 'dns.self_query',
-        text: 'minidns does not answer its own test query',
+        text: 'minidns fails its own test query',
         nodes: ['pi-1'],
         result: 'bad',
         since: safeMode.at,

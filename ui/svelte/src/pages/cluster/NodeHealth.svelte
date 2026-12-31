@@ -9,5 +9,5 @@
 
 {#if node.silentMinutes !== undefined}
   <Status kind="bad"><strong>No answer for {formatMinutes(node.silentMinutes)}</strong></Status>
-{:else if node.setBack}<Status kind="warn"><strong>Answering, with its last working settings</strong></Status>
-{:else}<Status kind="ok">Answering</Status>{/if}
+{:else if node.setBack}<Status kind="warn"><strong>Answering, old settings</strong></Status>
+{:else}<Status kind="ok">Answering{node.joinableUntil ? ', can be joined' : ''}</Status>{/if}

@@ -76,7 +76,7 @@ export interface AllowedName {
 
 export const allowedNames: AllowedName[] = [
   { name: 'cdn.example.net', covers: 'Only this name', group: 'Everyone', added: '3 days ago by ada', asked: '412' },
-  { name: longName, covers: 'And every name below it', group: 'TVs', added: '3 weeks ago by ada', asked: '1,906' },
+  { name: longName, covers: 'Names below it too', group: 'TVs', added: '3 weeks ago by ada', asked: '1,906' },
   { name: 'pay.example.com', covers: 'Only this name', group: 'Kids', added: '5 months ago by ada', asked: '4' },
 ]
 

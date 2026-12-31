@@ -47,7 +47,7 @@ let settings: Setting[] = [
     common: { group: 'Blocking', title: 'Answer for a blocked name' },
     description: 'What a device gets when it asks for a name that is blocked.',
     options: [
-      { value: 'nxdomain', text: 'The name does not exist' },
+      { value: 'nxdomain', text: 'Name does not exist' },
       { value: 'zero', text: 'The addresses 0.0.0.0 and ::' },
     ],
     builtIn: 'nxdomain',

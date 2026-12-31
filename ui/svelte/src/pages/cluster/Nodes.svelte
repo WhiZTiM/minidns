@@ -4,7 +4,7 @@
   import type { Merge } from '../../api/conflicts'
   import { load } from '../../api/load.svelte'
   import { poll } from '../../api/poll.svelte'
-  import { formatCount, formatTime } from '../../format'
+  import { formatTime } from '../../format'
   import { getFrame } from '../../frame'
   import { closeTo, route } from '../../routing.svelte'
   import Button from '../../ui/Button.svelte'
@@ -52,7 +52,7 @@
   // Alone it has no role.
   const aloneColumns: Column<Row>[] = [
     name,
-    { title: 'Health', cell: health, width: 38, phone: 'second' },
+    { title: 'Health', cell: health, width: 38, phone: 'second', opened: reason },
     {
       title: 'Address',
       kind: 'name',
@@ -65,7 +65,7 @@
   const clusterColumns: Column<Row>[] = [
     name,
     { title: 'Role', cell: role, width: 13, phone: 'title-end' },
-    { title: 'Health', cell: health, width: 34, phone: 'second' },
+    { title: 'Health', cell: health, width: 34, phone: 'second', opened: reason },
     {
       title: 'Could it become primary?',
       text: (row) => (isJoin(row) ? '' : describeChance(row, cluster)),
@@ -131,15 +131,11 @@
 {#snippet health(row: Row)}
   {#if !isJoin(row)}<NodeHealth node={row} />
   {:else if row.failure}<Status kind="bad"><strong>Was not added</strong></Status>
-  {:else}
-    <Status detail={row.copied > 0 ? `${formatCount(row.copied)} of ${formatCount(row.total)} items copied.` : undefined}>
-      Being added
-    </Status>
-  {/if}
+  {:else}<Status>Being added</Status>{/if}
 {/snippet}
-{#snippet below(row: Row)}
+{#snippet reason(row: Row)}
   {#if !isJoin(row)}
-    <div class="lines">
+    <div class="lines under-words">
       {#if row.setBack}
         <p class="small secondary">A change of {row.setBack.setting} stopped DNS here.</p>
         {#if isRoot}
@@ -161,8 +157,7 @@
     {rows}
     getKey={getName}
     detailHref={(row) => (isJoin(row) ? addHref : `/cluster/nodes/${encodeURIComponent(row.name)}`)}
-    hasBelow={(row) => !isJoin(row) && Boolean(row.setBack || row.joinableUntil)}
-    {below}
+    canOpen={(row) => !isJoin(row) && Boolean(row.setBack || row.joinableUntil)}
   />
   {#if !isAlone}<NodeDetails {cluster} {isRoot} {merge} />{/if}
 </div>

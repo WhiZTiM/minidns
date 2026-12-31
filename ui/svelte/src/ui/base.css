@@ -106,6 +106,12 @@ code {
   white-space: nowrap;
 }
 
+/* Under the words of a Status, not under its mark. */
+
+.under-words {
+  padding-left: 18px;
+}
+
 /* The sections of a page. */
 
 main {

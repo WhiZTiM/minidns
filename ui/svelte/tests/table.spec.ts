@@ -89,13 +89,13 @@ test('a click with Ctrl or Cmd on a row opens its detail in a new tab', async ({
   await expect(page).not.toHaveURL(/#query/)
 })
 
-test('a form under a row gives the focus back to the button that opened it', async ({ page }) => {
+test('when what stood under a row is gone, the focus goes to the row', async ({ page }) => {
   const table = page.getByRole('table', { name: 'Resolvers' })
-  const edit = table.getByRole('row', { name: /^Office resolver/ }).getByRole('button', { name: 'Edit' })
-  await edit.focus()
+  const arrow = table.getByRole('button', { name: /^More about/ })
+  await arrow.focus()
   await page.keyboard.press('Enter')
-  await table.getByRole('button', { name: 'Discard' }).focus()
+  await table.getByRole('button', { name: 'Try again' }).focus()
   await page.keyboard.press('Enter')
-  await expect(table.getByLabel('Address')).toBeHidden()
-  await expect(edit).toBeFocused()
+  await expect(arrow).toHaveCount(0)
+  await expect(table.locator('tr[data-row-key] :focus')).toHaveCount(1)
 })

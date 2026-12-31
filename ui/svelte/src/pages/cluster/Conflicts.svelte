@@ -8,7 +8,6 @@
     previewSides,
     type ConflictItem,
     type Merge,
-    type Mismatch,
   } from '../../api/conflicts'
   import { load } from '../../api/load.svelte'
   import { formatNames } from '../../format'
@@ -18,7 +17,6 @@
   import Section from '../../ui/Section.svelte'
   import { showToast } from '../../ui/showToast.svelte'
   import Status from '../../ui/Status.svelte'
-  import Table, { type Column } from '../../ui/Table.svelte'
   import Verdict from '../../ui/Verdict.svelte'
   import MergeReport from './MergeReport.svelte'
   import SideTable from './SideTable.svelte'
@@ -61,11 +59,6 @@
   const preview = $derived(loadedPreview.data?.chosen === chosen ? loadedPreview.data : undefined)
   // One side for everything always works.
   const canKeep = $derived(!isSeparate || (preview !== undefined && !preview.problem))
-
-  const mismatchColumns: Column<Mismatch>[] = [
-    { title: 'Problem', text: ({ text }) => text, width: 62, phone: 'title' },
-    { title: 'How to clear it', cell: clear, phone: 'second' },
-  ]
 
   function getOptions(hasHint: boolean) {
     return merge.sides.map(({ node, isInUse }, place) => ({
@@ -114,9 +107,6 @@
       {isSeparate ? 'Choose one side for everything' : 'Choose separately'}
     </Button>
   {/if}
-{/snippet}
-{#snippet clear({ clear: { link, rest } }: Mismatch)}
-  <a href={link.href}>{link.text}</a> <span class="secondary">{rest}</span>
 {/snippet}
 
 <Verdict kind="warn" title="{nodes} {merge.sides.length > 2 ? 'all' : 'both'} changed the same {items}.">
@@ -171,12 +161,14 @@
 
 {#if merge.mismatches.length > 0}
   <Section title="Not settled by choosing a side">
-    <Table
-      label="Not settled by choosing a side"
-      columns={mismatchColumns}
-      rows={merge.mismatches}
-      getKey={({ id }) => id}
-    />
+    <ul class="rows">
+      {#each merge.mismatches as { id, text, clear } (id)}
+        <li class="lines">
+          <p>{text}</p>
+          <p class="secondary"><a href={clear.link.href}>{clear.link.text}</a> {clear.rest}.</p>
+        </li>
+      {/each}
+    </ul>
   </Section>
 {/if}
 <MergeReport {merge} />
@@ -199,6 +191,10 @@
 {/if}
 
 <style>
+  .rows p {
+    max-width: 640px;
+  }
+
   .item + .item {
     margin-top: 16px;
   }

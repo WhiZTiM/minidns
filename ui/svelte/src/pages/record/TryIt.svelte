@@ -19,8 +19,9 @@
   let { client = $bindable(), clientError, answers, check }: Props = $props()
 
   const columns: Column<Outcome>[] = [
-    { title: 'A client of each answer', cell: exampleClient, width: 50, phone: 'title' },
-    { title: 'Gets', cell: outcome, phone: 'title-end' },
+    { title: 'A client of each answer', text: getClients, width: 27, phone: 'title' },
+    { title: 'Address', kind: 'name', text: ({ address }) => address, width: 25, phone: 'title-end' },
+    { title: 'Gets', cell: outcome, phone: 'second' },
   ]
 
   // An answer that was removed since the check has no place any more.
@@ -37,28 +38,27 @@
     return answers.findIndex((answer) => answer.id === id)
   }
 
+  function getClients({ id }: Outcome) {
+    const place = findPlace(id)
+    return place === answers.length - 1 ? 'Everyone else' : describeClients(answers[place])
+  }
+
   // This stands in the form of the name.
   function keepForm(event: KeyboardEvent) {
     if (event.key === 'Enter' && !event.ctrlKey && !event.metaKey) event.preventDefault()
   }
 </script>
 
-{#snippet exampleClient({ id, address }: Outcome)}
-  {const answer = $derived(findPlace(id))}
-  {answer === answers.length - 1 ? 'Everyone else' : describeClients(answers[answer])}
-  <span class="second-line secondary"><code>{address}</code></span>
-{/snippet}
 {#snippet outcome({ id }: Outcome)}
   {const given = $derived(makeOutcome(answers[findPlace(id)], []))}
-  {#if given.records?.A || given.records?.AAAA}
-    {#each [...(given.records.A ?? []), ...(given.records.AAAA ?? [])] as address (address)}
-      <span class="second-line"><code>{address}</code></span>
-    {/each}
-    {#if !given.records.A}<span class="second-line small secondary">no IPv4 address</span>{/if}
-    {#if !given.records.AAAA}<span class="second-line small secondary">no IPv6 address</span>{/if}
+  {const { A = [], AAAA = [] } = $derived(given.records ?? {})}
+  {#if A.length + AAAA.length > 0}
+    <code>{[...A, ...AAAA].join(', ')}</code>
+    {#if A.length === 0}<span class="small secondary">no IPv4 address</span>{/if}
+    {#if AAAA.length === 0}<span class="small secondary">no IPv6 address</span>{/if}
   {:else}
     <AnswerText answer={given} />
-    {#if given.action === 'forward'}<span class="second-line small secondary">asked upstream</span>{/if}
+    {#if given.action === 'forward'}<span class="small secondary">asked upstream</span>{/if}
   {/if}
 {/snippet}
 
@@ -105,9 +105,5 @@
 <style>
   .result {
     margin-bottom: 12px;
-  }
-
-  .second-line {
-    display: block;
   }
 </style>

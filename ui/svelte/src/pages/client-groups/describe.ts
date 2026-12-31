@@ -1,23 +1,6 @@
 import type { ClientGroup, GroupUse, Overlap } from '../../api/clientGroups'
 import { formatNames } from '../../format'
 
-// summarizeUses counts what uses a group: "2 local names, 1 blocklist".
-export function summarizeUses(uses: GroupUse[]): string {
-  const count = (kind: GroupUse['kind']) => new Set(uses.filter((use) => use.kind === kind).map(({ name }) => name)).size
-  return [
-    describeCount(count('local name'), 'local name'),
-    describeCount(count('blocklist'), 'blocklist'),
-    describeCount(count('name by hand'), 'allowed or blocked name'),
-    describeCount(count('routing rule'), 'routing rule'),
-  ]
-    .filter(Boolean)
-    .join(', ')
-}
-
-function describeCount(count: number, noun: string) {
-  return count > 0 && `${count} ${noun}${count === 1 ? '' : 's'}`
-}
-
 interface UseLink {
   title: string
   isName: boolean
@@ -53,7 +36,7 @@ export function groupOverlaps(overlaps: Overlap[]) {
   }))
 }
 
-// describeOverlaps is for the table, where the addresses stand above it.
+// describeOverlaps is for the table, where the addresses are shown too.
 export function describeOverlaps({ overlaps, prefixes: all }: ClientGroup): string[] {
   return groupOverlaps(overlaps).map(({ group, prefixes }) => {
     if (all.length === 1) return `Also in ${group.name}`

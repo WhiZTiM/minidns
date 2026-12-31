@@ -4,6 +4,7 @@
   import { getFrame } from '../../frame'
   import { route, setQuery } from '../../routing.svelte'
   import EmptyState from '../../ui/EmptyState.svelte'
+  import Status from '../../ui/Status.svelte'
   import Table, { type Column } from '../../ui/Table.svelte'
   import TextField from '../../ui/TextField.svelte'
   import ConflictNote from '../ConflictNote.svelte'
@@ -21,9 +22,9 @@
 
   const nodeColumn: Column<Setting> = { title: 'Different on a node', cell: onNodes, phone: 'more' }
   const columns: Column<Setting>[] = $derived([
-    { title: 'Key', kind: 'name', text: ({ key }) => key, width: 32, phone: 'title' },
-    { title: 'Value', kind: 'name', text: getValue, width: 16, phone: 'title-end' },
-    { title: 'Comes from', cell: source, width: isAlone ? undefined : 24, phone: 'second' },
+    { title: 'Key', kind: 'name', text: ({ key }) => key, width: 35, phone: 'title' },
+    { title: 'Value', cell: value, width: 22, phone: 'title-end', opened: versionInUse },
+    { title: 'Comes from', cell: source, width: isAlone ? undefined : 23, phone: 'second' },
     ...(isAlone ? [] : [nodeColumn]),
   ])
 
@@ -32,16 +33,25 @@
   }
 </script>
 
+{#snippet value(setting: Setting)}
+  {#if isLocked(setting)}<Status kind="warn" isMarkLast><strong>Two versions</strong></Status>
+  {:else}<code>{getValue(setting)}</code>{/if}
+{/snippet}
+{#snippet versionInUse(setting: Setting)}
+  <div class="lines small">
+    <p>In use now: <code>{getValue(setting)}</code></p>
+    <ConflictNote noun="setting" />
+  </div>
+{/snippet}
 {#snippet source(setting: Setting)}
   <Source {setting} {isAlone} />
 {/snippet}
 {#snippet onNodes({ nodeValues = {} }: Setting)}
-  {#each Object.entries(nodeValues) as [node, value] (node)}
-    <div>{node}: <code>{value}</code></div>
-  {:else}<span class="only-phone">None</span>
-  {/each}
+  {const values = $derived(Object.entries(nodeValues))}
+  {#if values.length > 1}{values.length} nodes
+  {:else if values.length === 1}{values[0][0]}: <code>{values[0][1]}</code>
+  {:else}<span class="only-phone">None</span>{/if}
 {/snippet}
-{#snippet conflict()}<ConflictNote noun="setting" />{/snippet}
 
 <div class="related">
   <div class="search">
@@ -66,8 +76,7 @@
       rows={found}
       getKey={({ key }) => key}
       detailHref={({ key }) => getSettingHref(key)}
-      hasBelow={isLocked}
-      below={conflict}
+      canOpen={isLocked}
     />
   {/if}
 </div>

@@ -9,12 +9,13 @@
   import { formatCount } from '../../format'
   import { getFrame } from '../../frame'
   import { closeTo, route } from '../../routing.svelte'
+  import AndMore from '../../ui/AndMore.svelte'
   import Drawer from '../../ui/Drawer.svelte'
   import EmptyState from '../../ui/EmptyState.svelte'
   import Page from '../../ui/Page.svelte'
   import { showToast } from '../../ui/showToast.svelte'
   import Table, { type Column } from '../../ui/Table.svelte'
-  import { describeOverlaps, summarizeUses } from './describe'
+  import { describeOverlaps } from './describe'
   import GroupDrawer from './GroupDrawer.svelte'
   import UngroupedDevices from './UngroupedDevices.svelte'
 
@@ -24,9 +25,9 @@
   const href = '/client-groups'
   const adding = { text: 'Add group', href: `${href}/add` }
   const columns: Column<ClientGroup>[] = [
-    { title: 'Group', text: (group) => group.name, width: 14, phone: 'title' },
-    { title: 'Addresses', cell: addresses, width: 38, phone: 'second' },
-    { title: 'Used by', cell: uses, width: 30, phone: 'third' },
+    { title: 'Group', text: (group) => group.name, width: 16, phone: 'title' },
+    { title: 'Addresses', cell: addresses, width: 40, phone: 'second', opened: otherAddresses },
+    { title: 'Used in', cell: uses, width: 18, phone: 'third' },
     { title: 'Devices seen today', kind: 'number', cell: devices, phone: 'title-end' },
   ]
 
@@ -83,12 +84,18 @@
 </script>
 
 {#snippet addresses(group: ClientGroup)}
-  {#each group.prefixes as prefix (prefix)}<div><code>{prefix}</code></div>{/each}
+  <AndMore count={group.prefixes.length - 1}><code>{group.prefixes[0]}</code></AndMore>
+{/snippet}
+{#snippet otherAddresses(group: ClientGroup)}
+  {#each group.prefixes.slice(1) as prefix (prefix)}<div><code>{prefix}</code></div>{/each}
   {#each describeOverlaps(group) as note (note)}<div class="small secondary">{note}</div>{/each}
 {/snippet}
 {#snippet uses(group: ClientGroup)}
-  {const summary = $derived(summarizeUses(group.uses))}
-  {#if summary}{summary}{:else}<span class="caption">Nothing yet</span>{/if}
+  {const count = $derived(group.uses.length)}
+  {#if count > 0}<span class="only-phone">Used in</span> {count} {count === 1 ? 'place' : 'places'}
+  {:else}
+    <span class="caption"><span class="only-phone">Used nowhere yet</span><span class="only-wide">Nowhere yet</span></span>
+  {/if}
 {/snippet}
 {#snippet devices(group: ClientGroup)}
   {formatCount(group.deviceCount)}<span class="only-phone">
@@ -125,6 +132,7 @@
         {columns}
         rows={groups}
         getKey={(group) => group.id}
+        canOpen={(group) => group.prefixes.length > 1 || group.overlaps.length > 0}
         detailHref={(group) => `${href}/${group.id}`}
       />
       {#if groups && loaded.data!.ungrouped.length > 0}

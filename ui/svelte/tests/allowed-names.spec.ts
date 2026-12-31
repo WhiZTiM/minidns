@@ -34,7 +34,7 @@ test('a name is changed in its drawer, and the focus is on its row after that', 
   await drawer.getByRole('radio', { name: /every name below it/ }).check()
   await drawer.getByRole('button', { name: 'Save' }).click()
   await expect(drawer).toBeHidden()
-  await expect(row).toContainText('And every name below it')
+  await expect(row).toContainText('Names below it too')
   await expect(row.getByRole('link', { name: 'shop.example.com' })).toBeFocused()
 })
 

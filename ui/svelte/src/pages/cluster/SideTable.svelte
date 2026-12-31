@@ -21,10 +21,11 @@
     isSame: boolean
   }
 
+  const clockNote = 'Each time is by the clock of its own node, and the clocks may differ.'
   const phonePlaces = ['second', 'third'] as const
 
   const columns = $derived<Column<Row>[]>([
-    { title: 'Part', cell: part, width: 30, phone: 'title' },
+    { title: 'Part', cell: part, width: 28, phone: 'title' },
     ...merge.sides.map(({ node }, place) => ({
       title: `${node}’s side`,
       cell: side,
@@ -50,7 +51,7 @@
   {#if values}
     {#if values[place].isName}<code>{values[place].text}</code>{:else}{values[place].text}{/if}
   {:else}
-    {item.changes[place].by}, at {item.changes[place].time} according to {merge.sides[place].node}’s clock
+    {item.changes[place].by}, at {item.changes[place].time}
   {/if}
 {/snippet}
 <!-- The first column is the part. -->
@@ -59,7 +60,7 @@
   {const isKept = $derived(!choices || choices[row.item.id] === place)}
   {#if row.isSame}
     {#if place === 0}
-      <span class="secondary">{@render content(row, 0)} <span class="small">the same on both sides</span></span>
+      <span class="secondary">{@render content(row, 0)} <span class="small">the same on both</span></span>
     {/if}
   {:else}
     <span class="only-phone">{merge.sides[place].node}:</span>
@@ -70,7 +71,7 @@
 {#snippet itemName({ item }: { item: ConflictItem })}{#if item.name}<code>{item.name}</code>{/if}{/snippet}
 
 {#if isTitleHidden}
-  <Table label="Versions" {columns} rows={items.flatMap(getRows)} getKey={({ title }) => title} />
+  <Table label="Versions" {columns} rows={items.flatMap(getRows)} getKey={({ title }) => title} footer={clockNote} />
 {:else}
   <Table
     label="Versions"
@@ -78,5 +79,6 @@
     groups={items.map((item) => ({ title: item.title, item, rows: getRows(item) }))}
     groupNote={itemName}
     getKey={({ item, title }) => `${item.id} ${title}`}
+    footer={clockNote}
   />
 {/if}

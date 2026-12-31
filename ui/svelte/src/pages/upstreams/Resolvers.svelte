@@ -2,7 +2,7 @@
 <script lang="ts">
   import type { Resolver, UpstreamGroup, Upstreams } from '../../api/upstreams'
   import { nameClients, protocolNames } from '../../dns/upstreams'
-  import { formatMinutes, formatNames } from '../../format'
+  import { formatNames } from '../../format'
   import { getFrame } from '../../frame'
   import Status from '../../ui/Status.svelte'
   import Table, { type Column } from '../../ui/Table.svelte'
@@ -31,10 +31,10 @@
   const summary = $derived(groups && summarizeResolvers(groups))
   const secondsLeft = $derived(upstreams?.watching ? Math.ceil((upstreams.watching.until - now) / 1000) : 0)
   const columns = $derived<Column<Resolver>[]>([
-    { title: 'Resolver', text: (resolver) => resolver.name, width: 20, phone: 'title' },
-    { title: 'Address', kind: 'name', text: (resolver) => resolver.address, width: 32, phone: 'third' },
-    { title: 'Asked with', text: (resolver) => protocolNames[resolver.protocol], width: 16, phone: 'more' },
-    { title: getStateTitle(), cell: resolverState, width: 21, phone: 'second' },
+    { title: 'Resolver', text: (resolver) => resolver.name, width: 17, phone: 'title' },
+    { title: 'Address', kind: 'name', text: (resolver) => resolver.address, width: 30.4, phone: 'third' },
+    { title: 'Asked with', text: (resolver) => protocolNames[resolver.protocol], width: 18.3, phone: 'more' },
+    { title: getStateTitle(), cell: resolverState, width: 21.5, phone: 'second', opened: caveat },
     { title: 'Answers in', kind: 'number', text: describeTime, phone: 'title-end' },
   ])
 
@@ -57,21 +57,21 @@
 
 {#snippet resolverState(resolver: Resolver)}
   {const view = $derived(getMainView(resolver))}
-  {#if view.state === 'answering'}
+  {const cutOff = $derived(findCutOff(resolver).map(({ node }) => node))}
+  {#if cutOff.length > 0}
+    <Status kind="warn"><strong>Not on {cutOff.join(', ')}</strong></Status>
+  {:else if view.state === 'answering'}
     <Status kind="ok">Answering</Status>
   {:else if view.state === 'silent'}
-    <Status kind="bad">No answer for {formatMinutes(view.minutes)}</Status>
+    <Status kind="bad">No answer, {view.minutes} min</Status>
   {:else}
     <span class="caption">Not known</span>
   {/if}
 {/snippet}
 
 {#snippet caveat(resolver: Resolver)}
-  <p class="small">
-    <Status kind="warn">
-      {formatNames(findCutOff(resolver).map(({ node }) => node))} cannot reach {resolver.name}.
-      {describeOthers(resolver)}
-    </Status>
+  <p class="under-words small secondary">
+    {formatNames(findCutOff(resolver).map(({ node }) => node))} cannot reach {resolver.name}. {describeOthers(resolver)}
   </p>
 {/snippet}
 
@@ -141,8 +141,7 @@
         }}
     getKey={(resolver) => resolver.id}
     detailHref={(resolver) => `/upstreams/resolvers/${resolver.id}`}
-    hasBelow={(resolver) => findCutOff(resolver).length > 0}
-    below={caveat}
+    canOpen={(resolver) => findCutOff(resolver).length > 0}
     footer={groups && footer}
   />
 </div>

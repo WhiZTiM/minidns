@@ -39,7 +39,7 @@ function describePassedOver({ name, weight, silentMinutes }: ClusterNode, next?:
 
 export function describeChance(node: ClusterNode, cluster: Cluster) {
   if (node.name === cluster.primary) return 'It is the primary'
-  if (node.silentMinutes !== undefined) return 'No. It cannot be reached'
-  if (node.setBack) return 'No. A change stopped DNS here'
+  if (node.silentMinutes !== undefined) return 'No, it cannot be reached'
+  if (node.setBack) return 'No, DNS stopped here'
   return node === findNext(cluster) ? 'Yes, it is next' : 'Yes, after the others'
 }

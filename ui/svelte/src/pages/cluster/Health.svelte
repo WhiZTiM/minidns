@@ -37,10 +37,9 @@
   })
   const groups = $derived([
     { title: 'Need attention', checks: problems },
-    { title: 'Watched because of this change', checks: watched.map((check) => ({ ...check, advice: stillPassing })) },
+    { title: 'Watched because of this change, and passing since', checks: watched },
     { title: health.watch ? `Other checks, ${passingOn.toLowerCase()}` : passingOn, checks: shown },
   ])
-  const stillPassing = { text: 'Passing since the change' }
   const summary = $derived(getSummary(frame.cluster))
   const seconds = $derived(health.watch && Math.max(0, Math.ceil((health.watch.until - now) / 1000)))
 

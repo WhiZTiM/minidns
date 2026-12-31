@@ -1,13 +1,11 @@
 <script lang="ts">
   import Button from '../src/ui/Button.svelte'
   import EmptyState from '../src/ui/EmptyState.svelte'
-  import Form from '../src/ui/Form.svelte'
   import Menu from '../src/ui/Menu.svelte'
   import Status from '../src/ui/Status.svelte'
   import Select from '../src/ui/Select.svelte'
   import { showToast } from '../src/ui/showToast.svelte'
   import Table, { type Column } from '../src/ui/Table.svelte'
-  import TextField from '../src/ui/TextField.svelte'
   import {
     allowedNames,
     nodes,
@@ -45,18 +43,14 @@
     showToast({ text: `Removed ${name.name} from the allowed names.`, onUndo: () => (allowed = before) })
   }
 
-  let edited = $state<string>()
+  let isCaveatShown = $state(true)
   const resolverColumns: Column<Resolver>[] = [
     { title: 'Resolver', text: (resolver) => resolver.name, width: 24, phone: 'title' },
     { title: 'Address', kind: 'name', text: (resolver) => resolver.address, width: 30, phone: 'second' },
-    { title: 'State', cell: resolverState, width: 22, phone: 'third' },
+    { title: 'State', cell: resolverState, width: 22, phone: 'third', opened: caveat },
     { title: 'Answers in', kind: 'number', text: (resolver) => resolver.time, phone: 'title-end' },
     { title: 'Actions', kind: 'action', cell: editResolver },
   ]
-
-  function closeResolver() {
-    edited = undefined
-  }
 
   const nodeColumns: Column<Node>[] = [
     { title: 'Node', kind: 'name', text: (node) => node.name, width: 13, phone: 'title' },
@@ -88,19 +82,16 @@
   {#if query.mark}<Status kind={query.mark}>{query.result}</Status>{:else}{query.result}{/if}
 {/snippet}
 {#snippet health(node: Node)}<Status kind={node.mark}>{node.health}</Status>{/snippet}
-{#snippet resolverState(resolver: Resolver)}<Status kind="ok">{resolver.state}</Status>{/snippet}
+{#snippet resolverState(resolver: Resolver)}<Status kind={resolver.caveat && isCaveatShown ? 'warn' : 'ok'}>{resolver.state}</Status>{/snippet}
 {#snippet groupNote(group: ResolverGroup)}{group.note}{/snippet}
-{#snippet belowResolver(resolver: Resolver)}
-  {#if resolver.caveat}
-    <p class="small"><Status kind="warn">{resolver.caveat}</Status></p>
-  {:else}
-    <Form submitText="Save" cancelText="Discard" onSubmit={closeResolver} onCancel={closeResolver}>
-      <TextField label="Address" isName value={resolver.address} />
-    </Form>
-  {/if}
+{#snippet caveat(resolver: Resolver)}
+  <div class="lines under-words small">
+    <p class="secondary">{resolver.caveat}</p>
+    <div><Button look="link" onclick={() => (isCaveatShown = false)}>Try again</Button></div>
+  </div>
 {/snippet}
 {#snippet editResolver(resolver: Resolver)}
-  <Button look="link" onclick={() => (edited = resolver.name)}>Edit</Button>
+  <Button look="link" aria-label="Edit {resolver.name}" href="#edit">Edit</Button>
 {/snippet}
 {#snippet allowedName(name: AllowedName)}<a class="quiet" href="#lookup"><code>{name.name}</code></a>{/snippet}
 {#snippet removeName(name: AllowedName)}<Button look="link" onclick={() => remove(name)}>Remove</Button>{/snippet}
@@ -135,7 +126,7 @@
   <Table label="Nodes" columns={nodeColumns} rows={nodes} getKey={(node) => node.name} />
 </Specimen>
 
-<Specimen title="Table: groups, and something under a row">
+<Specimen title="Table: groups, and a row that opens with its arrow">
   <Table
     label="Resolvers"
     columns={resolverColumns}
@@ -143,8 +134,8 @@
     getKey={(resolver) => resolver.name}
     {groupNote}
     groupLink={() => ({ text: 'Edit group', href: '#group' })}
-    hasBelow={(resolver) => resolver.caveat !== undefined || resolver.name === edited}
-    below={belowResolver}
+    detailHref={(resolver) => `#resolver-${resolver.address}`}
+    canOpen={(resolver) => resolver.caveat !== undefined && isCaveatShown}
     footer="The 3 newest of 42."
     loadMore={{ text: 'Show all 42', onChoose: () => {} }}
   />

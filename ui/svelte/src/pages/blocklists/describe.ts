@@ -38,13 +38,18 @@ function describeTrouble({ name, fetching, problem, updatedAt }: Blocklist): str
   return [`${name} was last updated ${formatAge(updatedAt)}, and blocks with the copy it has.`]
 }
 
+// hasProblem says whether the last update failed. That of a list that is off or being fetched does not matter.
+export function hasProblem({ isOn, fetching, problem }: Blocklist): boolean {
+  return isOn && !fetching && problem !== undefined
+}
+
 export function describeProblem({ address, problem, names, updatedAt }: Blocklist): string {
   if (problem?.kind === 'shrunk') {
     const sizes = `It has ${formatCount(problem.names)} names; the version in use has ${formatCount(names)}.`
     return `${sizes} A list that shrinks this much is usually broken, so minidns kept the old one.`
   }
   const isPage = problem?.kind === 'web page'
-  const reason = isPage ? 'Its address leads to a web page.' : `Its address ${new URL(address).host} cannot be found.`
-  const copy = updatedAt ? `The copy from ${formatAge(updatedAt)} stays in use.` : 'Nothing is blocked by it yet.'
+  const reason = isPage ? 'Its address leads to a web page.' : `${new URL(address).host} cannot be found.`
+  const copy = updatedAt ? 'The old copy stays in use.' : 'Nothing is blocked by it yet.'
   return `${reason} ${copy}`
 }

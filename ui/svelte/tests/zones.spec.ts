@@ -78,7 +78,8 @@ test.describe('on a phone', () => {
   test.use({ start: '/local-dns/home.example.com', viewport: phone })
 
   test('every answer of a name stands beside its clients', async ({ page }) => {
-    await expect(page.getByRole('row', { name: /^nas/ })).toContainText('3 Guests: Name does not exist')
+    await page.getByRole('button', { name: 'More about nas' }).click()
+    await expect(page.getByRole('table')).toContainText('3 Guests: Name does not exist')
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(phone.width)
   })
 })

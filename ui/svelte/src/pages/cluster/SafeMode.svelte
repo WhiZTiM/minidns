@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { MediaQuery } from 'svelte/reactivity'
   import { ApiError } from '../../api/api'
   import { applyAgain, leaveSafeMode, type Check, type RevertedChange, type SafeMode } from '../../api/health'
   import { formatTime } from '../../format'
@@ -25,14 +24,11 @@
   const changes = $derived(count === 1 ? '1 change' : `${count} changes`)
   const failing = $derived(checks.filter((check) => check.result !== 'passing'))
 
-  // The buttons stand under the row where they have no room at its end.
-  const isNarrow = new MediaQuery('(width < 1000px)')
   const columns = $derived<Column<RevertedChange>[]>([
-    { title: 'Change', cell: change, width: 34, phone: 'title' },
-    { title: 'By', kind: 'name', text: ({ by }) => by, width: isNarrow.current ? 12 : 7, phone: 'more' },
-    { title: 'At', text: ({ at }) => formatTime(at), width: isNarrow.current ? 12 : 7, phone: 'title-end' },
-    { title: 'Its part in the failure', cell: part, width: isNarrow.current ? undefined : 22, phone: 'second' },
-    ...(isRoot && !isNarrow.current ? [{ title: 'Actions', kind: 'action' as const, cell: actions }] : []),
+    { title: 'Change', text: ({ text }) => text, width: 32.4, phone: 'title' },
+    { title: 'From and to', cell: values, width: 40.2, phone: 'second', opened: more },
+    { title: 'Its part', cell: part, width: isRoot ? 15.8 : undefined, phone: 'third' },
+    ...(isRoot ? [{ title: 'Actions', kind: 'action' as const, cell: nextStep }] : []),
   ])
 
   async function leave() {
@@ -54,33 +50,38 @@
 </script>
 
 {#snippet value(text: string, isValue?: boolean)}{#if isValue}<code>{text}</code>{:else}{text}{/if}{/snippet}
-{#snippet change({ text, from, to, isValue }: RevertedChange)}
-  {text}
-  <span class="line small secondary">{@render value(from, isValue)} changed to {@render value(to, isValue)}</span>
+{#snippet values({ from, to, isValue }: RevertedChange)}
+  {@render value(from, isValue)} to {@render value(to, isValue)}
 {/snippet}
 {#snippet part({ part, isAppliedAgain }: RevertedChange)}
-  {#if isAppliedAgain}<Status kind="ok">Applied again</Status>
-  {:else if part === 'recent'}
-    Not the cause
-    <span class="line small secondary">Reverted because it was made in the same minute.</span>
-  {:else if safeMode.isFailing}
-    Blamed at first
-    <span class="line small secondary">DNS still fails without it.</span>
-  {:else}<Status kind="bad"><strong>The cause</strong></Status>{/if}
+  {#if isAppliedAgain}<Status kind="ok" isMarkLast>Applied again</Status>
+  {:else if part === 'recent'}Not the cause
+  {:else if safeMode.isFailing}Blamed at first
+  {:else}<Status kind="bad" isMarkLast><strong>The cause</strong></Status>{/if}
 {/snippet}
-{#snippet actions({ id, text, part, editHref, isAppliedAgain }: RevertedChange)}
-  {#if !isAppliedAgain}
-    <div class="actions">
-      {#if part === 'recent'}
-        <Button
-          aria-label="Apply again: {text}"
-          onclick={() => run(() => applyAgain(id), `Applied again: ${text}. Watching DNS for 60 seconds.`)}
-        >
-          Apply again
-        </Button>
-      {/if}
-      <Button href={editHref} aria-label="Edit and try again: {text}">Edit and try again</Button>
-    </div>
+{#snippet more({ text, by, at, part, editHref, isAppliedAgain }: RevertedChange)}
+  <div class="lines small">
+    <p class="secondary">
+      Changed by {by} at {formatTime(at)}.
+      {#if part === 'recent'}Reverted because it was made in the same minute.
+      {:else if safeMode.isFailing}DNS still fails without it.{/if}
+    </p>
+    {#if isRoot && part === 'recent' && !isAppliedAgain}
+      <div><a href={editHref} aria-label="Edit and try again: {text}">Edit and try again</a></div>
+    {/if}
+  </div>
+{/snippet}
+<!-- For a change that did no harm, that is to make it again. The other choice is in the opened row. -->
+{#snippet nextStep({ id, text, part, editHref, isAppliedAgain }: RevertedChange)}
+  {#if part !== 'recent'}<a href={editHref} aria-label="Edit and try again: {text}">Edit</a>
+  {:else if !isAppliedAgain}
+    <Button
+      look="link"
+      aria-label="Apply again: {text}"
+      onclick={() => run(() => applyAgain(id), `Applied again: ${text}. Watching DNS for 60 seconds.`)}
+    >
+      Apply again
+    </Button>
   {/if}
 {/snippet}
 {#snippet title()}
@@ -121,33 +122,16 @@
     {columns}
     rows={safeMode.changes}
     getKey={({ id }) => id}
-    hasBelow={(change) => isRoot && isNarrow.current && !change.isAppliedAgain}
-    below={actions}
+    canOpen={() => true}
   />
 </Section>
 
 <style>
-  .line {
-    display: block;
-  }
-
-  .leave,
-  .actions {
+  .leave {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 8px;
-  }
-
-  .actions {
-    padding-top: 4px;
-  }
-
-  @media (width >= 1000px) {
-    .actions {
-      justify-content: flex-end;
-      padding-block: 8px;
-    }
   }
 
   /* Its name does not go over two lines. */

@@ -26,7 +26,7 @@
     { title: 'Name', kind: 'name', text: ({ name }) => name, width: 28, phone: 'title' },
     { title: 'Covers', text: describeCover, width: 23, phone: 'second' },
     { title: 'For', cell: clients, width: 14, phone: 'third' },
-    { title: 'Added', text: describeAdding, width: 20, phone: 'more' },
+    { title: 'Added', text: describeAge, width: 20, phone: 'more' },
     { title: 'Asked, 24 h', kind: 'number', cell: queries, phone: 'title-end' },
   ]
   const allowing = {
@@ -60,12 +60,12 @@
   }
 
   function describeCover(filter: Filter) {
-    return filter.coversSubdomains ? 'And every name below it' : 'Only this name'
+    return filter.coversSubdomains ? 'Names below it too' : 'Only this name'
   }
 
-  function describeAdding({ addedAt, addedBy }: Filter) {
+  function describeAge({ addedAt }: Filter) {
     const age = formatAge(addedAt)
-    return `${age[0].toUpperCase()}${age.slice(1)} by ${addedBy}`
+    return `${age[0].toUpperCase()}${age.slice(1)}`
   }
 
   function getNameHref({ id }: Filter) {

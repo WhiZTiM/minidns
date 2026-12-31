@@ -14,8 +14,9 @@
   import Table, { type Column } from '../../ui/Table.svelte'
   import Verdict from '../../ui/Verdict.svelte'
   import BlocklistDrawer from './BlocklistDrawer.svelte'
+  import BlocklistProblem from './BlocklistProblem.svelte'
   import BlocklistState from './BlocklistState.svelte'
-  import { describeClients, describeForClients, summarizeLists } from './describe'
+  import { describeClients, describeForClients, hasProblem, summarizeLists } from './describe'
   import FetchDrawer from './FetchDrawer.svelte'
 
   // The list whose drawer is open.
@@ -23,9 +24,9 @@
 
   const columns: Column<Blocklist>[] = [
     { title: 'List', cell: listName, width: 20, phone: 'title' },
-    { title: 'Applies to', cell: clients, width: 16, phone: 'third' },
-    { title: 'State', cell: listState, width: 40, phone: 'second' },
-    { title: 'Names', kind: 'number', cell: nameCount, width: 11, phone: 'title-end' },
+    { title: 'Applies to', cell: clients, width: 17, phone: 'third' },
+    { title: 'State', cell: listState, width: 34, phone: 'second', opened: problem },
+    { title: 'Names', kind: 'number', cell: nameCount, width: 14, phone: 'title-end' },
     { title: 'Blocked, 24 h', kind: 'number', cell: blockedCount, phone: 'more' },
   ]
 
@@ -109,8 +110,9 @@
 {#snippet clients(list: Blocklist)}
   <span class="only-wide">{describeClients(list)}</span><span class="only-phone">{describeForClients(list)}</span>
 {/snippet}
-{#snippet listState(list: Blocklist)}
-  <BlocklistState {list} onRefresh={canChange ? (acceptShrink) => refresh(list, acceptShrink) : undefined} />
+{#snippet listState(list: Blocklist)}<BlocklistState {list} />{/snippet}
+{#snippet problem(list: Blocklist)}
+  <BlocklistProblem {list} onRefresh={canChange ? (acceptShrink) => refresh(list, acceptShrink) : undefined} />
 {/snippet}
 {#snippet footer()}
   <p>
@@ -156,6 +158,7 @@
         rows={lists}
         getKey={(list) => list.id}
         detailHref={(list) => `/blocklists/${list.id}`}
+        canOpen={hasProblem}
         footer={lists && footer}
       />
     </div>

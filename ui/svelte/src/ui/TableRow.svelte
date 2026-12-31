@@ -1,4 +1,7 @@
-<!-- One row of Table. On a phone it is a small grid: a wide side, the end of the line, and the chevron. -->
+<!--
+  One row of Table, and what opens under it. On a narrow screen it is a small grid: a wide side, the end of the line, and
+  the chevron.
+-->
 <script lang="ts" generics="Row">
   import Icon from './Icon.svelte'
   import type { Column } from './Table.svelte'
@@ -10,24 +13,41 @@
     detailHref?: string
     isStacked: boolean
     isFramed: boolean
-    // Its line is then under what stands below it.
-    hasBelow: boolean
+    canOpen: boolean
   }
-  let { columns, row, rowKey, detailHref, isStacked, isFramed, hasBelow }: Props = $props()
+  let { columns, row, rowKey, detailHref, isStacked, isFramed, canOpen }: Props = $props()
 
   const id = $props.id()
   let isOpen = $state(false)
 
-  const hasChevron = $derived(isStacked && !detailHref && columns.some((column) => column.phone === 'more'))
+  const hasMoreColumns = $derived(isStacked && !detailHref && columns.some((column) => column.phone === 'more'))
+  // A row has one button that opens it: the arrow in a cell, or else the chevron at the end of its first line.
+  const hasChevron = $derived(hasMoreColumns && !canOpen)
+  const arrowColumn = $derived(canOpen ? columns.findLast((column) => column.opened) : undefined)
+  const isOpenShown = $derived(isOpen && canOpen)
+  // What does not fit in the line is in the drawer or in the opened row. A row without either is wrapped instead.
+  const isOneLine = $derived(!isStacked && !isOpenShown && (canOpen || detailHref !== undefined))
+  // Each part starts under its column and ends before the next one.
+  const openedParts = $derived.by(() => {
+    const places = columns.flatMap((column, place) => (column.opened ? [place] : []))
+    return places.map((place, index) => ({
+      place,
+      span: (places[index + 1] ?? columns.length) - place,
+      content: columns[place].opened!,
+    }))
+  })
 
   function isShown(column: Column<Row>) {
-    return !isStacked || column.phone !== 'more' || (hasChevron && isOpen)
+    return !isStacked || column.phone !== 'more' || (hasMoreColumns && isOpen)
   }
 
-  // A click anywhere in the row does what the same click on its title link or its chevron does.
+  // A click on the words beside the arrow opens the row. A click anywhere else in it does what the same click on its
+  // title link or its chevron does.
   function openFromRow(event: MouseEvent & { currentTarget: HTMLElement }) {
-    const isOnControl = (event.target as Element).closest('a, button, input, label, [role="menu"], [role="listbox"]')
-    const opener = event.currentTarget.querySelector<HTMLElement>('[data-opens-row]')
+    const target = event.target as Element
+    const isOnControl = target.closest('a, button, input, label, [role="menu"], [role="listbox"]')
+    const isOnArrowWords = target.closest('.with-arrow')
+    const opener = event.currentTarget.querySelector<HTMLElement>(isOnArrowWords ? '.arrow' : '[data-opens-row]')
     if (isOnControl || event.button === 2 || !opener) return
     const isForNewTab = event.button === 1 || event.ctrlKey || event.metaKey || event.shiftKey
     const isSelectingText = getSelection()?.isCollapsed === false
@@ -47,6 +67,22 @@
   {/if}
 {/snippet}
 
+{#snippet openButton(look: 'arrow' | 'chevron-button')}
+  <button
+    type="button"
+    class={look}
+    id="{id}-more"
+    aria-label="More about"
+    aria-labelledby="{id}-more {id}"
+    aria-expanded={isOpen}
+    aria-controls={isOpenShown ? `${id}-opened` : undefined}
+    data-opens-row={detailHref ? undefined : ''}
+    onclick={() => (isOpen = !isOpen)}
+  >
+    <Icon name="chevron" size={look === 'arrow' ? 14 : 16} />
+  </button>
+{/snippet}
+
 <!-- The keyboard uses the link or the chevron itself. -->
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_redundant_roles -->
 <tr
@@ -55,8 +91,10 @@
     stacked: isStacked,
     framed: isFramed,
     'opens-detail': detailHref,
-    'opens-here': hasChevron,
-    'has-below': hasBelow,
+    'opens-here': !detailHref && (hasChevron || canOpen),
+    'has-chevron': hasChevron,
+    'one-line': isOneLine,
+    'is-open': isOpenShown,
   }}
   data-row-key={rowKey}
   onclick={openFromRow}
@@ -75,7 +113,12 @@
       >
         {#if isStacked && column.phone === 'more'}<span class="more-title">{column.title}</span>{/if}
         <div class="content">
-          {#if isTitle && detailHref}
+          {#if column === arrowColumn}
+            <span class="with-arrow">
+              <span class="words">{@render content(column, index)}</span>
+              {@render openButton('arrow')}
+            </span>
+          {:else if isTitle && detailHref}
             <a class="quiet" href={detailHref} data-opens-row>{@render content(column, index)}</a>
           {:else}
             {@render content(column, index)}
@@ -85,21 +128,20 @@
     {/if}
   {/each}
   {#if hasChevron}
-    <td role="cell" aria-colindex={columns.length + 1} class="cell chevron">
-      <button
-        type="button"
-        id="{id}-more"
-        aria-label="More about"
-        aria-labelledby="{id}-more {id}"
-        aria-expanded={isOpen}
-        data-opens-row
-        onclick={() => (isOpen = !isOpen)}
-      >
-        <Icon name="chevron" />
-      </button>
-    </td>
+    <td role="cell" aria-colindex={columns.length + 1} class="cell chevron">{@render openButton('chevron-button')}</td>
   {/if}
 </tr>
+{#if isOpenShown}
+  <!-- svelte-ignore a11y_no_redundant_roles -->
+  <tr role="row" id="{id}-opened" class={['opened', { stacked: isStacked, framed: isFramed }]}>
+    {#if !isStacked && openedParts[0].place > 0}<td colspan={openedParts[0].place}></td>{/if}
+    {#each openedParts as { place, span, content } (place)}
+      {#if !isStacked || columns[place].phone !== 'more'}
+        <td role="cell" aria-colindex={place + 1} colspan={span}>{@render content(row)}</td>
+      {/if}
+    {/each}
+  </tr>
+{/if}
 
 <style>
   .cell {
@@ -119,7 +161,7 @@
     padding-inline: 12px;
   }
 
-  .has-below .cell,
+  .is-open .cell,
   .framed:last-child .cell {
     border-bottom: 0;
   }
@@ -137,6 +179,7 @@
   /* A button in the row is as high as the row, and must not make it higher. */
   .action {
     padding-block: 0;
+    white-space: nowrap;
   }
 
   /* The gap before it is that of the column at its left. */
@@ -152,15 +195,126 @@
     margin-bottom: -1px;
   }
 
+  /* The padding is room for the outline of a link, which would be cut off. */
+  .one-line .cell:not(.action) .content {
+    overflow: hidden;
+    margin: -4px;
+    padding: 4px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .one-line .cell .content :global(.status .words) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Words and arrow are one target, as high as the row. */
+  .with-arrow {
+    position: relative;
+    display: inline-flex;
+    align-items: flex-start;
+    gap: 2px;
+    max-width: calc(100% + 12px);
+    margin: -8px -8px -8px -4px;
+    padding: 8px 8px 8px 4px;
+    vertical-align: top;
+    cursor: pointer;
+  }
+
+  .words {
+    min-width: 0;
+  }
+
+  .one-line .words {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .arrow {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 1.25rem;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-small);
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+  }
+
+  .arrow :global(svg) {
+    transition: transform 0.12s;
+  }
+
   .opens-detail,
   .opens-here {
     cursor: pointer;
   }
 
+  .opened td {
+    padding: 0 16px 12px 0;
+    border-bottom: 1px solid var(--line);
+    vertical-align: top;
+    overflow-wrap: anywhere;
+    animation: appear 0.12s;
+  }
+
+  .opened td:last-child {
+    padding-right: 0;
+  }
+
+  .opened.framed td {
+    padding-inline: 12px;
+  }
+
+  .opened.framed:last-child td {
+    border-bottom: 0;
+  }
+
+  .opened :global(p) {
+    max-width: 560px;
+    text-wrap: pretty;
+  }
+
+  @keyframes appear {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .arrow :global(svg) {
+      transition: none;
+    }
+
+    .opened td {
+      animation: none;
+    }
+  }
+
   /* Without a frame the fill goes a little beyond the text at both ends. */
   @media (hover: hover) {
-    .opens-detail:not(.stacked):hover .cell {
+    :is(.opens-detail, .opens-here):not(.stacked):hover .cell {
       background: var(--hover);
+    }
+
+    /* The words beside the arrow open the row and not its drawer, and look like it. */
+    .opens-detail:not(.stacked):hover:has(.with-arrow:hover) .cell {
+      background: none;
+      box-shadow: none;
+    }
+
+    .with-arrow:hover .words {
+      text-decoration: underline 1px;
+      text-underline-offset: 3px;
+    }
+
+    .with-arrow:hover .arrow {
+      color: var(--text);
     }
 
     .opens-detail:not(.stacked, .framed):hover .cell:first-child {
@@ -180,8 +334,25 @@
     border-bottom: 1px solid var(--line);
   }
 
-  .stacked.has-below {
+  .stacked.is-open {
     border-bottom: 0;
+  }
+
+  .stacked.opened {
+    display: block;
+    padding: 0;
+  }
+
+  .stacked.opened td {
+    display: block;
+    border: 0;
+    font: 400 var(--type-small) var(--font-text);
+  }
+
+  /* High enough for a finger. */
+  .stacked .with-arrow {
+    padding-bottom: 18px;
+    margin-bottom: -18px;
   }
 
   .stacked .cell {
@@ -221,7 +392,7 @@
     text-align: right;
   }
 
-  .stacked.opens-here .title-end {
+  .stacked.has-chevron .title-end {
     grid-column: 2;
   }
 
@@ -284,7 +455,7 @@
     grid-area: 1 / 3;
   }
 
-  .chevron button {
+  .chevron-button {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -299,7 +470,7 @@
     cursor: pointer;
   }
 
-  .chevron button[aria-expanded='true'] {
+  [aria-expanded='true'] :global(svg) {
     transform: rotate(180deg);
   }
 </style>

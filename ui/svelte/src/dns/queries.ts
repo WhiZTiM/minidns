@@ -101,8 +101,8 @@ function summarizeLocalName({ client }: ExplainedQuery, { answers, used }: Expla
 
 export function describeResult({ result, by, isAllowed }: Query): { kind?: MarkKind; text: string } {
   if (result === 'blocked') return { kind: 'blocked', text: by ? `Blocked by ${by}` : 'Blocked by hand' }
-  if (result === 'failed') return { kind: 'bad', text: 'No answer from upstream' }
+  if (result === 'failed') return { kind: 'bad', text: 'No upstream answer' }
   if (result === 'local') return { text: 'Local name' }
   const source = result === 'cache' ? 'from cache' : `by ${by}`
-  return { text: isAllowed ? `Allowed, answered ${source}` : `Answered ${source}` }
+  return { text: `${isAllowed ? 'Allowed,' : 'Answered'} ${source}` }
 }

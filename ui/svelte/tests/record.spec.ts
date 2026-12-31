@@ -51,7 +51,8 @@ test.describe('a name with one answer', () => {
     await page.getByLabel('As client').fill('192.0.2.140')
     await expect(page.getByText('Gets answer 1: the name does not exist.')).toBeVisible()
     await page.getByRole('button', { name: 'Save', exact: true }).click()
-    await expect(page.getByRole('row', { name: /^printer/ })).toContainText('Guests')
+    await page.getByRole('button', { name: 'More about printer' }).click()
+    await expect(page.getByRole('table')).toContainText('Guests')
   })
 })
 
@@ -139,7 +140,7 @@ test.describe('the drawer of a name', () => {
 
   test('it is there after a reload, and Back closes it', async ({ page }) => {
     const drawer = page.getByRole('dialog', { name: 'nas.home.example.com' })
-    await page.getByRole('row', { name: /^nas/ }).getByText('192.0.2.200').click()
+    await page.getByRole('row', { name: /^nas/ }).getByText('Everyone, 3 exceptions').click()
     await expect(getAnswers(page)).toHaveCount(4)
     await page.reload()
     await expect(getAnswers(page)).toHaveCount(4)
@@ -240,7 +241,8 @@ test.describe('a name that someone else changed', () => {
     await page.getByRole('button', { name: 'Keep editing mine' }).click()
     await expect(getAnswers(page)).toContainText(['VPN', 'TVs', 'Everyone else'])
     await page.getByRole('button', { name: 'Save', exact: true }).click()
-    await expect(page.getByRole('row', { name: /^nas/ })).toContainText('192.0.2.11')
+    await page.getByRole('button', { name: 'More about nas' }).click()
+    await expect(page.getByRole('table').getByText('192.0.2.11')).toBeVisible()
   })
 })
 

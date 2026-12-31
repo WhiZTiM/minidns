@@ -123,7 +123,7 @@ each field on a phone come with the first page that needs them (`lookup-phone`).
 - Fields have text of 16 px on a phone, which keeps it from zooming in.
 - Spaces inside a component are written as numbers from the mockups' scale: 2, 4, 6, 8, 10, 12, 16, 20, 24.
 
-**Breakpoints** are 768 and 1120, and 1000 for wide tables. CSS cannot read a property in a media query,
+**Breakpoints** are 768 and 1120, and 1000 for tables. CSS cannot read a property in a media query,
 so they are written as numbers. `src/ui/isPhone.ts` has the first one for scripts.
 
 **Motion.** The drawer moves 16 px and fades in within 160 ms, with its scrim. The sidebar changes its
@@ -275,29 +275,38 @@ the state. Status takes the size of the text around it, so a caveat is a Status 
 <p class="small"><Status kind="warn">These numbers cover pi-1 and pi-2 only.</Status></p>
 ```
 
+With `isMarkLast` the mark follows the words, for a column where the other words have no mark.
+
 ### Table
 
-- Rows, or groups of rows with a title, a note and a link. Under a row stands only what is wrong
-  with it. A rounded frame surrounds the rows, with a light fill behind the column and group titles. On a phone
+- Rows, or groups of rows with a title, a note and a link. A rounded frame surrounds the rows, with a light fill behind the column and group titles. On a phone
   and in a drawer there is no frame. Below the table is what is shown ("The 20 newest.") and a button for more.
-- The column with `phone: 'title'` names the row (`th scope="row"`). Cells start at the top and may have
-  several lines. A row of one line is 36 px high, line included.
+- The column with `phone: 'title'` names the row (`th scope="row"`). Every closed row is one line and
+  36 px high, line included. `tests/rows.spec.ts` measures this. Give a cell few words and its column enough
+  width. What still does not fit ends in "…", and is in full in the drawer or in the opened row. A row that
+  has neither wraps, so that nothing is lost.
+- **More than a line** goes behind an arrow: a column says with `opened` what it adds under the row, and
+  `canOpen` says which rows have more to show. The arrow stands after the words of the last such column. A
+  row has at most one, is closed at first, and keeps its mark and its bold words when closed. Several values
+  are the first one and "+3 more" (`AndMore`).
+- The arrow is a button named "More about Trackers", with `aria-expanded`. It and the words beside it open the
+  row, the rest of the row opens the drawer. The opened part is a row of its own under it, in the same columns.
 - With `detailHref` the title is a quiet link to it, and a click anywhere in the row clicks that link, at
   every width. A click with Ctrl or Cmd, or the middle button, opens a new tab (in Firefox the middle button only does so on the link). A link, a button or
-  selecting text in the row does nothing else. Only such a row fills on hover, up to the frame, or 8 px beyond its text without one.
+  selecting text in the row does nothing else. Only a row that opens something fills on hover, up to the frame, or 8 px beyond its text without one.
 - There is one action column: a Button, or a Menu if there are several actions.
 - A page writes each cell as a snippet and names it in `columns`. A column without `phone` does not
   compile.
 - An empty list is not the table's business. The page shows an EmptyState in its place.
 
-**On a phone** the same table is laid out again with CSS, and explicit table roles keep its meaning for
-screen readers. A table of five or more columns changes below 1000 px.
+**Below 1000 px** the same table is laid out again with CSS, and explicit table roles keep its meaning for
+screen readers. Words wrap there, and rows may differ in height.
 
 - Columns go to `title` and `title-end`, `second` and `second-end`, or `third`: the start and the end of up
   to three lines. The action stands at the end of the last line, and stays visible.
 - **`more` is one tap on the row away.** With `detailHref` the drawer or page must show these columns.
   Without it, a chevron at the end of the first line opens them under the row, each with its title. Table
-  does both from the columns.
+  does both from the columns. A row with the arrow has no chevron: the arrow opens these columns too.
 - The chevron is a button named "More about cdn.example.net", with `aria-expanded`. Closed columns are
   hidden from screen readers too, and open ones are ordinary cells of the row.
 - **Which to choose:** what tells rows apart or needs attention stays, in at most three lines. The rest is
@@ -516,6 +525,7 @@ They run in Chromium and WebKit. Firefox runs when asked for, and before a relea
 | Drawer and Dialog: Escape by layer, unsaved changes, typed name, a dialog over a drawer | Each property of each component |
 | Focus: back to the opener, and to the `h1` after the item is deleted | |
 | Table at 390 px: roles, no sideways scrolling, the row's tap, the columns behind it, the action | |
+| Rows: 36 px high on every page and in its example states; the arrow with mouse and keys | |
 | Form: shortcuts, nothing sent while disabled, focus on the first error | |
 | `addresses.ts`: valid, invalid and very long input | |
 | No error under the strict content security policy, and no gallery in the build | |

@@ -2,6 +2,7 @@
   import { isInConflict } from '../../api/cluster'
   import type { Setting, SettingGroup } from '../../api/settings'
   import { getFrame } from '../../frame'
+  import Status from '../../ui/Status.svelte'
   import Table, { type Column } from '../../ui/Table.svelte'
   import ConflictNote from '../ConflictNote.svelte'
   import { getSettingHref } from './openSetting'
@@ -21,10 +22,10 @@
 
   const nodeColumn: Column<Setting> = { title: 'On the nodes', cell: onNodes, phone: 'more' }
   const columns: Column<Setting>[] = $derived([
-    { title: 'Setting', cell: title, width: 28, phone: 'title' },
-    { title: 'Value', cell: value, width: 18, phone: 'title-end' },
+    { title: 'Setting', cell: title, width: 32.3, phone: 'title' },
+    { title: 'Value', cell: value, width: 21.2, phone: 'title-end', opened: versionInUse },
     { title: 'Comes from', cell: source, width: 18, phone: 'second' },
-    { title: 'Otherwise', cell: otherwise, width: isAlone ? undefined : 14, phone: 'more' },
+    { title: 'Otherwise', cell: otherwise, width: isAlone ? undefined : 11.5, phone: 'more' },
     ...(isAlone ? [] : [nodeColumn]),
   ])
 
@@ -36,7 +37,16 @@
 {#snippet title({ common }: Setting)}
   {common!.title}
 {/snippet}
-{#snippet value(setting: Setting)}<Value {setting} value={getValue(setting)} />{/snippet}
+{#snippet value(setting: Setting)}
+  {#if isLocked(setting)}<Status kind="warn" isMarkLast><strong>Two versions</strong></Status>
+  {:else}<Value {setting} value={getValue(setting)} />{/if}
+{/snippet}
+{#snippet versionInUse(setting: Setting)}
+  <div class="lines small">
+    <p>In use now: <Value {setting} value={getValue(setting)} /></p>
+    <ConflictNote noun="setting" />
+  </div>
+{/snippet}
 {#snippet source(setting: Setting)}
   <Source {setting} {isAlone} />
 {/snippet}
@@ -47,10 +57,9 @@
 {#snippet onNodes(setting: Setting)}
   {#if setting.nodeValues}
     {const text = $derived(describeNodes(setting))}
-    {#if text}{text}{:else}<span class="secondary">Same on all nodes</span>{/if}
+    {#if text}{text}{:else}<span class="secondary">All the same</span>{/if}
   {:else}<span class="only-phone">Always the same</span>{/if}
 {/snippet}
-{#snippet conflict()}<ConflictNote noun="setting" />{/snippet}
 {#snippet footer()}
   <p>
     Resolvers are under <a href="/upstreams">Upstreams</a>, nodes under <a href="/cluster">Cluster</a>, and what minidns
@@ -65,7 +74,6 @@
   groupLink={({ title }) => (title === 'Cluster' ? { text: 'Open cluster', href: '/cluster' } : undefined)}
   getKey={({ key }) => key}
   detailHref={({ key }) => getSettingHref(key)}
-  hasBelow={isLocked}
-  below={conflict}
+  canOpen={isLocked}
   {footer}
 />

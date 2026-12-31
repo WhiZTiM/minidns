@@ -9,6 +9,8 @@
     title: string
     // In percent. The columns without one share the rest.
     width?: number
+    // What it adds under a row that is opened with the arrow. The arrow stands in the last column that has this.
+    opened?: Snippet<[Row]>
   } & ({ kind?: 'name' | 'number'; phone: PhonePlace } | { kind: 'action'; phone?: 'more' }) &
     // A cell also gets the place of its column, for a page with one snippet for several columns.
     ({ text: (row: Row) => string; cell?: never } | { cell: Snippet<[Row, number]>; text?: never })
@@ -17,7 +19,6 @@
 <script lang="ts" generics="Row, Group extends { title: string; rows: Row[] }">
   import { MediaQuery } from 'svelte/reactivity'
   import Button from './Button.svelte'
-  import { isPhone } from './isPhone'
   import { keepRowFocus } from './keepRowFocus'
   import LoadingRows from './LoadingRows.svelte'
   import { isInModal } from './modalContext'
@@ -33,9 +34,8 @@
     // The drawer or page that shows the whole row, with the columns that are 'more'.
     detailHref?: (row: Row) => string
     waitingFor?: string
-    // What is wrong with a row, under it.
-    hasBelow?: (row: Row) => boolean
-    below?: Snippet<[Row]>
+    // Whether the row has more to show than fits in its line. It then has the arrow.
+    canOpen?: (row: Row) => boolean
     // What is shown: "The 20 newest."
     footer?: Content
     loadMore?: Action
@@ -59,42 +59,35 @@
     getKey,
     detailHref,
     waitingFor,
-    hasBelow,
-    below,
+    canOpen,
     footer,
     loadMore,
   }: Props = $props()
 
-  const isMedium = new MediaQuery('(width < 1000px)')
-  const isStacked = $derived(isPhone.current || (isMedium.current && columns.length >= 5))
-  // A drawer is a frame already, and a phone has no room for one.
+  const isNarrow = new MediaQuery('(width < 1000px)')
+  // A drawer is a frame already, and a narrow screen has no room for one.
   const isInDrawer = isInModal()
-  const isFramed = $derived(!isStacked && !isInDrawer)
+  const isFramed = $derived(!isNarrow.current && !isInDrawer)
 </script>
 
 {#snippet row(row: Row)}
-  {const isBelowShown = $derived(hasBelow?.(row) ?? false)}
   <TableRow
     {columns}
     {row}
-    {isStacked}
+    isStacked={isNarrow.current}
     {isFramed}
     rowKey={getKey(row)}
     detailHref={detailHref?.(row)}
-    hasBelow={isBelowShown}
+    canOpen={canOpen?.(row) ?? false}
   />
-  {#if below && isBelowShown}
-    <!-- svelte-ignore a11y_no_redundant_roles -->
-    <tr role="row" class="below"><td role="cell" colspan={columns.length}>{@render below(row)}</td></tr>
-  {/if}
 {/snippet}
 
 <div>
   <div class={{ framed: isFramed }}>
     <!-- The roles are written out because a browser drops them when a table is laid out as a grid. -->
     <!-- svelte-ignore a11y_no_redundant_roles -->
-    <table role="table" aria-label={label} aria-colcount={columns.length} class={{ stacked: isStacked }}>
-      <thead role="rowgroup" class={{ 'visually-hidden': isStacked }}>
+    <table role="table" aria-label={label} aria-colcount={columns.length} class={{ stacked: isNarrow.current }}>
+      <thead role="rowgroup" class={{ 'visually-hidden': isNarrow.current }}>
         <tr role="row">
           {#each columns as column, index (column.title)}
             <th
@@ -192,11 +185,6 @@
     color: var(--text);
   }
 
-  .below td {
-    padding: 0 0 12px;
-    border-bottom: 1px solid var(--line);
-  }
-
   .framed {
     overflow: clip;
     border: 1px solid var(--line-strong);
@@ -214,12 +202,7 @@
     background: var(--panel);
   }
 
-  .framed .below td {
-    padding-inline: 12px;
-  }
-
   /* The frame is the last line. */
-  .framed .below:last-child td,
   .framed .loading :global(.placeholder:last-child) {
     border-bottom: 0;
   }
@@ -236,9 +219,8 @@
 
   .stacked,
   .stacked > tbody,
-  .stacked > tbody > :is(.group, .below),
-  .stacked > tbody > .group > th,
-  .stacked > tbody > .below > td {
+  .stacked > tbody > .group,
+  .stacked > tbody > .group > th {
     display: block;
   }
 

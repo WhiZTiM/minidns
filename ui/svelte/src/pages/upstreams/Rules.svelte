@@ -12,7 +12,7 @@
 
   const columns: Column<RoutingRule>[] = [
     { title: 'Names', cell: names, width: 42, phone: 'title' },
-    { title: 'Asked by', cell: clients, width: 25, phone: 'second' },
+    { title: 'Asked by', cell: clients, width: 30, phone: 'second', opened: overrides },
     { title: 'Go to the group', cell: group, phone: 'third' },
   ]
 
@@ -29,28 +29,29 @@
   }
 </script>
 
-{#snippet names({ domain }: RoutingRule)}
-  {#if domain}<code>{domain}</code> and the names below it{:else}Any name{/if}
+{#snippet names({ id, domain }: RoutingRule)}
+  {#if domain}<code>{domain}</code> and below{:else if id === 'default'}Any other name{:else}Any name{/if}
 {/snippet}
-{#snippet clients({ clients }: RoutingRule)}
-  <span class="only-phone">Asked by</span>
-  {#if clients.length > 0}{nameClients(clients)}
-  {:else}<span class="only-phone">everyone</span><span class="only-wide">Everyone</span>{/if}
+{#snippet clients({ clients, overrides }: RoutingRule)}
+  {#if overrides.length > 0}
+    <Status kind="warn" isMarkLast>
+      <span class="only-phone">Asked by everyone</span><span class="only-wide">Everyone</span>, even
+      {overrides.map((override) => override.clients).join(', ')}
+    </Status>
+  {:else if clients.length > 0}<span class="only-phone">Asked by</span> {nameClients(clients)}
+  {:else}<span class="only-phone">Asked by everyone</span><span class="only-wide">Everyone</span>{/if}
 {/snippet}
-{#snippet group({ id, groupId }: RoutingRule)}
+{#snippet group({ groupId }: RoutingRule)}
   <span class="only-phone">Go to</span>
   {nameGroup(groupId)}
-  {#if id === 'default'}<span class="small secondary">when no rule above fits</span>{/if}
 {/snippet}
 {#snippet overrides({ domain, groupId, overrides }: RoutingRule)}
-  <div class="small">
-    {#each overrides as override (override.clients)}
-      <Status kind="warn">
-        {override.clients} who ask for a name in <code>{domain}</code> get it from {nameGroup(groupId)}, not from
-        {override.group}.
-      </Status>
-    {/each}
-  </div>
+  {#each overrides as override (override.clients)}
+    <p class="small secondary">
+      {override.clients} who ask for a name in <code>{domain}</code> get it from {nameGroup(groupId)}, not from
+      {override.group}.
+    </p>
+  {/each}
 {/snippet}
 
 {#if upstreams?.rules.length === 0}
@@ -70,8 +71,7 @@
       {rows}
       getKey={(rule) => rule.id}
       detailHref={(rule) => `/upstreams/rules/${rule.id}`}
-      hasBelow={(rule) => rule.overrides.length > 0}
-      below={overrides}
+      canOpen={(rule) => rule.overrides.length > 0}
     />
   </div>
 {/if}

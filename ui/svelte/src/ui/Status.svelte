@@ -10,12 +10,14 @@
     kind?: MarkKind
     // A quiet second line.
     detail?: Content
+    // In a column where the other words have no mark, so that the words still line up.
+    isMarkLast?: boolean
     children: Snippet
   }
-  let { kind, detail, children }: Props = $props()
+  let { kind, detail, isMarkLast, children }: Props = $props()
 </script>
 
-<span class="status">
+<span class={['status', { 'mark-last': isMarkLast }]}>
   {#if kind}<Mark {kind} />{:else}<span class="no-mark"></span>{/if}
   <span class="words">
     {@render children()}
@@ -29,6 +31,10 @@
     align-items: baseline;
     gap: 8px;
     max-width: 100%;
+  }
+
+  .mark-last {
+    flex-direction: row-reverse;
   }
 
   .no-mark {
@@ -45,7 +51,7 @@
 
   .words {
     min-width: 0;
-    text-wrap: pretty;
+    text-wrap-style: pretty;
   }
 
   .detail {

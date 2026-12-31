@@ -34,6 +34,8 @@ export interface MergedItem {
   item: string
   name?: string
   whatHappened: string
+  // What of the other side was not used.
+  setAside?: string
   writtenBy: string[]
 }
 
@@ -93,7 +95,7 @@ const merge: Merge = {
           title: 'Setting: answer for a blocked name',
           noun: 'setting',
           parts: [
-            { title: 'Value', values: [{ text: 'The name does not exist' }, { text: '0.0.0.0, ::', isName: true }] },
+            { title: 'Value', values: [{ text: 'Name does not exist' }, { text: '0.0.0.0, ::', isName: true }] },
           ],
           changes: [
             { by: 'ada', time: '13:51' },
@@ -164,7 +166,8 @@ function makeExampleMerged(): MergedItem[] {
     {
       id: 'social',
       item: 'Blocklist Social media',
-      whatHappened: `Stays off, as set on ${other}’s side. Set aside: a new address for it on ${one}’s side`,
+      whatHappened: `Stays off, as set on ${other}’s side`,
+      setAside: `a new address for it on ${one}’s side`,
       writtenBy: ['sam', 'ada'],
     },
     ...names.map((name, place) => ({

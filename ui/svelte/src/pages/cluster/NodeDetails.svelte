@@ -30,7 +30,7 @@
     if (name === cluster.primary) return 'This is the primary'
     if (silentMinutes === undefined) return cluster.primary ? `Direct to ${cluster.primary}` : 'Up'
     const others = answering.filter((node) => node.name !== cluster.primary).map((node) => node.name)
-    return others.length > 0 ? `Down. Not reached through ${formatNames(others)} either` : 'Down'
+    return others.length > 0 ? `Down, not reached through ${formatNames(others)}` : 'Down'
   }
 </script>
 

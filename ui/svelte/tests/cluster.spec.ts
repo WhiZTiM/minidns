@@ -169,6 +169,7 @@ test('a change that stopped DNS on one node is explained in its drawer, and reve
 test('a change that stopped DNS on one node is reverted from its row', async ({ page }) => {
   await page.goto('/cluster?state=quarantined')
   await expect(page.getByText('If pi-1 fails, nas-1 takes over.')).toBeVisible()
+  await page.getByRole('button', { name: 'More about pi-2' }).click()
   await page.getByRole('button', { name: 'Revert this change on all nodes' }).click()
   await expect(page.getByText('If pi-1 fails, pi-2 takes over.')).toBeVisible()
 })
@@ -183,12 +184,12 @@ test('a single node can be joined by another cluster for a while', async ({ page
   await expect(drawer.getByText('Another cluster with the same key can add pi-2 until')).toBeVisible()
   await expect.poll(() => drawer.evaluate((element) => element.contains(document.activeElement))).toBe(true)
   await page.keyboard.press('Escape')
-  await expect(page.getByText('Waiting to be joined by another cluster until')).toBeVisible()
+  await expect(page.getByText('Answering, can be joined')).toBeVisible()
   await page.getByRole('link', { name: 'pi-2' }).click()
   await drawer.getByRole('button', { name: 'Stop waiting' }).click()
   await expect(drawer.getByText('pi-2 can no longer be joined.')).toBeVisible()
   await page.keyboard.press('Escape')
-  await expect(page.getByText('Waiting to be joined')).toHaveCount(0)
+  await expect(page.getByText('can be joined')).toHaveCount(0)
 })
 
 test('health shows what needs attention, for one node or for all', async ({ page }) => {
@@ -216,6 +217,7 @@ test.describe('in safe mode', () => {
   })
 
   test('a change is tried again with the value that failed', async ({ page }) => {
+    await page.getByRole('button', { name: 'More about Memory for remembered answers' }).click()
     await page.getByRole('link', { name: 'Edit and try again: Memory' }).click()
     await expect(page.getByLabel('Value for all nodes', { exact: true })).toHaveValue('96MB')
     await expect(page.getByText('Not saved yet')).toBeVisible()

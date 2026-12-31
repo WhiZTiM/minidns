@@ -62,7 +62,7 @@
   >
     <GroupFields {form} id={group?.id} />
     {#if group && useCount > 0}
-      <Section title="Used by" isQuiet>
+      <Section title="Used in" isQuiet>
         <UseList {group} />
         {#if !isReadOnly && useCount > 1}
           <p class="note small secondary">

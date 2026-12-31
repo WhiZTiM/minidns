@@ -8,7 +8,9 @@
   import DeleteDialog from '../DeleteDialog.svelte'
   import BlocklistFields from './BlocklistFields.svelte'
   import { makeBlocklistForm } from './blocklistForm'
+  import BlocklistProblem from './BlocklistProblem.svelte'
   import BlocklistState from './BlocklistState.svelte'
+  import { hasProblem } from './describe'
 
   interface Props {
     // Left out to add one.
@@ -47,7 +49,8 @@
 >
   {#if list}
     <div class="lines">
-      <BlocklistState {list} onRefresh={isReadOnly ? undefined : onRefresh} />
+      <BlocklistState {list} />
+      {#if hasProblem(list)}<BlocklistProblem {list} onRefresh={isReadOnly ? undefined : onRefresh} />{/if}
       {#if list.updatedAt}
         <dl class="facts">
           <div>
