@@ -46,8 +46,8 @@
       <Menu
         look="borderless"
         items={[
-          { text: 'Change password', href: '/settings/password' },
-          { text: 'Sign out', onChoose: signOut },
+          { text: 'Change password', icon: 'key-round', href: '/settings/password' },
+          { text: 'Sign out', icon: 'log-out', onChoose: signOut },
         ]}
       >
         {me.name}<span class="caption">{me.role}</span>

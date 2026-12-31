@@ -57,7 +57,7 @@ which do. `src/dns/` also holds the "Why?" drawer, which is assembled from the o
 | [Drawer](#drawer) | One item of a list: see, add or edit it | Every page with a list | Bits UI |
 | [Dialog](#dialog) | A question that must be answered | `client-groups-in-use`, `cluster-remove`, `conflicts-confirm`, `users-demote`, `zone-delete` | Bits UI |
 | [Toasts](#toasts) | A message after a change, with "Undo" | `allowed-names-removed`, `blocklists-off` | HTML |
-| [Icon](#icon) | The 12 drawn icons | Inside the parts above | SVG |
+| [Icon](#icon) | The 12 drawn icons, and 11 from Lucide for the menus | Inside the parts above | SVG |
 | **`src/dns/`** | | | |
 | [ClientPicker](#clientpicker) | Groups, devices, addresses and ranges | `client-groups-group`, `record-*`, `routing-rules-rule` | Combobox |
 | [QuerySteps](#querysteps) | The five steps of a query | `lookup*`, `query-log-why`, dashboard | `ol` |
@@ -365,6 +365,7 @@ no clipboard, and minidns is often opened without it, so the button then selects
 - `look="link"` is for a menu in a row, such as "Add to a group".
 - A button with text gets a chevron. `detail` says what the action costs: "for 10 minutes". For a disabled
   item the reason takes its place, and the arrow keys still reach it.
+- `icon` puts an icon before the text of an item. Only the account menu has them.
 - Bits UI brings the keys, typing to find, Escape, and a place on the screen that fits.
 
 ### Form
@@ -455,7 +456,10 @@ sits at the bottom left, and on a phone above the search field.
 
 ### Icon
 
-The icons of the generator, without "plus", which no board uses.
+The icons of the generator, without "plus", which no board uses, and the few of
+[Lucide](https://lucide.dev) that stand in the navigation and the account menu. They are copied into
+`Icon.svelte`, so Lucide is not a dependency. Its licence has to go with every copy, so it is in
+`public/icons-license.txt`, which the build puts beside the UI.
 
 ## Components in `src/dns/`
 

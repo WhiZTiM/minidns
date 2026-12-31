@@ -10,6 +10,8 @@
 
   const icons: IconName[] = [
     'check', 'chevron', 'close', 'copy', 'down', 'menu', 'moon', 'more', 'right', 'search', 'sun', 'up',
+    'layout-dashboard', 'scroll-text', 'house', 'monitor-smartphone', 'globe', 'shield-ban', 'list-checks', 'network',
+    'settings', 'key-round', 'log-out',
   ]
   let chosen = $state('nothing')
   let isAnswering = $state(false)

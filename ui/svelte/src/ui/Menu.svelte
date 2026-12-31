@@ -8,7 +8,7 @@
 
   type Props = {
     // A detail says what the action costs, such as "for 10 minutes".
-    items: (Action & { detail?: string })[]
+    items: (Action & { icon?: IconName; detail?: string })[]
     look?: 'plain' | 'borderless' | 'link'
   } & (
     | { children: Snippet; icon?: IconName; 'aria-label'?: undefined }
@@ -56,6 +56,7 @@
                     aria-disabled={item.disabled ? 'true' : undefined}
                     class="list-item"
                   >
+                    {#if item.icon}<Icon name={item.icon} />{/if}
                     <span>{item.text}</span>
                     {#if typeof item.disabled === 'string' || item.detail}
                       <span class="list-detail">{typeof item.disabled === 'string' ? item.disabled : item.detail}</span>
@@ -74,5 +75,11 @@
 <style>
   .items {
     min-width: 200px;
+  }
+
+  /* As near to the text as in the navigation. */
+  .items :global(svg) {
+    margin-right: -4px;
+    color: var(--text-secondary);
   }
 </style>
