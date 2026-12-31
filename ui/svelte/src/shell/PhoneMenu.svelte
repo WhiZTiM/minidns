@@ -39,6 +39,7 @@
         <Button look="link" onclick={onSignOut}>Sign out</Button>
       </div>
       <a href="/settings/password" onclick={close}>Change password</a>
+      <a href="/api-reference" onclick={close}>API reference</a>
       <p class="caption">{describeServer(cluster).join(' ')}</p>
     </footer>
   </Modal>

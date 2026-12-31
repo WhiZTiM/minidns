@@ -1,5 +1,6 @@
 import { svelte } from '@sveltejs/vite-plugin-svelte'
 import { defineConfig, mergeConfig } from 'vite'
+import { serveApiDescription } from '../serveApiDescription.ts'
 import base from '../vite.config'
 
 // Builds and serves the UI and the gallery for the tests, with the content security policy of the product. It has its
@@ -8,7 +9,7 @@ const port = Number(process.env.TEST_PORT ?? 5310)
 const address = { host: '127.0.0.1', port, strictPort: true }
 
 export default defineConfig({
-  plugins: [svelte()],
+  plugins: [svelte(), serveApiDescription()],
   cacheDir: 'node_modules/.vite-gallery',
   build: {
     outDir: `test-results/build-${port}`,

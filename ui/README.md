@@ -3,7 +3,8 @@
 The minidns web UI, written in Svelte 5 with TypeScript and plain CSS.
 [ADR 0001](../docs/adr/0001-svelte-for-the-web-ui.md) says why.
 
-- `svelte/`: the UI. It works with example data from `src/api/` and is not connected to the server yet.
+- `svelte/`: the UI. It works with example data from `src/api/` and is not connected to the server yet, except for the
+  API reference.
 - `chakra/`: the same dashboard in React and Chakra UI, built for the comparison and not developed further.
 
 Run these from `ui/svelte/`:
@@ -23,6 +24,11 @@ its address. A state that the example data does not reach by itself is opened wi
 `/blocklists?state=empty` or `/query-log?state=failed`. `?as=viewer`, `editor` or `admin` opens a page with that role.
 The first-run setup is at `/setup`, where every code of eight letters and digits works, except `K7QD-M2XP`. The
 passwords that are typed there are only checked, and not kept.
+
+The **API reference** at `/api-reference` shows the server's description of its API and can send requests. It reads
+`/api/v1/openapi.json`. Without a server, `serveApiDescription.ts` answers it from `app/api/openapi.gen.json`, and every
+other path under `/api/` with 404. [How to change the description](../docs/dev-doc/API_DESCRIPTION.md) also says
+what the page can show. It is the only page that is loaded when it is opened, in a file of its own.
 
 The **gallery** shows every component with its states. `npm run dev` serves it at
 <http://127.0.0.1:5301/gallery/>. It is not part of the build.

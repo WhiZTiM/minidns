@@ -1,5 +1,6 @@
 import type { Component } from 'svelte'
 import AllowedNamesPage from './pages/allowed-names/AllowedNamesPage.svelte'
+import ApiReferencePage from './pages/api/ApiReferencePage.svelte'
 import Dashboard from './pages/dashboard/Dashboard.svelte'
 import BlocklistsPage from './pages/blocklists/BlocklistsPage.svelte'
 import ClientGroupsPage from './pages/client-groups/ClientGroupsPage.svelte'
@@ -59,6 +60,7 @@ const routes: Route[] = [
   { path: '/cluster/conflicts', page: ClusterPage },
   { path: '/cluster/add-node', page: ClusterPage },
   { path: '/cluster/nodes/:node', page: ClusterPage },
+  { path: '/api-reference/:id?', page: ApiReferencePage },
   { path: '/settings', page: SettingsPage },
   { path: '/settings/keys', page: SettingsPage },
   { path: '/settings/password', page: SettingsPage },

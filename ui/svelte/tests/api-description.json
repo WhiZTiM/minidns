@@ -1,0 +1,907 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Example API",
+    "version": "1.0.0",
+    "license": { "name": "Apache-2.0", "identifier": "Apache-2.0" },
+    "description": "An example for the tests, not the API of minidns.\n\nEvery response has the same **envelope**: `c` says which node answered.\n\n- `X-Host` chooses the node\n- Writes need an `Idempotency-Key`"
+  },
+  "servers": [ { "url": "/api/v1" } ],
+  "security": [ { "bearer": [] }, { "session": [] } ],
+  "tags": [
+    { "name": "Records", "description": "Names that this server answers itself." },
+    { "name": "Client groups", "description": "Named sets of clients." },
+    { "name": "Settings", "description": "Values that can be changed while it runs." },
+    { "name": "Lookup", "description": "Why a client gets the answer that it gets." }
+  ],
+  "paths": {
+    "/dns/records": {
+      "get": {
+        "operationId": "listRecords",
+        "tags": [ "Records" ],
+        "summary": "List records",
+        "parameters": [
+          { "$ref": "#/components/parameters/XHost" },
+          { "$ref": "#/components/parameters/Limit" },
+          { "$ref": "#/components/parameters/Cursor" },
+          {
+            "name": "type",
+            "in": "query",
+            "schema": { "$ref": "#/components/schemas/RecordType" },
+            "description": "Only records of this type."
+          },
+          {
+            "name": "exact",
+            "in": "query",
+            "schema": { "type": "boolean" },
+            "description": "Only the name itself."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "headers": { "X-Request-Id": { "$ref": "#/components/headers/XRequestId" } },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [ "c", "data", "page" ],
+                  "properties": {
+                    "c": { "$ref": "#/components/schemas/ClusterInfo" },
+                    "data": {
+                      "type": "array",
+                      "maxItems": 500,
+                      "items": { "$ref": "#/components/schemas/Record" }
+                    },
+                    "page": { "$ref": "#/components/schemas/Page" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/E400" },
+          "401": { "$ref": "#/components/responses/E401" },
+          "403": { "$ref": "#/components/responses/E403" },
+          "503": { "$ref": "#/components/responses/E503" }
+        }
+      }
+    },
+    "/dns/records/{name}/{type}": {
+      "parameters": [
+        {
+          "name": "name",
+          "in": "path",
+          "required": true,
+          "schema": { "type": "string", "maxLength": 253 },
+          "example": "nas.home.example.com"
+        },
+        {
+          "name": "type",
+          "in": "path",
+          "required": true,
+          "schema": { "$ref": "#/components/schemas/RecordType" },
+          "example": "A"
+        }
+      ],
+      "get": {
+        "operationId": "getRecord",
+        "tags": [ "Records" ],
+        "summary": "Read a record",
+        "parameters": [ { "$ref": "#/components/parameters/XHost" } ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "headers": {
+              "X-Request-Id": { "$ref": "#/components/headers/XRequestId" },
+              "ETag": { "$ref": "#/components/headers/ETag" }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [ "c", "data" ],
+                  "properties": {
+                    "c": { "$ref": "#/components/schemas/ClusterInfo" },
+                    "data": { "$ref": "#/components/schemas/Record" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/E400" },
+          "401": { "$ref": "#/components/responses/E401" },
+          "403": { "$ref": "#/components/responses/E403" },
+          "404": { "$ref": "#/components/responses/E404" },
+          "503": { "$ref": "#/components/responses/E503" }
+        }
+      },
+      "put": {
+        "operationId": "putRecord",
+        "tags": [ "Records" ],
+        "summary": "Create or replace a record",
+        "security": [ { "bearer": [] }, { "session": [], "csrf": [] } ],
+        "parameters": [
+          { "$ref": "#/components/parameters/XHost" },
+          { "$ref": "#/components/parameters/IdempotencyKey" },
+          { "$ref": "#/components/parameters/IfMatch" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RecordBody" },
+              "examples": {
+                "split": {
+                  "summary": "Split horizon",
+                  "value": {
+                    "ttl": 300,
+                    "answers": [
+                      {
+                        "action": "values",
+                        "clients": [ { "prefix": "192.0.2.0/24" } ],
+                        "values": [ "192.0.2.10" ]
+                      },
+                      { "action": "block", "clients": [ { "group": "kids" } ] }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "headers": {
+              "X-Request-Id": { "$ref": "#/components/headers/XRequestId" },
+              "ETag": { "$ref": "#/components/headers/ETag" }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [ "c", "data", "changeset", "warnings" ],
+                  "properties": {
+                    "c": { "$ref": "#/components/schemas/ClusterInfo" },
+                    "data": { "$ref": "#/components/schemas/Record" },
+                    "changeset": {
+                      "type": "string",
+                      "maxLength": 64,
+                      "description": "The changeset that this write produced.",
+                      "examples": [ "cs-42" ]
+                    },
+                    "warnings": {
+                      "type": "array",
+                      "maxItems": 100,
+                      "items": { "$ref": "#/components/schemas/Warning" }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/E400" },
+          "401": { "$ref": "#/components/responses/E401" },
+          "403": { "$ref": "#/components/responses/E403" },
+          "409": { "$ref": "#/components/responses/E409" },
+          "412": { "$ref": "#/components/responses/E412" },
+          "413": { "$ref": "#/components/responses/E413" },
+          "429": { "$ref": "#/components/responses/E429" },
+          "503": { "$ref": "#/components/responses/E503" }
+        }
+      },
+      "delete": {
+        "operationId": "deleteRecord",
+        "tags": [ "Records" ],
+        "summary": "Delete a record",
+        "security": [ { "bearer": [] }, { "session": [], "csrf": [] } ],
+        "parameters": [
+          { "$ref": "#/components/parameters/XHost" },
+          { "$ref": "#/components/parameters/IdempotencyKey" },
+          { "$ref": "#/components/parameters/IfMatch" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "headers": { "X-Request-Id": { "$ref": "#/components/headers/XRequestId" } },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [ "c", "data", "changeset", "warnings" ],
+                  "properties": {
+                    "c": { "$ref": "#/components/schemas/ClusterInfo" },
+                    "data": { "type": "null" },
+                    "changeset": {
+                      "type": "string",
+                      "maxLength": 64,
+                      "description": "The changeset that this write produced.",
+                      "examples": [ "cs-42" ]
+                    },
+                    "warnings": {
+                      "type": "array",
+                      "maxItems": 100,
+                      "items": { "$ref": "#/components/schemas/Warning" }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/E400" },
+          "401": { "$ref": "#/components/responses/E401" },
+          "403": { "$ref": "#/components/responses/E403" },
+          "404": { "$ref": "#/components/responses/E404" },
+          "409": { "$ref": "#/components/responses/E409" },
+          "412": { "$ref": "#/components/responses/E412" },
+          "413": { "$ref": "#/components/responses/E413" },
+          "429": { "$ref": "#/components/responses/E429" },
+          "503": { "$ref": "#/components/responses/E503" }
+        }
+      }
+    },
+    "/dns/client-groups": {
+      "get": {
+        "operationId": "listClientGroups",
+        "tags": [ "Client groups" ],
+        "summary": "List client groups",
+        "parameters": [
+          { "$ref": "#/components/parameters/XHost" },
+          { "$ref": "#/components/parameters/Limit" },
+          { "$ref": "#/components/parameters/Cursor" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "headers": { "X-Request-Id": { "$ref": "#/components/headers/XRequestId" } },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [ "c", "data", "page" ],
+                  "properties": {
+                    "c": { "$ref": "#/components/schemas/ClusterInfo" },
+                    "data": {
+                      "type": "array",
+                      "maxItems": 500,
+                      "items": { "$ref": "#/components/schemas/ClientGroup" }
+                    },
+                    "page": { "$ref": "#/components/schemas/Page" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/E400" },
+          "401": { "$ref": "#/components/responses/E401" },
+          "403": { "$ref": "#/components/responses/E403" },
+          "503": { "$ref": "#/components/responses/E503" }
+        }
+      }
+    },
+    "/dns/client-groups/{key}": {
+      "put": {
+        "operationId": "putClientGroup",
+        "tags": [ "Client groups" ],
+        "summary": "Create or replace a client group",
+        "security": [ { "bearer": [] }, { "session": [], "csrf": [] } ],
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "pattern": "^[a-z0-9-]{1,63}$" },
+            "example": "kids"
+          },
+          { "$ref": "#/components/parameters/XHost" },
+          { "$ref": "#/components/parameters/IdempotencyKey" },
+          { "$ref": "#/components/parameters/IfMatch" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ClientGroup" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "headers": {
+              "X-Request-Id": { "$ref": "#/components/headers/XRequestId" },
+              "ETag": { "$ref": "#/components/headers/ETag" }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [ "c", "data", "changeset", "warnings" ],
+                  "properties": {
+                    "c": { "$ref": "#/components/schemas/ClusterInfo" },
+                    "data": { "$ref": "#/components/schemas/ClientGroup" },
+                    "changeset": {
+                      "type": "string",
+                      "maxLength": 64,
+                      "description": "The changeset that this write produced.",
+                      "examples": [ "cs-42" ]
+                    },
+                    "warnings": {
+                      "type": "array",
+                      "maxItems": 100,
+                      "items": { "$ref": "#/components/schemas/Warning" }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/E400" },
+          "401": { "$ref": "#/components/responses/E401" },
+          "403": { "$ref": "#/components/responses/E403" },
+          "409": { "$ref": "#/components/responses/E409" },
+          "412": { "$ref": "#/components/responses/E412" },
+          "413": { "$ref": "#/components/responses/E413" },
+          "429": { "$ref": "#/components/responses/E429" },
+          "503": { "$ref": "#/components/responses/E503" }
+        }
+      }
+    },
+    "/config": {
+      "get": {
+        "operationId": "listSettings",
+        "tags": [ "Settings" ],
+        "summary": "List settings",
+        "parameters": [ { "$ref": "#/components/parameters/XHost" } ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "headers": { "X-Request-Id": { "$ref": "#/components/headers/XRequestId" } },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [ "c", "data", "page" ],
+                  "properties": {
+                    "c": { "$ref": "#/components/schemas/ClusterInfo" },
+                    "data": {
+                      "type": "array",
+                      "maxItems": 500,
+                      "items": { "$ref": "#/components/schemas/Setting" }
+                    },
+                    "page": { "$ref": "#/components/schemas/Page" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/E400" },
+          "401": { "$ref": "#/components/responses/E401" },
+          "403": { "$ref": "#/components/responses/E403" },
+          "503": { "$ref": "#/components/responses/E503" }
+        }
+      }
+    },
+    "/config/{key}": {
+      "put": {
+        "operationId": "putSetting",
+        "tags": [ "Settings" ],
+        "summary": "Change a setting",
+        "security": [ { "bearer": [] }, { "session": [], "csrf": [] } ],
+        "x-status": "planned",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "maxLength": 100 },
+            "example": "dns.cache_size"
+          },
+          { "$ref": "#/components/parameters/XHost" },
+          { "$ref": "#/components/parameters/IdempotencyKey" },
+          { "$ref": "#/components/parameters/IfMatch" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [ "value" ],
+                "properties": { "value": { "type": [ "string", "number", "boolean", "null" ] } }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "headers": {
+              "X-Request-Id": { "$ref": "#/components/headers/XRequestId" },
+              "ETag": { "$ref": "#/components/headers/ETag" }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [ "c", "data", "changeset", "warnings" ],
+                  "properties": {
+                    "c": { "$ref": "#/components/schemas/ClusterInfo" },
+                    "data": { "$ref": "#/components/schemas/Setting" },
+                    "changeset": {
+                      "type": "string",
+                      "maxLength": 64,
+                      "description": "The changeset that this write produced.",
+                      "examples": [ "cs-42" ]
+                    },
+                    "warnings": {
+                      "type": "array",
+                      "maxItems": 100,
+                      "items": { "$ref": "#/components/schemas/Warning" }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/E400" },
+          "401": { "$ref": "#/components/responses/E401" },
+          "403": { "$ref": "#/components/responses/E403" },
+          "409": { "$ref": "#/components/responses/E409" },
+          "412": { "$ref": "#/components/responses/E412" },
+          "413": { "$ref": "#/components/responses/E413" },
+          "429": { "$ref": "#/components/responses/E429" },
+          "503": { "$ref": "#/components/responses/E503" }
+        }
+      }
+    },
+    "/dns/lookup": {
+      "post": {
+        "operationId": "lookup",
+        "tags": [ "Lookup" ],
+        "summary": "Explain a lookup",
+        "description": "Changes nothing. It is answered by the node that received it unless `X-Host` names another.",
+        "security": [ { "bearer": [] }, { "session": [], "csrf": [] } ],
+        "parameters": [
+          { "$ref": "#/components/parameters/XHost" },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": { "$ref": "#/components/requestBodies/Lookup" },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "headers": { "X-Request-Id": { "$ref": "#/components/headers/XRequestId" } },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [ "c", "data" ],
+                  "properties": {
+                    "c": { "$ref": "#/components/schemas/ClusterInfo" },
+                    "data": {
+                      "type": "array",
+                      "maxItems": 16,
+                      "items": { "$ref": "#/components/schemas/LookupResult" }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/E400" },
+          "401": { "$ref": "#/components/responses/E401" },
+          "403": { "$ref": "#/components/responses/E403" },
+          "503": { "$ref": "#/components/responses/E503" }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ClusterInfo": {
+        "type": "object",
+        "description": "Which nodes took part in the request.",
+        "required": [ "p", "s" ],
+        "properties": {
+          "p": {
+            "type": "string",
+            "maxLength": 63,
+            "description": "Processed by: the node that handled the request.",
+            "examples": [ "node-a" ]
+          },
+          "s": {
+            "type": "string",
+            "maxLength": 63,
+            "description": "Self: the node that the client is connected to.",
+            "examples": [ "node-b" ]
+          }
+        }
+      },
+      "Page": {
+        "type": "object",
+        "required": [ "next" ],
+        "properties": {
+          "next": {
+            "type": [ "string", "null" ],
+            "maxLength": 512,
+            "description": "Cursor of the next page, or `null` on the last one."
+          }
+        }
+      },
+      "Warning": {
+        "type": "object",
+        "required": [ "code", "message" ],
+        "properties": {
+          "code": { "type": "string", "enum": [ "unused_answer", "overlapping_clients" ] },
+          "message": { "type": "string", "maxLength": 500 }
+        }
+      },
+      "Problem": {
+        "type": "object",
+        "required": [ "path", "message" ],
+        "properties": {
+          "path": { "type": "string", "maxLength": 200, "examples": [ "answers[0].action" ] },
+          "message": { "type": "string", "maxLength": 500 }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "required": [ "c", "error" ],
+        "properties": {
+          "c": { "$ref": "#/components/schemas/ClusterInfo" },
+          "error": {
+            "type": "object",
+            "required": [ "code", "message", "retryable" ],
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "invalid_request",
+                  "validation_failed",
+                  "unauthenticated",
+                  "forbidden",
+                  "not_found",
+                  "in_use",
+                  "version_mismatch",
+                  "too_large",
+                  "rate_limited",
+                  "no_primary",
+                  "node_unreachable",
+                  "halted"
+                ]
+              },
+              "message": { "type": "string", "maxLength": 500 },
+              "retryable": { "type": "boolean" },
+              "details": {
+                "oneOf": [
+                  { "type": "array", "maxItems": 100, "items": { "$ref": "#/components/schemas/Problem" } },
+                  { "type": "object", "additionalProperties": true }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "Client": {
+        "description": "Either a client group or a prefix.",
+        "oneOf": [
+          { "$ref": "#/components/schemas/ClientByGroup" },
+          { "$ref": "#/components/schemas/ClientByPrefix" }
+        ]
+      },
+      "ClientByGroup": {
+        "title": "A client group",
+        "type": "object",
+        "required": [ "group" ],
+        "additionalProperties": false,
+        "properties": { "group": { "type": "string", "pattern": "^[a-z0-9-]{1,63}$", "examples": [ "kids" ] } }
+      },
+      "ClientByPrefix": {
+        "title": "A prefix",
+        "type": "object",
+        "required": [ "prefix" ],
+        "additionalProperties": false,
+        "properties": {
+          "prefix": {
+            "type": "string",
+            "maxLength": 43,
+            "description": "An address or a prefix in CIDR form.",
+            "examples": [ "192.0.2.0/24" ]
+          }
+        }
+      },
+      "Answer": {
+        "description": "What a client gets. **`action`** chooses the shape.",
+        "oneOf": [
+          { "$ref": "#/components/schemas/AnswerValues" },
+          { "$ref": "#/components/schemas/AnswerAlias" },
+          { "$ref": "#/components/schemas/AnswerBlock" },
+          { "$ref": "#/components/schemas/AnswerForward" }
+        ],
+        "discriminator": {
+          "propertyName": "action",
+          "mapping": {
+            "values": "#/components/schemas/AnswerValues",
+            "alias": "#/components/schemas/AnswerAlias",
+            "block": "#/components/schemas/AnswerBlock",
+            "forward": "#/components/schemas/AnswerForward"
+          }
+        }
+      },
+      "AnswerBase": {
+        "type": "object",
+        "required": [ "clients" ],
+        "properties": {
+          "clients": {
+            "type": "array",
+            "maxItems": 64,
+            "items": { "$ref": "#/components/schemas/Client" },
+            "description": "Empty means every client that no other answer matches."
+          }
+        }
+      },
+      "AnswerValues": {
+        "title": "values",
+        "allOf": [
+          { "$ref": "#/components/schemas/AnswerBase" },
+          {
+            "type": "object",
+            "required": [ "action", "values" ],
+            "properties": {
+              "action": { "const": "values" },
+              "values": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 64,
+                "items": { "type": "string", "maxLength": 1024 },
+                "examples": [ [ "192.0.2.10" ] ]
+              }
+            }
+          }
+        ]
+      },
+      "AnswerAlias": {
+        "title": "alias",
+        "allOf": [
+          { "$ref": "#/components/schemas/AnswerBase" },
+          {
+            "type": "object",
+            "required": [ "action", "target" ],
+            "properties": {
+              "action": { "const": "alias" },
+              "target": { "type": "string", "maxLength": 253, "examples": [ "nas.home.example.com" ] }
+            }
+          }
+        ]
+      },
+      "AnswerBlock": {
+        "title": "block",
+        "allOf": [
+          { "$ref": "#/components/schemas/AnswerBase" },
+          {
+            "type": "object",
+            "required": [ "action" ],
+            "properties": {
+              "action": { "const": "block" },
+              "mode": { "type": "string", "enum": [ "nxdomain", "zero_address" ], "default": "nxdomain" }
+            }
+          }
+        ]
+      },
+      "AnswerForward": {
+        "title": "forward",
+        "allOf": [
+          { "$ref": "#/components/schemas/AnswerBase" },
+          {
+            "type": "object",
+            "required": [ "action" ],
+            "properties": {
+              "action": { "const": "forward" },
+              "upstream_group": { "type": [ "string", "null" ], "maxLength": 63 }
+            }
+          }
+        ]
+      },
+      "RecordBody": {
+        "type": "object",
+        "required": [ "ttl", "answers" ],
+        "additionalProperties": false,
+        "properties": {
+          "ttl": { "type": "integer", "minimum": 0, "maximum": 604800, "default": 300, "description": "Seconds." },
+          "comment": { "type": "string", "maxLength": 500 },
+          "answers": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 64,
+            "items": { "$ref": "#/components/schemas/Answer" }
+          }
+        }
+      },
+      "RecordType": { "type": "string", "enum": [ "A", "AAAA", "CNAME", "TXT", "MX", "SRV" ] },
+      "Record": {
+        "allOf": [
+          {
+            "type": "object",
+            "required": [ "name", "type", "updated_at" ],
+            "properties": {
+              "name": { "type": "string", "maxLength": 253, "examples": [ "nas.home.example.com" ] },
+              "type": { "$ref": "#/components/schemas/RecordType" },
+              "updated_at": { "type": "string", "format": "date-time" }
+            }
+          },
+          { "$ref": "#/components/schemas/RecordBody" }
+        ]
+      },
+      "ClientGroup": {
+        "type": "object",
+        "required": [ "key", "name", "members" ],
+        "properties": {
+          "key": { "type": "string", "pattern": "^[a-z0-9-]{1,63}$" },
+          "name": { "type": "string", "maxLength": 100 },
+          "members": {
+            "type": "array",
+            "maxItems": 256,
+            "items": { "type": "string", "maxLength": 43 },
+            "examples": [ [ "192.0.2.7", "2001:db8::/64" ] ]
+          },
+          "labels": {
+            "type": "object",
+            "description": "Notes of your own.",
+            "additionalProperties": { "type": "string", "maxLength": 100 }
+          }
+        }
+      },
+      "Setting": {
+        "type": "object",
+        "required": [ "key", "label", "value", "scope" ],
+        "properties": {
+          "key": { "type": "string", "maxLength": 100 },
+          "label": { "type": "string", "maxLength": 200 },
+          "scope": { "type": "string", "enum": [ "cluster", "node" ] },
+          "value": { "type": [ "string", "number", "boolean", "null" ] },
+          "needs_restart": { "type": "boolean", "default": false }
+        }
+      },
+      "LookupRequest": {
+        "type": "object",
+        "required": [ "name", "types", "clients" ],
+        "properties": {
+          "name": { "type": "string", "maxLength": 253, "examples": [ "ads.example.com" ] },
+          "types": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 6,
+            "items": { "$ref": "#/components/schemas/RecordType" }
+          },
+          "clients": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 16,
+            "items": { "type": "string", "maxLength": 45 },
+            "examples": [ [ "192.0.2.7" ] ]
+          },
+          "ask_upstream": { "type": "boolean", "default": false },
+          "draft": { "$ref": "#/components/schemas/RecordBody" }
+        }
+      },
+      "LookupStep": {
+        "type": "object",
+        "required": [ "stage", "outcome" ],
+        "properties": {
+          "stage": { "type": "string", "enum": [ "local", "filter", "blocklist", "route", "cache", "upstream" ] },
+          "outcome": { "type": "string", "maxLength": 200 },
+          "lost": { "type": "array", "maxItems": 20, "items": { "type": "string", "maxLength": 200 } },
+          "children": {
+            "type": "array",
+            "maxItems": 20,
+            "description": "Steps inside this one. The schema refers to itself.",
+            "items": { "$ref": "#/components/schemas/LookupStep" }
+          }
+        }
+      },
+      "LookupResult": {
+        "type": "object",
+        "required": [ "client", "groups", "answer", "steps" ],
+        "properties": {
+          "client": { "type": "string", "maxLength": 45 },
+          "groups": { "type": "array", "maxItems": 64, "items": { "type": "string" } },
+          "answer": { "$ref": "#/components/schemas/Answer" },
+          "steps": { "type": "array", "maxItems": 20, "items": { "$ref": "#/components/schemas/LookupStep" } }
+        }
+      }
+    },
+    "securitySchemes": {
+      "bearer": { "type": "http", "scheme": "bearer", "description": "An API token." },
+      "session": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "minidns_session",
+        "description": "Set by signing in to the web UI."
+      },
+      "csrf": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-CSRF-Token",
+        "description": "Needed for writes with the session cookie."
+      }
+    },
+    "parameters": {
+      "XHost": {
+        "name": "X-Host",
+        "in": "header",
+        "description": "Which node serves the request: `primary`, `self` or a node name.",
+        "schema": { "type": "string", "maxLength": 63, "default": "primary" }
+      },
+      "IdempotencyKey": {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": true,
+        "description": "An ID chosen by the client, so that a retry is not applied twice.",
+        "schema": { "type": "string", "minLength": 8, "maxLength": 64 }
+      },
+      "IfMatch": {
+        "name": "If-Match",
+        "in": "header",
+        "description": "The `ETag` that was read. The write is refused if the item has changed.",
+        "schema": { "type": "string", "maxLength": 128 }
+      },
+      "Limit": {
+        "name": "limit",
+        "in": "query",
+        "schema": { "type": "integer", "minimum": 1, "maximum": 500, "default": 100 }
+      },
+      "Cursor": { "name": "cursor", "in": "query", "schema": { "type": "string", "maxLength": 512 } }
+    },
+    "headers": {
+      "XRequestId": {
+        "description": "An ID of this request, also in the logs.",
+        "schema": { "type": "string", "maxLength": 64 }
+      },
+      "ETag": { "description": "The version of the item.", "schema": { "type": "string", "maxLength": 128 } },
+      "RetryAfter": { "description": "Seconds to wait.", "schema": { "type": "integer", "minimum": 0 } }
+    },
+    "responses": {
+      "E400": {
+        "description": "The request is not valid.",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      },
+      "E401": {
+        "description": "Not signed in.",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      },
+      "E403": {
+        "description": "The role does not allow this.",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      },
+      "E404": {
+        "description": "There is no such item.",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      },
+      "E409": {
+        "description": "The state of the cluster or of the item does not allow this.",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      },
+      "E412": {
+        "description": "The item has changed since it was read.",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      },
+      "E413": {
+        "description": "The body is too large.",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      },
+      "E429": {
+        "description": "Too many requests.",
+        "headers": { "Retry-After": { "$ref": "#/components/headers/RetryAfter" } },
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      },
+      "E503": {
+        "description": "There is no primary, or the node cannot be reached.",
+        "headers": { "Retry-After": { "$ref": "#/components/headers/RetryAfter" } },
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      }
+    },
+    "requestBodies": {
+      "Lookup": {
+        "required": true,
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/LookupRequest" } } },
+        "description": "What to look up, and for whom."
+      }
+    }
+  }
+}

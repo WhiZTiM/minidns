@@ -47,6 +47,7 @@
         look="borderless"
         items={[
           { text: 'Change password', icon: 'key-round', href: '/settings/password' },
+          { text: 'API reference', icon: 'braces', href: '/api-reference' },
           { text: 'Sign out', icon: 'log-out', onChoose: signOut },
         ]}
       >

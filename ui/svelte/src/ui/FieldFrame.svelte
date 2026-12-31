@@ -64,7 +64,7 @@
     box-shadow: inset 0 0 0 1px var(--text);
   }
 
-  .border:has(:global(:is(input, [role='combobox']):focus-visible)) {
+  .border:has(:global(:is(input, textarea, [role='combobox']):focus-visible)) {
     outline: 2px solid var(--focus);
     outline-offset: 2px;
   }
@@ -75,7 +75,7 @@
   }
 
   /* The control fills the frame and has no look of its own. :where leaves room for a field with chips. */
-  .border :global(:where(input, [role='combobox'])) {
+  .border :global(:where(input, textarea, [role='combobox'])) {
     flex: 1;
     align-self: stretch;
     min-width: 0;
