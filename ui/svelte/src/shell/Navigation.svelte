@@ -1,9 +1,15 @@
 <script lang="ts">
   import { route } from '../routing.svelte'
   import Icon, { type IconName } from '../ui/Icon.svelte'
+  import Tooltip from './Tooltip.svelte'
 
-  // On a phone the menu closes when a page is chosen.
-  let { onChoose }: { onChoose?: () => void } = $props()
+  interface Props {
+    // Then only the icons are seen. The words stay in the page as the names of the links.
+    isCollapsed?: boolean
+    // On a phone the menu closes when a page is chosen.
+    onChoose?: () => void
+  }
+  let { isCollapsed, onChoose }: Props = $props()
 
   const sections: { title: string; links: { text: string; href: string; icon: IconName }[] }[] = [
     {
@@ -44,10 +50,16 @@
 </script>
 
 {#snippet page(text: string, href: string, icon: IconName)}
-  <a {href} aria-current={isCurrent(href) ? 'page' : undefined} onclick={onChoose}><Icon name={icon} />{text}</a>
+  <Tooltip {text} isOff={!isCollapsed}>
+    {#snippet control(props)}
+      <a {...props} {href} aria-current={isCurrent(href) ? 'page' : undefined} onclick={onChoose}>
+        <Icon name={icon} /><span>{text}</span>
+      </a>
+    {/snippet}
+  </Tooltip>
 {/snippet}
 
-<nav aria-label="Main">
+<nav aria-label="Main" class={{ collapsed: isCollapsed }}>
   {@render page('Dashboard', '/', 'layout-dashboard')}
   {#each sections as section (section.title)}
     <div>
@@ -61,7 +73,7 @@
   nav {
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 12px;
   }
 
   div {
@@ -71,7 +83,7 @@
   }
 
   h3 {
-    padding: 0 8px 2px;
+    padding: 0 10px 2px;
     color: var(--text-caption);
     font: 600 var(--type-caption) var(--font-text);
   }
@@ -80,9 +92,9 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    height: 2rem;
+    height: var(--control-height);
     /* Less at the end, so that "Allowed and blocked" has room for one line in a wider font too. */
-    padding: 0 4px 0 8px;
+    padding: 0 4px 0 10px;
     border-radius: var(--radius-control);
     text-decoration: none;
   }
@@ -111,11 +123,35 @@
     outline-offset: 2px;
   }
 
-  @media (width < 768px) {
-    nav {
-      gap: 12px;
+  /* The headings keep their space, so that the icons stay where they are. */
+  .collapsed :is(h3, span) {
+    opacity: 0;
+  }
+
+  @media (width >= 768px) {
+    a {
+      overflow: hidden;
     }
 
+    /* As wide as in the open sidebar, so that the words do not break anew while the width changes. */
+    span {
+      flex: none;
+      width: 149px;
+    }
+
+    h3 {
+      white-space: nowrap;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    h3,
+    span {
+      transition: opacity 100ms ease-out;
+    }
+  }
+
+  @media (width < 768px) {
     div {
       gap: 0;
     }
@@ -126,7 +162,6 @@
     }
 
     a {
-      height: var(--control-height);
       padding: 0 12px;
       font: 400 var(--type-control) var(--font-text);
     }

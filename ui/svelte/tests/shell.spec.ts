@@ -107,10 +107,72 @@ test('an address that leads nowhere says so', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible()
 })
 
+test('the sidebar collapses to icons that keep their names, and stays so after a reload', async ({ page }) => {
+  const sidebar = page.getByRole('complementary')
+  const groups = sidebar.getByRole('link', { name: 'Client groups' })
+  const place = await groups.locator('svg').boundingBox()
+  await sidebar.getByRole('button', { name: 'Collapse navigation' }).click()
+  await expect(sidebar).toHaveCSS('width', '57px')
+  await page.reload()
+  await expect(sidebar).toHaveCSS('width', '57px')
+  expect(await groups.locator('svg').boundingBox()).toEqual(place)
+
+  await sidebar.getByRole('link', { name: 'Local DNS' }).focus()
+  await page.keyboard.press('Tab')
+  await expect(groups).toBeFocused()
+  await expect(page.getByRole('tooltip')).toHaveText('Client groups')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('tooltip')).toHaveCount(0)
+  await sidebar.getByRole('button', { name: 'About this server' }).hover()
+  await expect(page.getByRole('tooltip')).toContainText('Version')
+
+  await sidebar.getByRole('button', { name: 'Expand navigation' }).press('Enter')
+  await expect(sidebar.getByRole('button', { name: 'Collapse navigation' })).toBeFocused()
+  await expect(sidebar).toHaveCSS('width', '208px')
+  await expect(page.getByRole('tooltip')).toHaveCount(0)
+})
+
+test('the sidebar starts collapsed in a narrow window, until somebody chooses', async ({ page }) => {
+  const sidebar = page.getByRole('complementary')
+  await page.setViewportSize({ width: 999, height: 800 })
+  await expect(sidebar).toHaveCSS('width', '57px')
+  await page.setViewportSize({ width: 1000, height: 800 })
+  await expect(sidebar).toHaveCSS('width', '208px')
+  await page.setViewportSize({ width: 820, height: 800 })
+  await sidebar.getByRole('button', { name: 'Expand navigation' }).click()
+  await page.reload()
+  await expect(sidebar).toHaveCSS('width', '208px')
+})
+
+test('a browser that stores nothing can still collapse the sidebar', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', {
+      get() {
+        throw new DOMException('Refused', 'SecurityError')
+      },
+    })
+  })
+  await page.reload()
+  await page.getByRole('button', { name: 'Collapse navigation' }).click()
+  await expect(page.getByRole('button', { name: 'Expand navigation' })).toBeVisible()
+})
+
+test.describe('with a finger', () => {
+  test.use({ hasTouch: true, viewport: { width: 820, height: 800 } })
+
+  test('a tap shows what the collapsed sidebar says about the server', async ({ page }) => {
+    await page.getByRole('button', { name: 'About this server' }).tap()
+    await expect(page.getByRole('tooltip')).toContainText('Version')
+    await page.getByRole('main').tap({ position: { x: 5, y: 5 } })
+    await expect(page.getByRole('tooltip')).toHaveCount(0)
+  })
+})
+
 test.describe('on a phone', () => {
   test.use({ viewport: phone })
 
   test('the menu leads to a page and closes', async ({ page }) => {
+    await expect(page.getByRole('complementary')).toHaveCount(0)
     await page.getByRole('button', { name: 'Menu' }).click()
     await page.getByRole('dialog').getByRole('link', { name: 'Allowed and blocked' }).click()
     await expect(page.getByRole('dialog')).toBeHidden()

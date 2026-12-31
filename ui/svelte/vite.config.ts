@@ -7,7 +7,7 @@ export default defineConfig({
   plugins: [svelte()],
   build: {
     sourcemap: false,
-    // One file for all pages, 177 kB when it is sent. Loading pages in parts would give each of them one more state.
+    // One file for all pages, 186 kB when it is sent. Loading pages in parts would give each of them one more state.
     chunkSizeWarningLimit: 700,
   },
   server: address,

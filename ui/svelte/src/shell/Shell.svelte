@@ -1,5 +1,6 @@
 <!-- The frame around a page: navigation, status and banners. The page comes when cluster and user are known. -->
 <script lang="ts">
+  import { Tooltip } from 'bits-ui'
   import type { Snippet } from 'svelte'
   import { getBrokenLists } from '../api/blocklists'
   import { getCluster } from '../api/cluster'
@@ -46,20 +47,22 @@
 </script>
 
 {#if cluster && me.data}
-  <div class="shell">
-    {#if !isPhone.current}<Sidebar {cluster} />{/if}
-    <div class="page">
-      <TopBar
-        {cluster}
-        me={me.data}
-        status={getStatus(cluster, blocking.pause, brokenLists.data ?? [])}
-        brokenLists={brokenLists.data ?? []}
-      />
-      <Banners {cluster} me={me.data} />
-      {@render children()}
-      {#if isPhone.current}<div class="search"><Search placeholder="Check a name" /></div>{/if}
+  <Tooltip.Provider delayDuration={250} ignoreNonKeyboardFocus>
+    <div class="shell">
+      {#if !isPhone.current}<Sidebar {cluster} />{/if}
+      <div class="page">
+        <TopBar
+          {cluster}
+          me={me.data}
+          status={getStatus(cluster, blocking.pause, brokenLists.data ?? [])}
+          brokenLists={brokenLists.data ?? []}
+        />
+        <Banners {cluster} me={me.data} />
+        {@render children()}
+        {#if isPhone.current}<div class="search"><Search placeholder="Check a name" /></div>{/if}
+      </div>
     </div>
-  </div>
+  </Tooltip.Provider>
 {/if}
 
 <style>

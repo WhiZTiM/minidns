@@ -1,9 +1,11 @@
+import { readSavedChoice, saveChoice } from './savedChoice'
+
 type Theme = 'light' | 'dark'
 
 const storageKey = 'theme'
 
 function readInitialTheme(): Theme {
-  const saved = localStorage.getItem(storageKey)
+  const saved = readSavedChoice(storageKey)
   if (saved === 'light' || saved === 'dark') return saved
   return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
 }
@@ -18,5 +20,5 @@ export function getOtherTheme(): Theme {
 export function switchTheme() {
   theme.current = getOtherTheme()
   document.documentElement.dataset.theme = theme.current
-  localStorage.setItem(storageKey, theme.current)
+  saveChoice(storageKey, theme.current)
 }

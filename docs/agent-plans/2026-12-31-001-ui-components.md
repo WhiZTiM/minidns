@@ -57,7 +57,7 @@ which do. `src/dns/` also holds the "Why?" drawer, which is assembled from the o
 | [Drawer](#drawer) | One item of a list: see, add or edit it | Every page with a list | Bits UI |
 | [Dialog](#dialog) | A question that must be answered | `client-groups-in-use`, `cluster-remove`, `conflicts-confirm`, `users-demote`, `zone-delete` | Bits UI |
 | [Toasts](#toasts) | A message after a change, with "Undo" | `allowed-names-removed`, `blocklists-off` | HTML |
-| [Icon](#icon) | The 12 drawn icons, and 11 from Lucide for the menus | Inside the parts above | SVG |
+| [Icon](#icon) | The 13 drawn icons, and 12 from Lucide for the menus | Inside the parts above | SVG |
 | **`src/dns/`** | | | |
 | [ClientPicker](#clientpicker) | Groups, devices, addresses and ranges | `client-groups-group`, `record-*`, `routing-rules-rule` | Combobox |
 | [QuerySteps](#querysteps) | The five steps of a query | `lookup*`, `query-log-why`, dashboard | `ol` |
@@ -80,6 +80,7 @@ Plain HTML with the base style:
 | Part | Where |
 | --- | --- |
 | Shell, navigation, top bar, search, banner, phone menu | `src/shell/`: placed once, around every page |
+| Collapsed sidebar | `src/shell/`: 57 px instead of 208, with icons that stay in their place. Tooltips from Bits UI name them, also on focus. Below 1000 px it starts collapsed, and what somebody chooses is kept in the browser |
 | Status control and its panel | `src/shell/`. A button with `aria-expanded` and a panel after it, closed by Escape or a click outside. It holds text and links and is not a menu, so it needs no Bits UI |
 | Signing in again over a form | `src/shell/`, from Modal and Form: it is a form, where Enter submits |
 | Who a blocklist applies to | `pages/blocklists/` |
@@ -125,8 +126,9 @@ each field on a phone come with the first page that needs them (`lookup-phone`).
 **Breakpoints** are 768 and 1120, and 1000 for wide tables. CSS cannot read a property in a media query,
 so they are written as numbers. `src/ui/isPhone.ts` has the first one for scripts.
 
-**Motion.** Only the drawer moves: 16 px and a fade in 160 ms, with its scrim. It appears at once if
-the system asks for reduced motion. There are no other transitions and no spinners.
+**Motion.** The drawer moves 16 px and fades in within 160 ms, with its scrim. The sidebar changes its
+width in 160 ms, and its words fade in 100 ms. Both happen at once if the system asks for reduced motion.
+There are no other transitions and no spinners.
 
 **Hover, press and focus** change at once, and look like this everywhere:
 
@@ -457,7 +459,7 @@ sits at the bottom left, and on a phone above the search field.
 ### Icon
 
 The icons of the generator, without "plus", which no board uses, and the few of
-[Lucide](https://lucide.dev) that stand in the navigation and the account menu. They are copied into
+[Lucide](https://lucide.dev) that stand in the sidebar and the account menu. They are copied into
 `Icon.svelte`, so Lucide is not a dependency. Its licence has to go with every copy, so it is in
 `public/icons-license.txt`, which the build puts beside the UI.
 

@@ -1,6 +1,7 @@
 <!-- Why a query got its answer, and the form that changes it. The dashboard and the query log use it. -->
 <script lang="ts">
   import type { ComponentProps } from 'svelte'
+  import { readSavedChoice, saveChoice } from '../savedChoice'
   import Button from '../ui/Button.svelte'
   import Disclosure from '../ui/Disclosure.svelte'
   import Drawer from '../ui/Drawer.svelte'
@@ -27,14 +28,14 @@
 
   const storageKey = 'query-steps'
 
-  let areStepsOpen = $state(localStorage.getItem(storageKey) === 'open')
+  let areStepsOpen = $state(readSavedChoice(storageKey) === 'open')
   let answer: HTMLElement
 
   const summary = $derived(summarize(query, !asked))
   const isDecided = $derived(save?.kind === 'saved')
   const decision = $derived(summary.kind === 'blocked' ? 'allow' : 'block')
 
-  $effect(() => localStorage.setItem(storageKey, areStepsOpen ? 'open' : 'closed'))
+  $effect(() => saveChoice(storageKey, areStepsOpen ? 'open' : 'closed'))
 
   // The button that was pressed is gone then.
   let wasDecided = false

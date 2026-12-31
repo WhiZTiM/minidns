@@ -68,6 +68,10 @@
   color-scheme: dark;
 }
 
+:root[data-sidebar='collapsed'] {
+  --sidebar-width: 57px;
+}
+
 @media (width < 768px) {
   :root {
     /* A phone zooms in on a field with smaller text. */
