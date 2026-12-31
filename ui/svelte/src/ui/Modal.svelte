@@ -2,13 +2,16 @@
 <script lang="ts">
   import { Dialog } from 'bits-ui'
   import type { Snippet } from 'svelte'
+  import DrawerEdge from './DrawerEdge.svelte'
+  import { getDrawerWidth } from './drawerWidth.svelte'
   import { focusPageTitle } from './focus'
+  import { isPhone } from './isPhone'
   import { markModal } from './modalContext'
 
   interface Props {
     // 'side' is a drawer, 'middle' a question that has to be answered, 'screen' the menu of a phone.
     place: 'side' | 'middle' | 'screen'
-    // Only for 'side'.
+    // Only for 'side': 720 px instead of 480, if nobody chose more.
     isWide?: boolean
     titleId: string
     descriptionId?: string
@@ -18,6 +21,9 @@
     children: Snippet
   }
   let { place, isWide, titleId, descriptionId, firstFocus, onClose, children }: Props = $props()
+
+  const usualWidth = $derived(isWide ? 720 : 480)
+  const canResize = $derived(place === 'side' && !isPhone.current)
 
   const opener = document.activeElement
   let row: HTMLElement | null = null
@@ -68,9 +74,12 @@
         role={place === 'middle' ? 'alertdialog' : 'dialog'}
         aria-labelledby={titleId}
         aria-describedby={descriptionId}
-        class={[place, { wide: isWide }]}
+        class={place}
+        style:width={canResize ? `${getDrawerWidth(usualWidth)}px` : undefined}
       >
         {@render children()}
+        <!-- Last, so that the first control gets the focus. -->
+        {#if canResize}<DrawerEdge usual={usualWidth} />{/if}
       </div>
     {/snippet}
   </Dialog.Content>
@@ -100,15 +109,12 @@
   .side {
     inset: 0 0 0 auto;
     gap: 24px;
-    width: min(480px, 100vw);
+    width: 100%;
+    max-width: 100vw;
     padding: 20px 24px 24px;
     /* So that the last row of a form does not cover the field that has the focus. */
     scroll-padding-bottom: 6rem;
     border-left: 1px solid var(--line-strong);
-  }
-
-  .side.wide {
-    width: min(720px, 100vw);
   }
 
   .middle {

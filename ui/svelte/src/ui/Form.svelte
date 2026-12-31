@@ -22,8 +22,6 @@
     summary?: Snippet
     // Shows what is set as text, without a way to change it.
     isReadOnly?: boolean
-    // Fills its column.
-    isWide?: boolean
     children: Snippet
   }
   let {
@@ -36,7 +34,6 @@
     disabled,
     summary,
     isReadOnly,
-    isWide,
     children,
   }: Props = $props()
 
@@ -74,7 +71,7 @@
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <form
   novalidate
-  class={{ 'in-modal': isInModal(), wide: isWide }}
+  class={{ 'in-modal': isInModal() }}
   onsubmit={submit}
   onkeydown={submitWithKeys}
   bind:this={form}
@@ -107,7 +104,7 @@
     max-width: 560px;
   }
 
-  .wide {
+  .in-modal {
     max-width: none;
   }
 

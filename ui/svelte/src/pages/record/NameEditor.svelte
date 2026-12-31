@@ -285,7 +285,6 @@
     {/if}
     <Form
       submitText={base ? 'Save' : 'Add name'}
-      isWide
       onSubmit={submit}
       onCancel={onClose}
       disabled={isLocked && 'Choose which version to keep first.'}

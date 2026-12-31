@@ -29,6 +29,7 @@ that way. This covers the pages in `ui/svelte`, its components, the [mockups](00
    the result.
    "Save" can always be pressed, and without a change it only closes. It is disabled only with a reason, such as a conflict.
 6. **Two widths:** 480 px, and 720 px for what does not fit in that. Only a local name needs the second one.
+   A person can make them wider at their left edge, and the browser remembers one width for all of them.
 7. **On a phone** the drawer fills the screen, with its last row fixed at the bottom.
 8. **Without the right to change it,** a person sees the same drawer with the values as text.
 

@@ -451,6 +451,9 @@ This and Checkbox use native inputs with `accent-color`. The label is part of th
   to TV telemetry?" and calls `onClose` only after a yes.
 - Focus moves in and stays in. The page behind does not scroll.
 - 480 px wide, or 720 with `isWide` for what does not fit in that. 24 between parts. On a phone it fills the screen.
+- Its left edge can be dragged to make it wider, or moved with the arrow keys. The browser remembers one width for all
+  drawers (`drawer-width` in localStorage). A drawer is never narrower than its usual width, and leaves 240 px of the
+  page in sight. A double click on the edge brings the usual width back. A phone has no such edge.
 - The last row belongs to the Form inside. A drawer without a form gives its buttons as `lastRow`, which stays at
   the bottom in the same way.
 - A drawer with a `kicker` shows an item, and is asked about by its title. Without one it adds something, and the
