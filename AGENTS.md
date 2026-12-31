@@ -11,7 +11,7 @@ whole network appears to be down, so weigh memory use, dependencies and reliabil
 ## Layout
 
 - `app/`: Go server, and the root of the Go module. See `app/README.md`.
-- `ui/`: web UI. The framework is not chosen yet. See `ui/README.md`.
+- `ui/`: web UI, in Svelte. See `ui/README.md`.
 - `docs/`: documentation. `docs/README.md` says what belongs in each directory.
 
 ## Before you start
