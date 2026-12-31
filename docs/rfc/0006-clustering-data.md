@@ -42,9 +42,9 @@ relying on clocks, and so that every node reaches the same result whatever order
 | Session signing keys | The key's ID | Add-wins set |
 | Cluster members and weights | The node ID | Authoritative |
 | Blocklist content manifest | The subscription | Latest fetch wins |
-| Reigns | The term and primary | Add-only |
+| Tenures | The term and primary | Add-only |
 | Changeset journal | The changeset ID | Add-only, except its state, which only moves forward |
-| Safe mode state | One packet | Latest reign wins |
+| Safe mode state | One packet | Latest tenure wins |
 
 **IDs are natural keys.** Wherever two items must not share a name, the name is the ID. Two sides of
 a split that each create the zone `home.example.com`, or a user `alice`, then produce two versions of one
@@ -62,7 +62,7 @@ log and each node's last known good configuration. Health is carried in heartbea
 | `schema` | Format version of the value |
 | `value` | The content, as JSON |
 | `version` | A version vector: a counter for each node and incarnation that has written the packet |
-| `reign` | The term and primary under which it was written |
+| `tenure` | The term and primary under which it was written |
 | `origin` | The node that made the write |
 | `deleted` | Marks a deletion, so that it spreads like any other change |
 
@@ -113,12 +113,12 @@ heard the same writes in a different order could end with the same version and d
 value a node **uses** is computed from the whole set of siblings by a fixed rule for the packet's
 merge class, so every node with the same siblings uses the same value.
 
-### Reigns and sides
+### Tenures and sides
 
-Each time a node becomes primary it starts a **reign**: its term and its node ID. Every write is
-stamped with the reign it was made under. A small add-only table records the parents of each reign:
-the reign the new primary was following before, and the reigns of the nodes it collected writes from
-while taking over. A reign that follows a merge therefore has more than one parent. A node's reign is
+Each time a node becomes primary it starts a **tenure**: its term and its node ID. Every write is
+stamped with the tenure it was made under. A small add-only table records the parents of each tenure:
+the tenure the new primary was following before, and the tenures of the nodes it collected writes from
+while taking over. A tenure that follows a merge therefore has more than one parent. A node's tenure is
 recorded as a parent only if taking over ended holding everything that node reported. If it ended
 by timeout for that node, the node is not a parent, so writes of its that arrive later belong to
 another side and can conflict, as they should.
@@ -133,8 +133,8 @@ flowchart LR
 ```
 
 Sides are worked out from the packets in conflict, using this table. Two siblings are on the **same
-side** if the reign of one is an ancestor of the reign of the other. The sides offered to a user are
-the latest reigns among the siblings in conflict that are not ancestors of one another. In the
+side** if the tenure of one is an ancestor of the tenure of the other. The sides offered to a user are
+the latest tenures among the siblings in conflict that are not ancestors of one another. In the
 picture, a packet written in term 6 under C and in term 7 under D has two sides: "the side that ended
 with D" and "the side that ended with C".
 
@@ -149,7 +149,7 @@ in one transaction on the primary.
 
 The changeset journal is replicated. For each changeset it holds:
 
-- the ID, the author, the reign and a summary
+- the ID, the author, the tenure and a summary
 - the idempotency key of the request, so that a retry is recognised by whichever node is primary
 - the previous value of each packet it changed, so that it can be reverted by whichever node is
   primary
@@ -263,7 +263,7 @@ sequenceDiagram
 ```
 
 All nodes therefore block from identical lists, and only one of them needs to reach the list's host.
-If both sides of a split fetched, the manifest from the higher reign is used, because either copy is a
+If both sides of a split fetched, the manifest from the higher tenure is used, because either copy is a
 valid list.
 
 A manifest is written by the primary itself and not by a user. It is recorded in the audit log, but it
@@ -290,10 +290,10 @@ flowchart TB
 
 | Merge class | Value in use when siblings differ |
 | --- | --- |
-| Add-wins set | A live sibling beats a deletion. Among live siblings, the higher reign, then the lower origin ID. |
+| Add-wins set | A live sibling beats a deletion. Among live siblings, the higher tenure, then the lower origin ID. |
 | Remove-wins set | A deletion beats a live sibling, so revoked access stays revoked. |
-| Latest reign wins | The higher reign, then the lower origin ID. |
-| Users | A deletion wins. Otherwise the lower role wins. A password set by the shell reset in [0013](0013-administration.md) beats any other; otherwise the password from the higher reign. |
+| Latest tenure wins | The higher tenure, then the lower origin ID. |
+| Users | A deletion wins. Otherwise the lower role wins. A password set by the shell reset in [0013](0013-administration.md) beats any other; otherwise the password from the higher tenure. |
 | Authoritative | The provisional value, until a user decides. |
 
 For every class except authoritative, the primary then writes the chosen value as an ordinary write
@@ -316,10 +316,10 @@ answer with both, and one of them would be wrong.
 ### The merge report
 
 Automatic rules set some writes aside: an add-wins set drops a deletion, a remove-wins set drops an
-edit, and "higher reign" drops a value. Each of these was acknowledged to some user.
+edit, and "higher tenure" drops a value. Each of these was acknowledged to some user.
 
 Every sibling that an automatic rule sets aside is recorded in a **merge report** in the audit log:
-what it was, who wrote it, under which reign, and what was used in its place. After a merge the UI
+what it was, who wrote it, under which tenure, and what was used in its place. After a merge the UI
 says that a report exists and links to it. The requirement in
 [0002](0002-product-requirements.md) that no change is lost silently is met in this way: a change is
 either in use, in a conflict that a user must settle, or in a merge report.
@@ -338,7 +338,7 @@ applies in the same way:
 | Something refers to a deleted client group, upstream or upstream group | The deleted item stays in use until nothing refers to it | A structural conflict naming both |
 | A zone was deleted while records fall under it and under no other zone | The zone stays in use while they do | A structural conflict naming both |
 | For one client, a name's alias record and another of its records both give values | The alias is used for that client | A structural conflict naming the records |
-| No root user remains | The root that was demoted or removed under the highest reign stays root | A banner on every page, as for a halting condition, because this may restore an account that was removed on purpose |
+| No root user remains | The root that was demoted or removed under the highest tenure stays root | A banner on every page, as for a halting condition, because this may restore an account that was removed on purpose |
 | Two members have the same name | The one with the higher node ID gets a suffix | A warning |
 | More than eight members | All stay members. Membership changes other than removal halt | A halting condition |
 | Two client groups contain the identical prefix | The group with the lower key is treated as the more specific | A warning |
@@ -363,15 +363,15 @@ cluster unable to repair itself:
 When at least one authoritative packet has siblings that differ:
 
 - All siblings are kept, and every node's UI and health show the conflict.
-- All nodes use the same **provisional** value: the sibling from the higher reign, or from the lower
-  origin ID if the reigns are equal. This depends only on fields stored in the packets, so it does
+- All nodes use the same **provisional** value: the sibling from the higher tenure, or from the lower
+  origin ID if the tenures are equal. This depends only on fields stored in the packets, so it does
   not change when weights change or a node is removed.
 - Writes to the packets in conflict are refused. This is a halting condition in
   [0005](0005-clustering-design.md). Everything else stays writable. A conflict over the member list
   halts all writes except its own resolution.
 - A user with the root role resolves it by naming the side whose data is authoritative: "keep what
   the side that ended with node D had". For each packet in conflict, the sibling with the latest
-  reign that is D's reign or an ancestor of it is kept.
+  tenure that is D's tenure or an ancestor of it is kept.
 - If a split had three sides and a packet has no sibling from the chosen side, that packet stays in
   conflict for a second choice.
 - The UI shows the differences first, and allows choosing dataset by dataset for anyone who wants
@@ -390,7 +390,7 @@ Packets that only one side changed are never in conflict. They are simply applie
   It was the earlier draft, and it is wrong: nodes that hear the same writes in a different order can
   end with the same version and different values.
 - **Record the sides when two primaries meet.** Several pairs of nodes can meet at the same moment
-  with slightly different data, and would record different sides. Deriving sides from reigns needs no
+  with slightly different data, and would record different sides. Deriving sides from tenures needs no
   record of the meeting.
 - **Resolve every conflict packet by packet.** Precise, but a split that touched twenty records would
   present twenty questions. Choosing a side is one decision, with the detail available on request.

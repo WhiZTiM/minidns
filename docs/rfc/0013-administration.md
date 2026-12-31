@@ -70,12 +70,12 @@ flowchart LR
   there is no primary. That is when it is most likely to be needed. It takes effect on that node at
   once, because logging in is served locally.
 - It is the one write that a node which is not primary may make. It changes one user and nothing
-  else. It is stamped with a reign of its own: the highest term the node has seen, with this node,
-  and the reign the node last followed as its parent. The node's next real claim takes a higher
+  else. It is stamped with a tenure of its own: the highest term the node has seen, with this node,
+  and the tenure the node last followed as its parent. The node's next real claim takes a higher
   term, so the two never collide.
 - The new password is marked as a reset. When users are merged in
   [0006](0006-clustering-data.md), a reset password beats any other, and between two resets the
-  one from the higher reign wins. Otherwise a reset made during a split could lose to an older
+  one from the higher tenure wins. Otherwise a reset made during a split could lose to an older
   password and stop working once the cluster is whole.
 
 ### Authentication
@@ -99,7 +99,7 @@ flowchart LR
 Users and tokens follow the rules in [0006](0006-clustering-data.md). If one side of a split removed
 a user or revoked a token, it stays removed after the merge. If a user's role was changed on both
 sides, the lower role is kept. If the password was changed on both sides, the one from the later
-reign is kept, unless one was a shell reset, which wins.
+tenure is kept, unless one was a shell reset, which wins.
 None of these needs a person to decide, and each is listed in the merge report.
 
 One case does need a person. If a merge would leave no root user at all, the root that was demoted or

@@ -456,19 +456,19 @@ CREATE TABLE packet (
   schema   INTEGER NOT NULL,
   value    BLOB    NOT NULL,           -- JSON
   version  BLOB    NOT NULL,           -- version vector, by node and incarnation
-  term     INTEGER NOT NULL,           -- the reign: term and primary
+  term     INTEGER NOT NULL,           -- the tenure: term and primary
   primary_id TEXT  NOT NULL,
   origin   TEXT    NOT NULL,
   deleted  INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (type, id, sibling)
 ) WITHOUT ROWID;
 
-CREATE TABLE reign (
+CREATE TABLE tenure (
   term INTEGER NOT NULL, primary_id TEXT NOT NULL,
   PRIMARY KEY (term, primary_id)
 ) WITHOUT ROWID;
 
-CREATE TABLE reign_parent (            -- a reign that followed a merge has several parents
+CREATE TABLE tenure_parent (            -- a tenure that followed a merge has several parents
   term INTEGER NOT NULL, primary_id TEXT NOT NULL,
   parent_term INTEGER NOT NULL, parent_primary_id TEXT NOT NULL,
   PRIMARY KEY (term, primary_id, parent_term, parent_primary_id)
