@@ -4,9 +4,13 @@
   import { getZones, type Zone } from '../../api/zones'
   import { formatCount } from '../../format'
   import { getFrame } from '../../frame'
+  import { closeTo, route } from '../../routing.svelte'
   import EmptyState from '../../ui/EmptyState.svelte'
   import Page from '../../ui/Page.svelte'
+  import { showToast } from '../../ui/showToast.svelte'
   import Table, { type Column } from '../../ui/Table.svelte'
+  import NameDrawer from '../record/NameDrawer.svelte'
+  import AddZoneDrawer from './AddZoneDrawer.svelte'
   import LoadState from './LoadState.svelte'
 
   const canChange = isAtLeast(getFrame().me, 'editor')
@@ -21,6 +25,20 @@
 
   const zones = load(getZones)
   const isEmpty = $derived(zones.data?.length === 0)
+
+  function closeDrawer() {
+    closeTo('/local-dns')
+  }
+
+  async function finishChange() {
+    closeDrawer()
+    await zones.reload()
+  }
+
+  function finishAddingZone(name: string) {
+    showToast({ text: `Added the zone ${name}.` })
+    return finishChange()
+  }
 </script>
 
 {#snippet unlisted(zone: ListedZone)}
@@ -56,3 +74,11 @@
     <LoadState what="The zones" error={zones.error} onRetry={zones.reload} />
   {/if}
 </Page>
+
+{#if canChange && zones.data}
+  {#if route.path === '/local-dns/add-zone'}
+    <AddZoneDrawer onAdded={finishAddingZone} onClose={closeDrawer} />
+  {:else if route.path === '/local-dns/add-name'}
+    <NameDrawer {canChange} onChanged={finishChange} onClose={closeDrawer} />
+  {/if}
+{/if}

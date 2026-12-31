@@ -18,6 +18,7 @@
   const form = new FormState({ groupId: upstreams.defaultId })
 
   async function save() {
+    if (!form.hasChanges) return onClose()
     if (await form.send(({ groupId }) => setDefaultGroup(groupId))) onChanged()
   }
 </script>

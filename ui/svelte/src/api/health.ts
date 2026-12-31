@@ -153,6 +153,10 @@ function getExampleWatch(): Watch | undefined {
   }
 }
 
+function linkToNode(name: string) {
+  return { text: `Open ${name}`, href: `/cluster/nodes/${encodeURIComponent(name)}` }
+}
+
 async function getExampleProblems(answering: string[]): Promise<Check[]> {
   const { nodes, conflicts, fullDisk } = await getCluster()
   const problems: Check[] = []
@@ -194,7 +198,7 @@ async function getExampleProblems(answering: string[]): Promise<Check[]> {
       nodes: [setBack.name],
       result: 'warn',
       since: setBack.setBack!.at,
-      advice: { text: 'A change stopped DNS there.', link: { text: 'Open nodes', href: '/cluster' } },
+      advice: { text: 'A change stopped DNS there.', link: linkToNode(setBack.name) },
     })
   }
   if (fullDisk) {
@@ -218,7 +222,7 @@ async function getExampleProblems(answering: string[]): Promise<Check[]> {
         since: openedAt - silent.silentMinutes! * minute,
         advice: {
           text: `Check that ${silent.name} has power and is on the network.`,
-          link: { text: 'Open nodes', href: '/cluster' },
+          link: linkToNode(silent.name),
         },
       },
       {

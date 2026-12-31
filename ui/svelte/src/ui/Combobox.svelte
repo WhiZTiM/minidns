@@ -24,8 +24,10 @@
   import { Combobox } from 'bits-ui'
   import Button from './Button.svelte'
   import FieldFrame from './FieldFrame.svelte'
+  import FieldValue from './FieldValue.svelte'
   import Icon from './Icon.svelte'
   import './list.css'
+  import { readReadOnly } from './readOnly'
   import type { Content, InputAttributes } from './types'
 
   type Props = {
@@ -61,6 +63,7 @@
   }: Props = $props()
 
   const id = $props.id()
+  const isReadOnly = readReadOnly()
   let isOpen = $state(false)
   let border = $state<HTMLElement | null>(null)
   let input = $state<HTMLElement | null>(null)
@@ -107,94 +110,102 @@
   }
 </script>
 
-<!-- We keep what is chosen, so Bits UI never has a value of its own. It would write its label into the field. -->
-<Combobox.Root
-  type="multiple"
-  bind:value={() => [], ([chosenId]) => chosenId && choose(chosenId)}
-  bind:open={isOpen}
-  inputValue={text}
->
-  <FieldFrame {id} {label} {isLabelHidden} {hint} {error} bind:border>
-    {#snippet control(frameAttributes)}
-      {#if icon}<span class="icon"><Icon name={icon} /></span>{/if}
-      <!-- svelte-ignore a11y_no_static_element_interactions -->
-      <div class="values" onmousedown={focusFromEdge}>
-        {#each chips as chip (chip.id)}
-          <span class="chip">
-            {#if chip.isName}<code>{chip.text}</code>{:else}<span>{chip.text}</span>{/if}
-            <button
-              type="button"
-              aria-label="Remove {chip.text}"
-              disabled={attributes.disabled}
-              onclick={() => remove(chip)}
-            >
-              <Icon name="close" size={10} />
-            </button>
-          </span>
-        {/each}
-        <!-- Bits UI adds its own handlers to those that it gets here. -->
-        <Combobox.Input
-          {...attributes}
-          {id}
-          bind:ref={input}
-          onclick={() => (isOpen = true)}
-          onkeydown={removeLastChip}
-        >
-          {#snippet child({ props })}
-            <!-- The list does not open on focus, or it would open again when a dialog above it closes. -->
-            <input
-              autocapitalize="none"
-              autocorrect="off"
-              spellcheck={false}
-              {...props}
-              {...frameAttributes}
-              class={{ name: isName }}
-              bind:value={
-                () => text,
-                (typed) => {
-                  text = typed
-                  isOpen = true
+{#if isReadOnly()}
+  <FieldValue {label} {isLabelHidden}>
+    {#each chips ?? [] as chip, index (chip.id)}
+      {index > 0 ? ', ' : ''}{#if chip.isName}<code>{chip.text}</code>{:else}{chip.text}{/if}
+    {:else}{text}{/each}
+  </FieldValue>
+{:else}
+  <!-- We keep what is chosen, so Bits UI never has a value of its own. It would write its label into the field. -->
+  <Combobox.Root
+    type="multiple"
+    bind:value={() => [], ([chosenId]) => chosenId && choose(chosenId)}
+    bind:open={isOpen}
+    inputValue={text}
+  >
+    <FieldFrame {id} {label} {isLabelHidden} {hint} {error} bind:border>
+      {#snippet control(frameAttributes)}
+        {#if icon}<span class="icon"><Icon name={icon} /></span>{/if}
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <div class="values" onmousedown={focusFromEdge}>
+          {#each chips as chip (chip.id)}
+            <span class="chip">
+              {#if chip.isName}<code>{chip.text}</code>{:else}<span>{chip.text}</span>{/if}
+              <button
+                type="button"
+                aria-label="Remove {chip.text}"
+                disabled={attributes.disabled}
+                onclick={() => remove(chip)}
+              >
+                <Icon name="close" size={10} />
+              </button>
+            </span>
+          {/each}
+          <!-- Bits UI adds its own handlers to those that it gets here. -->
+          <Combobox.Input
+            {...attributes}
+            {id}
+            bind:ref={input}
+            onclick={() => (isOpen = true)}
+            onkeydown={removeLastChip}
+          >
+            {#snippet child({ props })}
+              <!-- The list does not open on focus, or it would open again when a dialog above it closes. -->
+              <input
+                autocapitalize="none"
+                autocorrect="off"
+                spellcheck={false}
+                {...props}
+                {...frameAttributes}
+                class={{ name: isName }}
+                bind:value={
+                  () => text,
+                  (typed) => {
+                    text = typed
+                    isOpen = true
+                  }
                 }
-              }
-            />
-          {/snippet}
-        </Combobox.Input>
-      </div>
-      {#if onClear && chips?.length && !attributes.disabled}
-        <span class="clear"><Button look="link" onclick={clear}>Clear</Button></span>
-      {/if}
-    {/snippet}
-  </FieldFrame>
-
-  <Combobox.Content customAnchor={border} strategy="fixed" sideOffset={6} collisionPadding={8} align="start">
-    {#snippet child({ props, wrapperProps, open })}
-      {#if open && groups.length > 0}
-        <div {...wrapperProps}>
-          <div {...props} class="list suggestions">
-            {#each groups as group (group.title)}
-              <Combobox.Group>
-                <Combobox.GroupHeading>
-                  {#snippet child({ props })}<div {...props} class="list-heading">{group.title}</div>{/snippet}
-                </Combobox.GroupHeading>
-                {#each group.suggestions as suggestion (suggestion.id)}
-                  <Combobox.Item value={suggestion.id} label={suggestion.text}>
-                    {#snippet child({ props })}
-                      <div {...props} class="list-item">
-                        <span>{suggestion.text} {#if suggestion.name}<code>{suggestion.name}</code>{/if}</span>
-                        {#if suggestion.detail}<span class="list-detail">{suggestion.detail}</span>{/if}
-                      </div>
-                    {/snippet}
-                  </Combobox.Item>
-                {/each}
-              </Combobox.Group>
-            {/each}
-          </div>
+              />
+            {/snippet}
+          </Combobox.Input>
         </div>
-      {/if}
-    {/snippet}
-  </Combobox.Content>
-</Combobox.Root>
-<div class="visually-hidden" role="status">{announcement}</div>
+        {#if onClear && chips?.length && !attributes.disabled}
+          <span class="clear"><Button look="link" onclick={clear}>Clear</Button></span>
+        {/if}
+      {/snippet}
+    </FieldFrame>
+
+    <Combobox.Content customAnchor={border} strategy="fixed" sideOffset={6} collisionPadding={8} align="start">
+      {#snippet child({ props, wrapperProps, open })}
+        {#if open && groups.length > 0}
+          <div {...wrapperProps}>
+            <div {...props} class="list suggestions">
+              {#each groups as group (group.title)}
+                <Combobox.Group>
+                  <Combobox.GroupHeading>
+                    {#snippet child({ props })}<div {...props} class="list-heading">{group.title}</div>{/snippet}
+                  </Combobox.GroupHeading>
+                  {#each group.suggestions as suggestion (suggestion.id)}
+                    <Combobox.Item value={suggestion.id} label={suggestion.text}>
+                      {#snippet child({ props })}
+                        <div {...props} class="list-item">
+                          <span>{suggestion.text} {#if suggestion.name}<code>{suggestion.name}</code>{/if}</span>
+                          {#if suggestion.detail}<span class="list-detail">{suggestion.detail}</span>{/if}
+                        </div>
+                      {/snippet}
+                    </Combobox.Item>
+                  {/each}
+                </Combobox.Group>
+              {/each}
+            </div>
+          </div>
+        {/if}
+      {/snippet}
+    </Combobox.Content>
+  </Combobox.Root>
+  <div class="visually-hidden" role="status">{announcement}</div>
+{/if}
 
 <style>
   /* They stay on the first line when the chips need several. */

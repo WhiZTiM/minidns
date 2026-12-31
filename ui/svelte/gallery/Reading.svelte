@@ -82,7 +82,7 @@
 </Specimen>
 
 <Specimen title="AllowOrBlockForm">
-  <AllowOrBlockForm decision="block" groups={known.groups} onDecide={() => {}} />
+  <AllowOrBlockForm decision="block" name="ads.example.com" groups={known.groups} onDecide={() => {}} />
 </Specimen>
 
 <Specimen title="QuerySteps">

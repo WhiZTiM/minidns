@@ -3,25 +3,20 @@
   import RadioGroup from '../ui/RadioGroup.svelte'
   import SaveState from '../ui/SaveState.svelte'
   import Select from '../ui/Select.svelte'
-  import TextField from '../ui/TextField.svelte'
   import type { Save } from '../ui/types'
 
   type Decision = 'allow' | 'block'
 
   interface Props {
     decision: Decision
-    // Asked for if left out.
-    name?: string
-    typedName?: string
+    name: string
     groups: { id: string; name: string }[]
     save?: Save
-    // Why the typed name was refused.
-    nameError?: string
     disabled?: boolean | string
     // Without a group it is for everyone.
     onDecide: (choice: { name: string; action: Decision; coversSubdomains: boolean; groupId?: string }) => void
   }
-  let { decision, name, typedName = $bindable(''), groups, save, nameError, disabled, onDecide }: Props = $props()
+  let { decision, name, groups, save, disabled, onDecide }: Props = $props()
 
   const everyone = 'everyone'
   const verb = $derived(decision === 'allow' ? 'Allow' : 'Block')
@@ -30,35 +25,21 @@
   // svelte-ignore state_referenced_locally
   let covers = $state<'only' | 'below' | ''>(decision === 'allow' ? 'only' : 'below')
   let clients = $state(everyone)
-  let isChecked = $state(false)
 
-  const decidedName = $derived(name ?? typedName.trim())
   const isWaiting = $derived(save?.kind === 'saving' || disabled)
 
   function decide(event: SubmitEvent) {
     event.preventDefault()
-    isChecked = true
-    if (isWaiting || !decidedName) return
+    if (isWaiting) return
     const groupId = clients === everyone ? undefined : clients.slice('group '.length)
-    onDecide({ name: decidedName, action: decision, coversSubdomains: covers === 'below', groupId })
+    onDecide({ name, action: decision, coversSubdomains: covers === 'below', groupId })
   }
 </script>
 
-{#snippet shownName()}{#if decidedName}<code>{decidedName}</code>{:else}this name{/if}{/snippet}
-{#snippet only()}Only {@render shownName()}{/snippet}
-{#snippet below()}{#if decidedName}<code>{decidedName}</code>{:else}This name{/if} and every name below it{/snippet}
+{#snippet only()}Only <code>{name}</code>{/snippet}
+{#snippet below()}<code>{name}</code> and every name below it{/snippet}
 
 <form class="related" novalidate onsubmit={decide}>
-  {#if name === undefined}
-    <TextField
-      label="Name"
-      isName
-      autocomplete="off"
-      bind:value={typedName}
-      hint="As a device asks for it, without https:// and without a path."
-      error={isChecked && !decidedName ? 'Type a name.' : nameError}
-    />
-  {/if}
   <RadioGroup
     label={verb}
     isLabelHidden

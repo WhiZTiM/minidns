@@ -21,7 +21,7 @@
   }
 </script>
 
-<Drawer title="Add user" hasChanges={form.hasChanges} {onClose}>
+<Drawer title="Add a user" hasChanges={form.hasChanges} {onClose}>
   <Form submitText="Add user" save={form.save} onSubmit={save} onCancel={onClose}>
     <TextField
       label="Name"

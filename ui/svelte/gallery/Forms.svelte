@@ -49,6 +49,14 @@
   </Form>
 </Specimen>
 
+<Specimen title="Form, read only">
+  <Form submitText="Save" isReadOnly onSubmit={() => {}}>
+    <TextField label="Name" value="Ads" />
+    <RadioGroup label="Applies to" value="everyone" options={[{ value: 'everyone', text: 'Everyone' }]} />
+    <Checkbox label="Use this list" checked />
+  </Form>
+</Specimen>
+
 <Specimen title="Save states">
   <div class="lines">
     {#each saves as state, index (index)}<div><SaveState save={state} /></div>{/each}

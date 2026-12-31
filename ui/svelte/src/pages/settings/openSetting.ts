@@ -1,10 +1,16 @@
-import { leave, setQuery } from '../../routing.svelte'
+import { closeTo, route, withQuery } from '../../routing.svelte'
 
-// The address says which row is open, and whether its value or its nodes are shown, so that other pages link to it.
-export function openSetting(view: 'edit' | 'nodes', key: string) {
-  leave(() => setQuery({ edit: undefined, nodes: undefined, value: undefined, [view]: key }))
+// The key of the setting whose drawer is open. Other pages link to it with "?edit=", or "?nodes=" as before.
+export function getOpenKey() {
+  return route.query.get('edit') ?? route.query.get('nodes') ?? undefined
+}
+
+export function getSettingHref(key: string) {
+  // The open one keeps its whole address, so that its row is found again when the drawer closes.
+  if (key === getOpenKey()) return withQuery(route.path)
+  return withQuery(route.path, { nodes: undefined, value: undefined, edit: key })
 }
 
 export function closeSetting() {
-  leave(() => setQuery({ edit: undefined, nodes: undefined, value: undefined }))
+  closeTo(withQuery(route.path, { edit: undefined, nodes: undefined, value: undefined }))
 }

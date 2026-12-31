@@ -8,6 +8,8 @@
   interface Props {
     // 'side' is a drawer, 'middle' a question that has to be answered, 'screen' the menu of a phone.
     place: 'side' | 'middle' | 'screen'
+    // Only for 'side'.
+    isWide?: boolean
     titleId: string
     descriptionId?: string
     // What gets the focus first, if not the first control.
@@ -15,26 +17,38 @@
     onClose: () => void
     children: Snippet
   }
-  let { place, titleId, descriptionId, firstFocus, onClose, children }: Props = $props()
+  let { place, isWide, titleId, descriptionId, firstFocus, onClose, children }: Props = $props()
 
   const opener = document.activeElement
+  let row: HTMLElement | null = null
   markModal()
 
   function focusFirst(event: Event) {
+    if (place === 'side') row = findRow()
     const first = firstFocus?.()
     if (!first) return
     event.preventDefault()
     first.focus()
   }
 
-  // The opener may be gone, and Safari does not focus a button that is clicked. After a link in the menu of a phone the
-  // title of the new page has the focus already.
+  // The link of the row that has the address of the drawer.
+  function findRow() {
+    const address = CSS.escape(location.pathname + location.search)
+    return document.querySelector<HTMLElement>(`[data-opens-row][href="${address}"]`)
+  }
+
+  // The opener may be gone, and Safari does not focus what is clicked. A drawer then has its row, also after a reload.
+  // After a link in the menu of a phone the title of the new page has the focus already.
   function returnFocus(event: Event) {
     event.preventDefault()
     setTimeout(() => {
       if (document.activeElement?.matches('h1')) return
-      if (opener instanceof HTMLElement && opener !== document.body && opener.isConnected) opener.focus()
-      else if (document.activeElement === document.body) focusPageTitle()
+      const isOpenerThere = opener instanceof HTMLElement && opener !== document.body && opener.isConnected
+      if (isOpenerThere) opener.focus()
+      else if (document.activeElement !== document.body) return
+      else if (row?.isConnected) row.focus()
+      // A drawer around a dialog that closes with it goes first.
+      else setTimeout(() => document.activeElement === document.body && focusPageTitle())
     })
   }
 </script>
@@ -54,7 +68,7 @@
         role={place === 'middle' ? 'alertdialog' : 'dialog'}
         aria-labelledby={titleId}
         aria-describedby={descriptionId}
-        class={place}
+        class={[place, { wide: isWide }]}
       >
         {@render children()}
       </div>
@@ -91,6 +105,10 @@
     /* So that the last row of a form does not cover the field that has the focus. */
     scroll-padding-bottom: 6rem;
     border-left: 1px solid var(--line-strong);
+  }
+
+  .side.wide {
+    width: min(720px, 100vw);
   }
 
   .middle {

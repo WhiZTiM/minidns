@@ -11,8 +11,9 @@ test.describe('a new name', () => {
   test.use({ start: '/local-dns/add-name' })
 
   test('one name with one address is two fields, and Back does not open them again', async ({ page }) => {
-    await page.goto('/local-dns')
+    await page.goto('/local-dns/home.example.com')
     await page.getByRole('link', { name: 'Add name' }).click()
+    await expect(page.getByRole('dialog', { name: 'Add a name' })).toBeVisible()
     await page.getByLabel('Name', { exact: true }).fill('camera.home.example.com')
     await page.getByLabel('Points to').fill('192.0.2.60, 2001:db8::60')
     const summary = 'camera.home.example.com will be 192.0.2.60 and 2001:db8::60 for everyone.'
@@ -46,6 +47,7 @@ test.describe('a name with one answer', () => {
     await page.keyboard.press('Enter')
     await page.getByRole('radio', { name: 'Name does not exist' }).check()
     await expect(page.getByText('will not exist for Guests, and will be 192.0.2.30 for everyone else.')).toBeVisible()
+    await page.getByText('Try it').click()
     await page.getByLabel('As client').fill('192.0.2.140')
     await expect(page.getByText('Gets answer 1: the name does not exist.')).toBeVisible()
     await page.getByRole('button', { name: 'Save', exact: true }).click()
@@ -100,19 +102,80 @@ test.describe('a name with several answers', () => {
     await page.getByRole('button', { name: 'Remove TVs' }).click()
     await expect(getAnswers(page)).toHaveCount(3)
     await expect(page.locator(':focus')).toContainText('Guests')
+    await expect(page.getByText('Removed the answer for TVs.').last()).toBeVisible()
     await page.getByRole('button', { name: 'Move Guests up' }).click()
     await page.getByRole('button', { name: 'Undo', exact: true }).click()
     await expect(getAnswers(page)).toContainText(['Guests', 'TVs', 'VPN', 'Everyone else'])
+    await expect(page.locator(':focus')).toContainText('TVs')
+    await expect(page.getByRole('dialog', { name: 'nas.home.example.com' })).toBeVisible()
   })
 
   test('the last answer that is left is for everyone', async ({ page }) => {
     for (const clients of ['VPN', 'TVs', 'Guests']) {
       await page.getByRole('button', { name: `Remove ${clients}` }).click()
     }
+    await page.getByText('Try it').click()
     await expect(page.getByText('Everyone gets this answer.')).toBeVisible()
     await expect(page.getByText('Always last')).toBeHidden()
   })
+})
 
+test.describe('the drawer of a name', () => {
+  test.use({ start: '/local-dns/home.example.com' })
+
+  test('its row opens it at its address, and has the focus again after saving', async ({ page }) => {
+    const link = page.getByRole('link', { name: 'printer' })
+    const drawer = page.getByRole('dialog', { name: 'printer.home.example.com' })
+    await link.focus()
+    await page.keyboard.press('Enter')
+    await expect(page).toHaveURL(/\/home\.example\.com\/names\/printer\.home\.example\.com$/)
+    await drawer.getByLabel('Points to').fill('192.0.2.31')
+    await page.keyboard.press('Enter')
+    await expect(drawer).toBeHidden()
+    await expect(page).toHaveURL(/\/home\.example\.com$/)
+    await expect(page.getByRole('row', { name: /^printer/ })).toContainText('192.0.2.31')
+    await expect(link).toBeFocused()
+  })
+
+  test('it is there after a reload, and Back closes it', async ({ page }) => {
+    const drawer = page.getByRole('dialog', { name: 'nas.home.example.com' })
+    await page.getByRole('row', { name: /^nas/ }).getByText('192.0.2.200').click()
+    await expect(getAnswers(page)).toHaveCount(4)
+    await page.reload()
+    await expect(getAnswers(page)).toHaveCount(4)
+    await page.goBack()
+    await expect(drawer).toBeHidden()
+    await expect(page.getByRole('row', { name: /^nas/ })).toBeVisible()
+  })
+
+  test('changes are asked about, and kept if wanted', async ({ page }) => {
+    await page.getByRole('link', { name: 'nas', exact: true }).click()
+    await page.getByRole('button', { name: 'Move Guests up' }).click()
+    await page.keyboard.press('Escape')
+    const question = page.getByRole('alertdialog')
+    await expect(question).toContainText('Discard your changes to nas.home.example.com?')
+    await question.getByRole('button', { name: 'Keep editing' }).click()
+    await expect(getAnswers(page)).toContainText(['VPN', 'Guests', 'TVs', 'Everyone else'])
+    await page.goBack()
+    await question.getByRole('button', { name: 'Discard changes' }).click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+  })
+
+  test('after a name is deleted the focus is on the next row', async ({ page }) => {
+    await page.getByRole('link', { name: 'printer' }).focus()
+    await page.keyboard.press('Enter')
+    await page.getByRole('button', { name: 'Delete name' }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Delete name' }).click()
+    await expect(page.getByRole('row', { name: /^printer/ })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'www' })).toBeFocused()
+  })
+
+  test('a name that is gone says so', async ({ page }) => {
+    await page.goto('/local-dns/home.example.com/names/nothing.home.example.com')
+    await expect(page.getByRole('dialog', { name: 'This name is gone' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('row', { name: /^nas/ })).toBeVisible()
+  })
 })
 
 test.describe('the zone itself', () => {
@@ -173,6 +236,7 @@ test.describe('a name that someone else changed', () => {
     await page.getByRole('button', { name: 'Save', exact: true }).click()
     await expect(page.getByText('sam changed this name while you were editing.')).toBeVisible()
     await expect(page.getByRole('row', { name: /^Remembered for/ })).toContainText('1 hour')
+    await expect(page.getByRole('dialog').locator(':focus')).toContainText('sam changed this name')
     await page.getByRole('button', { name: 'Keep editing mine' }).click()
     await expect(getAnswers(page)).toContainText(['VPN', 'TVs', 'Everyone else'])
     await page.getByRole('button', { name: 'Save', exact: true }).click()

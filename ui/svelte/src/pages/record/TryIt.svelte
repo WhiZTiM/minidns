@@ -37,7 +37,7 @@
     return answers.findIndex((answer) => answer.id === id)
   }
 
-  // On a phone this stands in the form of the name.
+  // This stands in the form of the name.
   function keepForm(event: KeyboardEvent) {
     if (event.key === 'Enter' && !event.ctrlKey && !event.metaKey) event.preventDefault()
   }

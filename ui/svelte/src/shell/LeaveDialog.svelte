@@ -4,8 +4,9 @@
 </script>
 
 {#if leaving.question}
+  {const about = $derived(leaving.question.about)}
   <Dialog
-    title="Discard your changes to {leaving.question.about}?"
+    title={about === true ? 'Discard your changes?' : `Discard your changes to ${about}?`}
     cancelText="Keep editing"
     onCancel={() => (leaving.question = undefined)}
     action={{ text: 'Discard changes', onChoose: discardChanges }}

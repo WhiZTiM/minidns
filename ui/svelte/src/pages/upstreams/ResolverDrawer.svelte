@@ -60,6 +60,7 @@
   }
 
   async function save() {
+    if (resolver && !form.hasChanges) return onClose()
     const isSaved = await form.send((values) => {
       const bootstrap = hostName ? values.bootstrap.trim() : ''
       return saveResolver({ ...values, name: values.name.trim(), address, bootstrap }, resolver?.id)

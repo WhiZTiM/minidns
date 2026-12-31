@@ -35,6 +35,7 @@
   const rules = $derived(upstreams.rules.filter((rule) => rule.groupId === group?.id))
 
   async function save() {
+    if (group && !form.hasChanges) return onClose()
     let newId: string | undefined
     const isSaved = await form.send(async (values) => {
       const settings = { ...values, name: values.name.trim() }

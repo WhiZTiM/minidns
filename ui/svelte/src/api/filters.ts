@@ -15,7 +15,13 @@ export interface Filter {
   queries: number
 }
 
-export type NewFilter = Pick<Filter, 'name' | 'action' | 'coversSubdomains'> & { groupId?: string }
+interface FilterChoice {
+  coversSubdomains: boolean
+  // Without a group it is for everyone.
+  groupId?: string
+}
+
+export type NewFilter = Pick<Filter, 'name' | 'action'> & FilterChoice
 
 const day = 24 * 60 * 60_000
 const kids = { id: 'kids', name: 'Kids' }
@@ -44,6 +50,7 @@ export async function getFilters(): Promise<Filter[]> {
 
 export async function addFilter({ groupId, ...filter }: NewFilter): Promise<Filter> {
   await confirmWrite()
+  if (!filter.name) refuse('Type a name.')
   const isName = /^(\*\.)?([a-z0-9_-]{1,63}\.)*[a-z0-9_-]{1,63}$/i.test(filter.name)
   if (!isName || filter.name.length > 253) {
     refuse('This is not a name. Leave out https:// and everything after the name.')
@@ -51,10 +58,27 @@ export async function addFilter({ groupId, ...filter }: NewFilter): Promise<Filt
   const name = filter.name.toLowerCase()
   const same = filters.find((other) => other.name === name && other.group?.id === groupId)
   if (same) refuse(`${name} is ${same.action === 'allow' ? 'allowed' : 'blocked'} already.`)
-  const group = (await getKnownClients()).groups.find((known) => known.id === groupId)
-  const added = { ...filter, id: crypto.randomUUID(), name, group: group && { id: group.id, name: group.name } }
+  const added = { ...filter, id: crypto.randomUUID(), name, group: await findGroup(groupId) }
   filters = [{ ...added, addedAt: Date.now(), addedBy: 'ada', queries: 0 }, ...filters]
   return filters[0]
+}
+
+export async function updateFilter(id: string, { coversSubdomains, groupId }: FilterChoice): Promise<Filter> {
+  await confirmWrite()
+  const old = filters.find((filter) => filter.id === id)!
+  const same = filters.find((other) => other.id !== id && other.name === old.name && other.group?.id === groupId)
+  if (same) {
+    const groupError = `For them the name is ${same.action === 'allow' ? 'allowed' : 'blocked'} already.`
+    throw new ApiError('validation_failed', 'Not saved.', { groupId: groupError })
+  }
+  const updated = { ...old, coversSubdomains, group: await findGroup(groupId) }
+  filters = filters.map((filter) => (filter.id === id ? updated : filter))
+  return updated
+}
+
+async function findGroup(id?: string) {
+  const group = (await getKnownClients()).groups.find((known) => known.id === id)
+  return group && { id: group.id, name: group.name }
 }
 
 export async function removeFilter(id: string) {

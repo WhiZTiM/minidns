@@ -1,4 +1,4 @@
-import { expect, test } from './fixtures'
+import { expect, phone, test } from './fixtures'
 
 test('Escape closes one layer at a time, and the focus returns', async ({ page }) => {
   const opener = page.getByRole('button', { name: 'Open the list' })
@@ -32,6 +32,16 @@ test('a drawer with changes asks before it closes', async ({ page }) => {
   await page.mouse.click(5, 5)
   await question.getByRole('button', { name: 'Discard changes' }).click()
   await expect(drawer).toBeHidden()
+})
+
+test('a wide drawer keeps its last row in sight', async ({ page }) => {
+  await page.getByRole('button', { name: 'Wide, without a form' }).click()
+  const drawer = page.getByRole('dialog', { name: 'home automation' })
+  await expect.poll(async () => (await drawer.boundingBox())!.width).toBe(720)
+  await page.setViewportSize(phone)
+  await expect.poll(async () => (await drawer.boundingBox())!.width).toBe(phone.width)
+  const close = (await drawer.getByRole('button', { name: 'Close' }).last().boundingBox())!
+  expect(close.y + close.height).toBeGreaterThan(phone.height - 20)
 })
 
 test('the focus goes to the title when what opened a drawer is deleted', async ({ page }) => {

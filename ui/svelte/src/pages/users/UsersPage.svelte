@@ -34,7 +34,6 @@
     { title: 'User', cell: userName, width: 22, phone: 'title' },
     { title: 'Role', cell: role, width: 46, phone: 'second' },
     { title: 'Last signed in', cell: lastSignIn, phone: 'title-end' },
-    { title: 'Change', kind: 'action', cell: edit, width: 8 },
   ]
 
   function close() {
@@ -70,9 +69,6 @@
 {#snippet lastSignIn(user: User)}
   {#if user.lastSignIn}{formatAge(user.lastSignIn)}{:else}<span class="secondary">Never</span>{/if}
 {/snippet}
-{#snippet edit(user: User)}
-  {#if canGrant(frame.me, user.role)}<a href="/settings/users/{user.name}" aria-label="Edit {user.name}">Edit</a>{/if}
-{/snippet}
 {#snippet keptRootActions()}
   <div class="wide-buttons">
     <Button onclick={confirmRoot}>Keep {keptRoot} as root</Button>
@@ -94,19 +90,23 @@
       have removed {keptRoot} on purpose, so check that this is right.
     </Verdict>
   {/if}
-  <Table label="Users" {columns} rows={users} getKey={(user) => user.name} />
+  <Table
+    label="Users"
+    {columns}
+    rows={users}
+    getKey={(user) => user.name}
+    detailHref={(user) => `/settings/users/${encodeURIComponent(user.name)}`}
+  />
 </UserPageFrame>
 
 {#if route.path === '/settings/add-user'}
   <AddUser onSaved={(added) => finish(`Added ${added}.`)} onClose={close} />
-{:else if openUser && canGrant(frame.me, openUser.role)}
+{:else if openUser}
   {#key openUser.name}
     <EditUser user={openUser} users={users!} onDone={finish} onClose={close} />
   {/key}
 {:else if name && users}
-  <Drawer title={openUser ? openUser.name : 'This user is gone'} onClose={close}>
-    <EmptyState
-      title={openUser ? 'Only root can change an admin or a root user.' : 'It was deleted, or the address is wrong.'}
-    />
+  <Drawer title="This user is gone" onClose={close}>
+    <EmptyState title="It was deleted, or the address is wrong." />
   </Drawer>
 {/if}

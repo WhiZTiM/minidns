@@ -5,7 +5,6 @@
   import type { KnownClients } from '../../dns/clients'
   import { getFrame } from '../../frame'
   import { formatAge } from '../../format'
-  import Page from '../../ui/Page.svelte'
   import Table, { type Column } from '../../ui/Table.svelte'
   import ConflictNote from '../ConflictNote.svelte'
   import { describeTtl } from '../local-dns/ttl'
@@ -36,18 +35,8 @@
 {/snippet}
 {#snippet outcome(answer: Answer)}<AnswerText {answer} />{/snippet}
 
-<Page
-  title={saved.name}
-  isName
-  isReadOnly
-  description={isAlone
-    ? undefined
-    : 'minidns reads the answers from the top and uses the first one that fits the client.'}
-  parents={[
-    { text: 'Local DNS', href: '/local-dns' },
-    { text: zone.name, href: `/local-dns/${encodeURIComponent(zone.name)}`, isName: true },
-  ]}
->
-  {#if isInConflict(frame.cluster, 'name', saved.name)}<ConflictNote noun="name" />{/if}
-  <Table label="Answers" {columns} rows={saved.answers} getKey={getClients} {footer} />
-</Page>
+{#if isInConflict(frame.cluster, 'name', saved.name)}<ConflictNote noun="name" />{/if}
+{#if !isAlone}
+  <p class="secondary">minidns reads the answers from the top and uses the first one that fits the client.</p>
+{/if}
+<Table label="Answers" {columns} rows={saved.answers} getKey={getClients} {footer} />

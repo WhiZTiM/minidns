@@ -1,18 +1,13 @@
 <script lang="ts">
   import { describeRefusal } from '../../api/api'
-  import { isAtLeast } from '../../api/session'
   import { addZone, type Unlisted } from '../../api/zones'
-  import { getFrame } from '../../frame'
-  import { askBeforeLeaving, closeTo } from '../../routing.svelte'
-  import EmptyState from '../../ui/EmptyState.svelte'
+  import Drawer from '../../ui/Drawer.svelte'
   import Form from '../../ui/Form.svelte'
-  import Page from '../../ui/Page.svelte'
-  import { showToast } from '../../ui/showToast.svelte'
   import type { Save } from '../../ui/types'
   import { getDomainError, readName } from './names'
   import ZoneFields from './ZoneFields.svelte'
 
-  const canChange = isAtLeast(getFrame().me, 'editor')
+  let { onAdded, onClose }: { onAdded: (name: string) => void; onClose: () => void } = $props()
 
   let typedName = $state('')
   let unlisted = $state<Unlisted | ''>('')
@@ -22,8 +17,6 @@
 
   const name = $derived(readName(typedName))
   const nameError = $derived(name === takenName ? 'This zone exists already.' : getDomainError(name))
-
-  askBeforeLeaving(() => typedName !== '' && save?.kind !== 'saved' && (name || 'the new zone'))
 
   async function submit() {
     isChecked = true
@@ -35,8 +28,7 @@
     try {
       await addZone({ name, unlisted, ttl: 300 })
       save = { kind: 'saved' }
-      closeTo(`/local-dns/${encodeURIComponent(name)}`)
-      showToast({ text: `Added the zone ${name}.` })
+      onAdded(name)
     } catch (error) {
       const refusal = describeRefusal(error)
       if (refusal.fields.name) takenName = name
@@ -59,18 +51,9 @@
   {/if}
 {/snippet}
 
-<Page
-  title="Add zone"
-  description="A zone is a domain whose names you list yourself."
-  parents={[{ text: 'Local DNS', href: '/local-dns' }]}
->
-  {#if !canChange}
-    <EmptyState title="You cannot add a zone." action={{ text: 'Open Local DNS', href: '/local-dns' }}>
-      Ask an administrator to make you an editor.
-    </EmptyState>
-  {:else}
-    <Form submitText="Add zone" onSubmit={submit} onCancel={() => closeTo('/local-dns')} {save} {summary}>
-      <ZoneFields bind:name={typedName} bind:unlisted nameError={isChecked ? nameError : undefined} {isChecked} />
-    </Form>
-  {/if}
-</Page>
+<Drawer title="Add a zone" hasChanges={typedName !== '' && save?.kind !== 'saved'} {onClose}>
+  <p class="secondary">A zone is a domain whose names you list yourself.</p>
+  <Form submitText="Add zone" onSubmit={submit} onCancel={onClose} {save} {summary}>
+    <ZoneFields bind:name={typedName} bind:unlisted nameError={isChecked ? nameError : undefined} {isChecked} />
+  </Form>
+</Drawer>

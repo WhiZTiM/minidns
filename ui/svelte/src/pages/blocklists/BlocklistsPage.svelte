@@ -6,7 +6,7 @@
   import { isAtLeast } from '../../api/session'
   import { formatCount } from '../../format'
   import { getFrame } from '../../frame'
-  import { closeTo } from '../../routing.svelte'
+  import { closeTo, route } from '../../routing.svelte'
   import Drawer from '../../ui/Drawer.svelte'
   import EmptyState from '../../ui/EmptyState.svelte'
   import Page from '../../ui/Page.svelte'
@@ -36,6 +36,7 @@
   const lists = $derived(blocklists.data?.lists)
   const hasActions = $derived(canChange && lists?.length !== 0)
   const openList = $derived(lists?.find((list) => list.id === id))
+  const isAdding = $derived(canChange && route.path === '/blocklists/add')
   const listsInUse = $derived(lists?.filter((list) => list.isOn) ?? [])
   const upToDate = $derived(listsInUse.filter((list) => !list.fetching && !list.problem))
   const verdict = $derived.by(() => {
@@ -70,6 +71,11 @@
       text: `Turned off ${before.name}. Its ${formatCount(before.names)} names are no longer blocked.`,
       onUndo: () => change(() => updateBlocklist(before.id, before)),
     })
+  }
+
+  async function finishAdding() {
+    await blocklists.reload()
+    closeDrawer()
   }
 
   async function finishDeleting() {
@@ -156,7 +162,9 @@
   {/if}
 </Page>
 
-{#if openList}
+{#if isAdding}
+  <BlocklistDrawer isReadOnly={false} onSaved={finishAdding} onClose={closeDrawer} />
+{:else if openList}
   {#key openList.id}
     {#if canChange && openList.fetching && !openList.updatedAt}
       <FetchDrawer list={openList} onDeleted={finishDeleting} onClose={closeDrawer} />

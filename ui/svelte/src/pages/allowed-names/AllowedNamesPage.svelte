@@ -6,24 +6,28 @@
   import { formatAge, formatCount } from '../../format'
   import { getFrame } from '../../frame'
   import { closeTo, route, setQuery, withQuery } from '../../routing.svelte'
-  import Button from '../../ui/Button.svelte'
+  import Drawer from '../../ui/Drawer.svelte'
   import EmptyState from '../../ui/EmptyState.svelte'
   import Page from '../../ui/Page.svelte'
   import { showToast } from '../../ui/showToast.svelte'
   import Table, { type Column } from '../../ui/Table.svelte'
   import TextField from '../../ui/TextField.svelte'
-  import AddNameDrawer from './AddNameDrawer.svelte'
+  import NameDrawer from './NameDrawer.svelte'
 
-  // The second tab, or the drawer over a tab that adds a name.
-  let { part }: { part?: 'blocked' | 'allow' | 'block' } = $props()
+  interface Props {
+    // The second tab, or the drawer over a tab that adds a name.
+    part?: 'blocked' | 'allow' | 'block'
+    // The name whose drawer is open.
+    id?: string
+  }
+  let { part, id }: Props = $props()
 
   const columns: Column<Filter>[] = [
-    { title: 'Name', cell: name, width: 25, phone: 'title' },
-    { title: 'Covers', text: describeCover, width: 22, phone: 'second' },
-    { title: 'For', cell: clients, width: 11, phone: 'third' },
+    { title: 'Name', kind: 'name', text: ({ name }) => name, width: 28, phone: 'title' },
+    { title: 'Covers', text: describeCover, width: 23, phone: 'second' },
+    { title: 'For', cell: clients, width: 14, phone: 'third' },
     { title: 'Added', text: describeAdding, width: 20, phone: 'more' },
-    { title: 'Asked, 24 h', kind: 'number', cell: queries, width: 12, phone: 'title-end' },
-    { title: 'Remove', kind: 'action', cell: remove },
+    { title: 'Asked, 24 h', kind: 'number', cell: queries, phone: 'title-end' },
   ]
   const allowing = {
     action: 'allow' as const,
@@ -44,7 +48,9 @@
   const canChange = isAtLeast(me, 'editor')
   const filters = load(getFilters)
 
-  const tab = $derived(part === 'blocked' || part === 'block' ? blocking : allowing)
+  const openName = $derived(filters.data?.find((filter) => filter.id === id))
+  const isBlocking = $derived(part === 'blocked' || part === 'block' || openName?.action === 'block')
+  const tab = $derived(isBlocking ? blocking : allowing)
   const search = $derived(route.query.get('search') ?? '')
   const rows = $derived(find(tab.action))
   const shown = $derived(rows?.filter((filter) => filter.name.includes(search.trim().toLowerCase())))
@@ -62,40 +68,48 @@
     return `${age[0].toUpperCase()}${age.slice(1)} by ${addedBy}`
   }
 
-  async function removeName({ id, name, action, coversSubdomains, group }: Filter) {
-    if (!(await change(() => removeFilter(id)))) return
-    showToast({
-      text: `Removed ${name} from the ${action === 'allow' ? 'allowed' : 'blocked'} names.`,
-      onUndo: () => change(() => addFilter({ name, action, coversSubdomains, groupId: group?.id })),
-    })
+  function getNameHref({ id }: Filter) {
+    return withQuery(`/allowed-names/names/${encodeURIComponent(id)}`)
+  }
+
+  function closeDrawer() {
+    closeTo(withQuery(tab.href))
   }
 
   async function finishAdding({ id, name, action, group }: Filter) {
     await filters.reload()
-    closeTo(withQuery(tab.href))
+    closeDrawer()
     showToast({
       text: `${action === 'allow' ? 'Allowed' : 'Blocked'} ${name} for ${group?.name ?? 'everyone'}.`,
       onUndo: () => change(() => removeFilter(id)),
     })
   }
 
-  // Returns whether it was saved.
+  async function finishSaving() {
+    await filters.reload()
+    closeDrawer()
+  }
+
+  async function finishRemoving({ name, action, coversSubdomains, group }: Filter) {
+    closeDrawer()
+    await filters.reload()
+    showToast({
+      text: `Removed ${name} from the ${action === 'allow' ? 'allowed' : 'blocked'} names.`,
+      onUndo: () => change(() => addFilter({ name, action, coversSubdomains, groupId: group?.id })),
+    })
+  }
+
   async function change(write: () => Promise<unknown>) {
     try {
       await write()
       await filters.reload()
-      return true
     } catch (error) {
       if (!(error instanceof ApiError)) throw error
       showToast({ text: error.message })
-      return false
     }
   }
 </script>
 
-{#snippet name(filter: Filter)}
-  <a class="quiet" href="/lookup?name={encodeURIComponent(filter.name)}"><code>{filter.name}</code></a>
-{/snippet}
 {#snippet clients({ group }: Filter)}
   <span class="only-phone">For</span>
   {#if group}<a class="quiet" href="/client-groups/{group.id}">{group.name}</a>
@@ -105,9 +119,6 @@
   {#if queries > 0}
     <a class="quiet" href="/query-log?name={encodeURIComponent(name)}">{formatCount(queries)}</a>
   {:else}<span class="caption">None</span>{/if}<span class="only-phone">&nbsp;in 24 h</span>
-{/snippet}
-{#snippet remove(filter: Filter)}
-  <Button look="link" aria-label="Remove {filter.name}" onclick={() => removeName(filter)}>Remove</Button>
 {/snippet}
 
 <Page
@@ -157,9 +168,10 @@
         <p class="small secondary">{tab.note}</p>
         <Table
           label={tab.label}
-          columns={canChange ? columns : columns.slice(0, -1)}
+          {columns}
           rows={shown}
           getKey={(filter) => filter.id}
+          detailHref={getNameHref}
         />
       {/if}
     </div>
@@ -167,5 +179,20 @@
 </Page>
 
 {#if canChange && (part === 'allow' || part === 'block')}
-  <AddNameDrawer action={part} onAdded={finishAdding} onClose={() => closeTo(withQuery(tab.href))} />
+  <NameDrawer action={part} isReadOnly={false} onSaved={finishAdding} onClose={closeDrawer} />
+{:else if openName}
+  {#key openName.id}
+    <NameDrawer
+      action={openName.action}
+      filter={openName}
+      isReadOnly={!canChange}
+      onSaved={finishSaving}
+      onRemoved={() => finishRemoving(openName)}
+      onClose={closeDrawer}
+    />
+  {/key}
+{:else if id && filters.data}
+  <Drawer title="This name is gone" onClose={closeDrawer}>
+    <EmptyState title="It was removed, or the address is wrong." />
+  </Drawer>
 {/if}

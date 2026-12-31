@@ -28,6 +28,7 @@
   const useCount = $derived(group?.uses.length ?? 0)
 
   async function save() {
+    if (group && !form.hasChanges) return onClose()
     const isSaved = await form.send((values) => {
       const settings = readSettings(values)
       return group ? updateClientGroup(group.id, settings) : addClientGroup(settings)

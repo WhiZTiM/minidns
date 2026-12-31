@@ -46,6 +46,7 @@
   }
 
   async function save() {
+    if (rule && !form.hasChanges) return onClose()
     if (isDomainMissing) {
       form.refuse({ domain: domainMissing })
       return

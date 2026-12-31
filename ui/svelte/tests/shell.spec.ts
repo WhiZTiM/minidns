@@ -72,7 +72,6 @@ test('a drawer with changes is closed after the question, and saving leaves no f
   await page.getByLabel('Address of the list').fill('https://lists.example.net/games.txt')
   await page.getByLabel('Name', { exact: true }).fill('Games')
   await page.getByRole('button', { name: 'Add list' }).click()
-  await page.getByRole('dialog', { name: 'Games' }).getByRole('button', { name: 'Close' }).last().click()
   await expect(page).toHaveURL(/\/blocklists$/)
   await page.goBack()
   await expect(page).toHaveTitle(/Dashboard/)

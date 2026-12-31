@@ -2,7 +2,6 @@
 <script lang="ts">
   import type { Join, JoinFailure } from '../../api/cluster'
   import { formatCount } from '../../format'
-  import Button from '../../ui/Button.svelte'
   import CopyText from '../../ui/CopyText.svelte'
   import ProgressSteps from '../../ui/ProgressSteps.svelte'
   import type { Content } from '../../ui/types'
@@ -12,11 +11,8 @@
     join: Join
     // Its place among the nodes, in words.
     takesOver: string
-    onRetry: () => void
-    onChangeAddress: () => void
-    onFinish: () => void
   }
-  let { join, takesOver, onRetry, onChangeAddress, onFinish }: Props = $props()
+  let { join, takesOver }: Props = $props()
 
   // The reason goes on after the address.
   const failures: Record<JoinFailure, { reason: string; whatToDo: Content }> = {
@@ -69,8 +65,8 @@
 {#snippet allowThere()}
   <div class="lines">
     <p>
-      It is in use, so it must allow this first. On {@render address()}, open Cluster, open the menu of the node and
-      choose “Allow this node to be joined”. Or run this there:
+      It is in use, so it must allow this first. On {@render address()}, open Cluster, open the node and choose
+      “Allow this node to be joined”. Or run this there:
     </p>
     <CopyText label="Command" isLabelHidden text="minidns cluster joinable" />
   </div>
@@ -81,34 +77,14 @@
   {:else}Adding {@render address()} to the cluster.{/if}
 {/snippet}
 
-<div class="stack">
-  <Verdict kind={failure ? 'bad' : isDone ? 'ok' : undefined} {title}>
-    {#if failure}{@render address()} {failure.reason} Nothing was changed on either machine.
-    {:else if isDone}
-      Set it as another DNS server in your router, so that devices ask it when the first one does not answer.
-    {:else}You can leave this page. The node appears under Cluster when it is ready.{/if}
-  </Verdict>
-  <ProgressSteps steps={stepTexts.map((text, place) => ({ text, state: getState(place), detail: getDetail(place) }))} />
-  <dl class="facts">
-    <div><dt>Address</dt><dd>{@render address()}</dd></div>
-    <div><dt>Takes over</dt><dd>{takesOver}</dd></div>
-  </dl>
-  {#if failure}
-    <div class="wide-buttons end">
-      <Button onclick={onChangeAddress}>Change the address</Button>
-      <Button look="primary" onclick={onRetry}>Try again</Button>
-    </div>
+<Verdict kind={failure ? 'bad' : isDone ? 'ok' : undefined} {title}>
+  {#if failure}{@render address()} {failure.reason} Nothing was changed on either machine.
   {:else if isDone}
-    <div class="wide-buttons end"><Button look="primary" onclick={onFinish}>Open cluster</Button></div>
-  {/if}
-</div>
-
-<style>
-  .stack {
-    max-width: 560px;
-  }
-
-  .end {
-    justify-content: flex-end;
-  }
-</style>
+    Set it as another DNS server in your router, so that devices ask it when the first one does not answer.
+  {:else}You can close this and go on. The list of nodes shows how far it is.{/if}
+</Verdict>
+<ProgressSteps steps={stepTexts.map((text, place) => ({ text, state: getState(place), detail: getDetail(place) }))} />
+<dl class="facts">
+  <div><dt>Address</dt><dd>{@render address()}</dd></div>
+  <div><dt>Takes over</dt><dd>{takesOver}</dd></div>
+</dl>

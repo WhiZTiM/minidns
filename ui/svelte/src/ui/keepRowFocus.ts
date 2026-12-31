@@ -15,7 +15,7 @@ export function keepRowFocus(body: HTMLElement) {
 
   function remember(event: FocusEvent) {
     const rows = getRows()
-    // What stands below a row belongs to it. It is no control of the row, so -1 stands for the last one: "Edit".
+    // What stands below a row belongs to it. It is no control of the row, so -1 stands for the last one.
     const row = rows.findLast((other) => other.contains(event.target as Node) || isBefore(other, event.target as Node))
     if (!row) return
     const control = getControls(row).indexOf(event.target as HTMLElement)

@@ -2,8 +2,10 @@
   import { Select } from 'bits-ui'
   import Button from './Button.svelte'
   import FieldFrame from './FieldFrame.svelte'
+  import FieldValue from './FieldValue.svelte'
   import Icon from './Icon.svelte'
   import './list.css'
+  import { readReadOnly } from './readOnly'
   import type { Content } from './types'
 
   type Props = {
@@ -30,62 +32,67 @@
   }: Props = $props()
 
   const id = $props.id()
+  const isReadOnly = readReadOnly()
   let trigger = $state<HTMLElement | null>(null)
   const text = $derived(options.find((option) => option.value === value)?.text)
 </script>
 
-<Select.Root
-  type="single"
-  bind:value={() => value, (chosen) => (value = chosen as Value)}
-  items={options.map((option) => ({ value: option.value, label: option.text }))}
-  {disabled}
-  {name}
->
-  {#if isCompact}
-    <Select.Trigger {id} bind:ref={trigger}>
-      {#snippet child({ props })}
-        <!-- Its name is its label, and its text is read as its value. -->
-        <Button {...props} {disabled} role="combobox" aria-label={label}>
-          <span class="text">{text}</span><Icon name="chevron" size={14} />
-        </Button>
-      {/snippet}
-    </Select.Trigger>
-  {:else}
-    <FieldFrame {id} {label} {isLabelHidden} {hint} {error}>
-      {#snippet control(frameAttributes)}
-        <Select.Trigger {id} bind:ref={trigger}>
-          {#snippet child({ props })}
-            <button {...props} {...frameAttributes} type="button" role="combobox" class="field">
-              <span class="text">{text}</span><Icon name="chevron" size={14} />
-            </button>
-          {/snippet}
-        </Select.Trigger>
-      {/snippet}
-    </FieldFrame>
-  {/if}
+{#if isReadOnly()}
+  <FieldValue {label} {isLabelHidden}>{text}</FieldValue>
+{:else}
+  <Select.Root
+    type="single"
+    bind:value={() => value, (chosen) => (value = chosen as Value)}
+    items={options.map((option) => ({ value: option.value, label: option.text }))}
+    {disabled}
+    {name}
+  >
+    {#if isCompact}
+      <Select.Trigger {id} bind:ref={trigger}>
+        {#snippet child({ props })}
+          <!-- Its name is its label, and its text is read as its value. -->
+          <Button {...props} {disabled} role="combobox" aria-label={label}>
+            <span class="text">{text}</span><Icon name="chevron" size={14} />
+          </Button>
+        {/snippet}
+      </Select.Trigger>
+    {:else}
+      <FieldFrame {id} {label} {isLabelHidden} {hint} {error}>
+        {#snippet control(frameAttributes)}
+          <Select.Trigger {id} bind:ref={trigger}>
+            {#snippet child({ props })}
+              <button {...props} {...frameAttributes} type="button" role="combobox" class="field">
+                <span class="text">{text}</span><Icon name="chevron" size={14} />
+              </button>
+            {/snippet}
+          </Select.Trigger>
+        {/snippet}
+      </FieldFrame>
+    {/if}
 
-  <Select.Content strategy="fixed" sideOffset={6} collisionPadding={8} align="start" aria-label={label}>
-    {#snippet child({ props, wrapperProps, open })}
-      {#if open}
-        <div {...wrapperProps}>
-          <div {...props} class="list options">
-            {#each options as option (option.value)}
-              <Select.Item value={option.value} label={option.text}>
-                {#snippet child({ props, selected })}
-                  <div {...props} class={['list-item', { selected }]}>
-                    <span>{option.text}</span>
-                    {#if option.detail}<span class="list-detail">{option.detail}</span>{/if}
-                    <span class="check">{#if selected}<Icon name="check" size={14} />{/if}</span>
-                  </div>
-                {/snippet}
-              </Select.Item>
-            {/each}
+    <Select.Content strategy="fixed" sideOffset={6} collisionPadding={8} align="start" aria-label={label}>
+      {#snippet child({ props, wrapperProps, open })}
+        {#if open}
+          <div {...wrapperProps}>
+            <div {...props} class="list options">
+              {#each options as option (option.value)}
+                <Select.Item value={option.value} label={option.text}>
+                  {#snippet child({ props, selected })}
+                    <div {...props} class={['list-item', { selected }]}>
+                      <span>{option.text}</span>
+                      {#if option.detail}<span class="list-detail">{option.detail}</span>{/if}
+                      <span class="check">{#if selected}<Icon name="check" size={14} />{/if}</span>
+                    </div>
+                  {/snippet}
+                </Select.Item>
+              {/each}
+            </div>
           </div>
-        </div>
-      {/if}
-    {/snippet}
-  </Select.Content>
-</Select.Root>
+        {/if}
+      {/snippet}
+    </Select.Content>
+  </Select.Root>
+{/if}
 
 <style>
   .field {

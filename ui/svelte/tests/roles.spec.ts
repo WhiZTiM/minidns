@@ -7,7 +7,7 @@ const pages = [
   { path: '/lookup?name=ads.example.com&client=192.0.2.70', action: 'Allow name' },
   { path: '/blocklists', action: 'Update all now' },
   { path: '/blocklists/tv', action: 'Save' },
-  { path: '/allowed-names', action: /^Remove / },
+  { path: '/allowed-names/names/allow%20cdn.example.net', action: 'Remove name' },
   { path: '/client-groups/tvs', action: 'Save' },
 ]
 

@@ -3,8 +3,8 @@
 import { keepScroll, restoreScroll } from './scrollPlace'
 
 interface Question {
-  // What was changed: "Ads".
-  about: string
+  // What was changed: "Ads". Or true, if it has no name.
+  about: string | true
   leave: () => void
 }
 
@@ -13,7 +13,7 @@ export const route = $state({ path: location.pathname, query: new URLSearchParam
 // Asked by LeaveDialog.
 export const leaving = $state<{ question?: Question }>({})
 
-const unsaved = new Set<() => string | false | undefined>()
+const unsaved = new Set<() => string | boolean | undefined>()
 
 // The place of the page in the history, to know how far Back went.
 let position: number = history.state?.position ?? 0
@@ -125,8 +125,8 @@ export function followLink(event: MouseEvent) {
 }
 
 // askBeforeLeaving asks before the page is left while there are changes. Call it while a component starts, with a
-// function that says what was changed. Drawer does it for its hasChanges.
-export function askBeforeLeaving(getChanged: () => string | false | undefined) {
+// function that says what was changed, or true. Drawer does it for its hasChanges.
+export function askBeforeLeaving(getChanged: () => string | boolean | undefined) {
   $effect(() => {
     unsaved.add(getChanged)
     return () => unsaved.delete(getChanged)

@@ -127,20 +127,17 @@ export async function getSettings(): Promise<Setting[]> {
   return answerRead(settings)
 }
 
-// saveSetting sets the value for all nodes. Without one, the built in value is used again.
-export async function saveSetting(key: string, value?: string) {
+// saveSetting sets the value for all nodes, and those of single nodes. Without a value, the built in one is used
+// again. An error has the name "value", or that of the node.
+export async function saveSetting(key: string, value?: string, nodeValues?: Record<string, string>) {
   await confirmWrite()
-  if (value !== undefined) checkValue(key, value)
-  change(key, { value })
-}
-
-// saveNodeValue sets the value for one node. Without one, it uses the value for all nodes again.
-export async function saveNodeValue(key: string, node: string, value?: string) {
-  await confirmWrite()
-  if (value !== undefined) checkValue(key, value)
-  const { nodeValues } = settings.find((setting) => setting.key === key)!
-  const others = Object.entries(nodeValues ?? {}).filter(([name]) => name !== node)
-  change(key, { nodeValues: Object.fromEntries(value === undefined ? others : [...others, [node, value]]) })
+  const fields: Record<string, string> = {}
+  for (const [field, typed] of Object.entries({ ...nodeValues, value })) {
+    const problem = typed !== undefined && findProblem(key, typed)
+    if (problem) fields[field] = problem
+  }
+  if (Object.keys(fields).length > 0) throw new ApiError('validation_failed', 'Not saved.', fields)
+  change(key, { value, nodeValues })
 }
 
 // For the example data of the cluster.
@@ -152,11 +149,9 @@ function change(key: string, changes: Partial<Setting>) {
   settings = settings.map((setting) => (setting.key === key ? { ...setting, ...changes } : setting))
 }
 
-function checkValue(key: string, value: string) {
+function findProblem(key: string, value: string) {
   const { options, builtIn, example } = settings.find((setting) => setting.key === key)!
-  if (options || value === builtIn) return
+  if (options || value === builtIn) return undefined
   const form = /\ds$/.test(builtIn) ? /^\d+(ms|s|m)$/ : /^\d+(KB|MB|GB)$/
-  if (form.test(value)) return
-  const hint = `Type ${example![0].toLowerCase()}${example!.slice(1)}`
-  throw new ApiError('validation_failed', 'Not saved.', { value: hint })
+  return form.test(value) ? undefined : `Type ${example![0].toLowerCase()}${example!.slice(1)}`
 }

@@ -1,8 +1,10 @@
 <script lang="ts">
   import { deleteUser, saveUser, type User } from '../../api/users'
+  import { formatAge } from '../../format'
   import { FormState } from '../../formState.svelte'
   import { getFrame } from '../../frame'
   import { passwordHint } from '../../password'
+  import Button from '../../ui/Button.svelte'
   import Dialog from '../../ui/Dialog.svelte'
   import Drawer from '../../ui/Drawer.svelte'
   import Form from '../../ui/Form.svelte'
@@ -26,12 +28,14 @@
 
   let asked = $state<'demote' | 'delete'>()
 
+  const isReadOnly = $derived(!canGrant(me, user.role))
   const isMe = $derived(user.name === me.name)
   const isLastRoot = $derived(user.role === 'root' && users.filter(({ role }) => role === 'root').length === 1)
   const isDemoted = $derived(user.role === 'root' && form.values.role !== 'root')
   const newRole = $derived(form.values.role)
 
   function submit() {
+    if (!form.hasChanges) return onClose()
     if (isDemoted) asked = 'demote'
     else save()
   }
@@ -56,28 +60,34 @@
 </script>
 
 <Drawer kicker="User" title={user.name} isName hasChanges={form.hasChanges} {onClose}>
+  <div class="lines">
+    <dl class="facts">
+      <div><dt>Last signed in</dt><dd>{user.lastSignIn ? formatAge(user.lastSignIn) : 'Never'}</dd></div>
+    </dl>
+    {#if isMe}<div class="row"><Button href="/settings/password">Change your password</Button></div>{/if}
+  </div>
   <Form
     submitText="Save"
     save={form.save}
-    disabled={!form.hasChanges && 'Nothing has changed.'}
+    {isReadOnly}
     onSubmit={submit}
     onCancel={onClose}
     other={isMe || isLastRoot ? undefined : { text: 'Delete user', onChoose: () => (asked = 'delete') }}
   >
-    {#if isLastRoot}
+    {#if isLastRoot && !isReadOnly}
       <p class="secondary">
         {isMe ? 'You are' : `${user.name} is`} the only root user, so the role stays. Make someone else root first.
       </p>
     {:else}
       <RadioGroup
         label="Role"
-        options={roles.filter(({ value }) => canGrant(me, value))}
+        options={isReadOnly ? roles : roles.filter(({ value }) => canGrant(me, value))}
         bind:value={() => form.values.role, (chosen) => chosen && (form.values.role = chosen)}
       />
     {/if}
-    {#if isMe}
-      <p class="small"><a href="/settings/password">Change your password</a></p>
-    {:else}
+    {#if isReadOnly}
+      <p class="secondary">Only root can change an admin or a root user.</p>
+    {:else if !isMe}
       <TextField
         label="New password"
         type="password"

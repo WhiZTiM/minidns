@@ -17,6 +17,9 @@
   import SafeMode from './SafeMode.svelte'
   import TurnOn from './TurnOn.svelte'
 
+  // The name of the node whose drawer is open.
+  let { node }: { node?: string } = $props()
+
   const frame = getFrame()
   const health = load(getHealth)
   const merge = load(getMerge)
@@ -44,7 +47,7 @@
     if (isConflicts && conflictCount) return 'Only root can choose which side is kept.'
     return health.data?.safeMode ? 'Only root can leave safe mode.' : 'Only root can change the cluster.'
   })
-  const isNodes = $derived(route.path === '/cluster' || route.path === '/cluster/weights')
+  const isNodes = $derived(!isConflicts && route.path !== '/cluster/health')
   const shown = $derived(isConflicts ? merge : health)
 
   // Shell reads the cluster itself again.
@@ -70,7 +73,7 @@
   action={isRoot && isNodes && !frame.cluster.isOff ? { text: 'Add node', href: '/cluster/add-node' } : undefined}
 >
   {#if isNodes}
-    {#if frame.cluster.isOff}<TurnOn />{:else}<Nodes {isRoot} merge={merge.data} onChanged={reload} />{/if}
+    {#if frame.cluster.isOff}<TurnOn />{:else}<Nodes openName={node} {isRoot} merge={merge.data} onChanged={reload} />{/if}
   {:else if shown.data === undefined && shown.error}
     <EmptyState
       kind="failed"

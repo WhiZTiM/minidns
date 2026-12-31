@@ -1,6 +1,6 @@
 <!--
-  One name with all its addresses. It starts as two fields. Only for a name that answers some clients differently is
-  there a list of answers, and beside it what each client gets.
+  One name with all its addresses, in its drawer. It starts as two fields. Only for a name that answers some clients
+  differently is there a list of answers, and under it what each client gets.
 -->
 <script lang="ts">
   import { tick } from 'svelte'
@@ -22,16 +22,13 @@
   import type { KnownClients } from '../../dns/clients'
   import { getFrame } from '../../frame'
   import { formatNames } from '../../format'
-  import { askBeforeLeaving, closeTo } from '../../routing.svelte'
+  import { askBeforeLeaving } from '../../routing.svelte'
   import Button from '../../ui/Button.svelte'
   import Dialog from '../../ui/Dialog.svelte'
   import Disclosure from '../../ui/Disclosure.svelte'
-  import { focusPageTitle } from '../../ui/focus'
   import Form from '../../ui/Form.svelte'
   import { isPhone } from '../../ui/isPhone'
-  import Page from '../../ui/Page.svelte'
-  import Section from '../../ui/Section.svelte'
-  import { showToast, toasts } from '../../ui/showToast.svelte'
+  import { showToast } from '../../ui/showToast.svelte'
   import TextField from '../../ui/TextField.svelte'
   import type { Save } from '../../ui/types'
   import { getDomainError, getFullNameError, isFullName, readName } from '../local-dns/names'
@@ -59,17 +56,18 @@
   interface Props {
     // Left out for a new name.
     saved?: LocalName
-    // The zone whose page led here.
-    fromZone?: string
     zones: Zone[]
     known: KnownClients
+    // After saving and deleting.
+    onChanged: () => void
+    onClose: () => void
   }
-  let { saved, fromZone, zones, known }: Props = $props()
+  let { saved, zones, known, onChanged, onClose }: Props = $props()
 
   const frame = getFrame()
   const newZoneTtl = 300
 
-  // The page makes a new editor for another name, so what was saved is only read once.
+  // The drawer makes a new editor for another name, so what was saved is only read once.
   // svelte-ignore state_referenced_locally
   let base = $state.raw(saved)
   // svelte-ignore state_referenced_locally
@@ -94,13 +92,12 @@
   let takenName = $state<string>()
   let theirs = $state.raw<LocalName>()
   let list = $state<AnswerList>()
+  let content: HTMLElement
 
   const name = $derived(base?.name ?? readName(typedName))
   const isLocked = $derived(base !== undefined && isInConflict(frame.cluster, 'name', base.name))
   const allZones = $derived([...zones, ...madeZones])
   const zone = $derived(findZoneOf(name, allZones))
-  const zoneName = $derived((zone ?? allZones.find((other) => other.name === fromZone))?.name)
-  const zoneHref = $derived(zoneName ? `/local-dns/${encodeURIComponent(zoneName)}` : '/local-dns')
   const zoneTtl = $derived(zone?.ttl ?? newZoneTtl)
   const isZoneMissing = $derived(isFullName(settled.name) && !findZoneOf(settled.name, allZones))
   const newZone = $derived(isZoneMissing ? readName(typedZone ?? proposeZone(settled.name)) : undefined)
@@ -155,7 +152,7 @@
     return `${address}, in ${groups.length > 0 ? formatNames(groups) : 'no group'}, gets ${gets}`
   })
 
-  askBeforeLeaving(() => hasChanges && (name || 'the new name'))
+  askBeforeLeaving(() => hasChanges && (name || true))
 
   $effect(() => {
     const typed = { draft: $state.snapshot(draft), name, client: client.trim() }
@@ -180,6 +177,7 @@
   }
 
   async function submit() {
+    if (base && !hasChanges) return onClose()
     isChecked = true
     // The last change may not have settled yet.
     settled = { draft: $state.snapshot(draft), name, client: client.trim() }
@@ -198,7 +196,7 @@
         madeZones = [made]
       }
       await saveName(name, makeBody($state.snapshot(draft)), base?.version)
-      finish(`Saved ${name}.`)
+      finish(base ? `Saved ${name}.` : `Added ${name} to the zone ${newZone ?? zone!.name}.`)
     } catch (error) {
       if (await showConflict(error)) return
       const refusal = describeRefusal(error)
@@ -220,16 +218,14 @@
     if (!(error instanceof ApiError) || error.code !== 'version_mismatch') return false
     theirs = await getName(name)
     isDeleting = false
-    // "Undo" is about the list that is no longer shown.
-    toasts.shown = undefined
     await tick()
-    focusPageTitle()
+    content.focus()
     return true
   }
 
   function finish(text: string) {
     save = { kind: 'saved' }
-    closeTo(zoneHref)
+    onChanged()
     showToast({ text })
   }
 
@@ -252,7 +248,7 @@
     save = undefined
     isChecked = false
     await tick()
-    focusPageTitle()
+    content.focus()
   }
 </script>
 
@@ -270,19 +266,9 @@
 {#snippet nameHint()}
   {#if zone}In the zone <code>{zone.name}</code>.{:else}The full name, such as <code>nas.home.example.com</code>.{/if}
 {/snippet}
-{#snippet tryIt()}<TryIt bind:client {clientError} answers={draft.answers} {check} />{/snippet}
 
-<Page
-  title={base?.name ?? 'Add name'}
-  isName={Boolean(base)}
-  description={draft.answers.length > 1 && !theirs
-    ? 'minidns reads the answers from the top and uses the first one that fits the client.'
-    : undefined}
-  parents={[
-    { text: 'Local DNS', href: '/local-dns' },
-    ...(zoneName ? [{ text: zoneName, href: zoneHref, isName: true }] : []),
-  ]}
->
+<!-- It takes the focus when what had it makes room for the two versions, or for the fields again. -->
+<div class="content" tabindex="-1" bind:this={content}>
   {#if theirs}
     <Conflict
       mine={draft}
@@ -294,69 +280,70 @@
     />
   {:else}
     {#if isLocked}<ConflictNote noun="name" />{/if}
-    <div class={{ columns: isList }}>
-      <Form
-        submitText={base ? 'Save' : 'Add name'}
-        isWide={isList}
-        onSubmit={submit}
-        onCancel={() => closeTo(zoneHref)}
-        disabled={isLocked && 'Choose which version to keep first.'}
-        other={base && { text: 'Delete name', disabled: isLocked, onChoose: () => (isDeleting = true) }}
-        save={save ?? (base && hasChanges ? { kind: 'changed' } : undefined)}
-        summary={isLocked ? undefined : summary}
-      >
-        {#if !base}
-          <TextField
-            label="Name"
-            isName
-            bind:value={typedName}
-            hint={nameHint}
-            error={isChecked ? nameError : undefined}
-          />
-        {/if}
-        {#if newZone !== undefined}
-          <p class="secondary">
-            There is no zone for this name yet, so one is made with it. A zone is a domain whose names you list
-            yourself.
-          </p>
-          <ZoneFields
-            bind:name={() => typedZone ?? newZone, (typed) => (typedZone = typed)}
-            bind:unlisted
-            nameError={isChecked ? newZoneError : undefined}
-            {isChecked}
-          />
-        {/if}
+    {#if draft.answers.length > 1}
+      <p class="secondary">minidns reads the answers from the top and uses the first one that fits the client.</p>
+    {/if}
+    <Form
+      submitText={base ? 'Save' : 'Add name'}
+      isWide
+      onSubmit={submit}
+      onCancel={onClose}
+      disabled={isLocked && 'Choose which version to keep first.'}
+      other={base && { text: 'Delete name', disabled: isLocked, onChoose: () => (isDeleting = true) }}
+      save={save ?? (base && hasChanges ? { kind: 'changed' } : undefined)}
+      summary={isLocked ? undefined : summary}
+    >
+      {#if !base}
+        <TextField
+          label="Name"
+          isName
+          bind:value={typedName}
+          hint={nameHint}
+          error={isChecked ? nameError : undefined}
+        />
+      {/if}
+      {#if newZone !== undefined}
+        <p class="secondary">
+          There is no zone for this name yet, so one is made with it. A zone is a domain whose names you list yourself.
+        </p>
+        <ZoneFields
+          bind:name={() => typedZone ?? newZone, (typed) => (typedZone = typed)}
+          bind:unlisted
+          nameError={isChecked ? newZoneError : undefined}
+          {isChecked}
+        />
+      {/if}
+      {#if isList}
+        <AnswerList
+          bind:this={list}
+          bind:answers={draft.answers}
+          bind:openIds
+          others={draft.others}
+          {known}
+          {check}
+          {isChecked}
+        />
+      {:else}
+        <TextField
+          label="Points to"
+          isName
+          bind:value={() => getPointsTo(last), (typed) => setPointsTo(last, typed)}
+          hint="Addresses, or one other name to make an alias."
+          error={isChecked ? getValueError(last, draft.others) : undefined}
+        />
+        <div><Button look="link" onclick={answerDifferently}>Answer differently for some clients</Button></div>
+      {/if}
+      <div>
         {#if isList}
-          <AnswerList
-            bind:this={list}
-            bind:answers={draft.answers}
-            bind:openIds
-            others={draft.others}
-            {known}
-            {check}
-            {isChecked}
-          />
-        {:else}
-          <TextField
-            label="Points to"
-            isName
-            bind:value={() => getPointsTo(last), (typed) => setPointsTo(last, typed)}
-            hint="Addresses, or one other name to make an alias."
-            error={isChecked ? getValueError(last, draft.others) : undefined}
-          />
-          <div><Button look="link" onclick={answerDifferently}>Answer differently for some clients</Button></div>
+          <Disclosure title="Try it" summary={tried}>
+            <TryIt bind:client {clientError} answers={draft.answers} {check} />
+          </Disclosure>
         {/if}
-        <div>
-          <Advanced bind:draft bind:isOpen={isAdvancedOpen} {zoneTtl} {isChecked} />
-          {#if isList && isPhone.current}
-            <Disclosure title="Try it" summary={tried}>{@render tryIt()}</Disclosure>
-          {/if}
-        </div>
-      </Form>
-      {#if isList && !isPhone.current}<Section title="Try it">{@render tryIt()}</Section>{/if}
-    </div>
+        <Advanced bind:draft bind:isOpen={isAdvancedOpen} {zoneTtl} {isChecked} />
+      </div>
+    </Form>
   {/if}
-</Page>
+</div>
 
 {#if isDeleting}
   <Dialog
@@ -371,3 +358,14 @@
     </p>
   </Dialog>
 {/if}
+
+<style>
+  /* As the drawer around it, so that the last row of the form stays at the bottom. */
+  .content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    outline: 0;
+  }
+</style>

@@ -50,7 +50,7 @@
     <div class="lines notes small secondary">
       <p>
         Of the nodes that are able, the one with the highest weight is the primary.
-        {#if isRoot}“Prefer this node as primary” in a node’s menu sets the weights for you.{/if}
+        {#if isRoot}Open a node and choose “Prefer this node as primary” to have the weights set for you.{/if}
       </p>
       {#if merge}
         <p>

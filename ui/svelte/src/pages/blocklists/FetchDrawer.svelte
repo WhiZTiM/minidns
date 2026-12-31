@@ -45,7 +45,12 @@
   }
 </script>
 
-<Drawer kicker="New blocklist" title={list.name} {onClose}>
+{#snippet lastRow()}
+  <Button onclick={stop}>Stop and delete list</Button>
+  <Button onclick={onClose}>Close</Button>
+{/snippet}
+
+<Drawer kicker="New blocklist" title={list.name} {onClose} {lastRow}>
   <p class="secondary">
     minidns is fetching this list. It takes about a minute. You can close this and go on; the list starts blocking when
     the last step is done.
@@ -56,18 +61,4 @@
     <div><dt>Applies to</dt><dd>{describeClients(list)}</dd></div>
     <div><dt>Updates</dt><dd>{list.isUpdatedDaily ? 'Every day' : 'Only when you choose “Update now”'}</dd></div>
   </dl>
-  <div class="end">
-    <Button onclick={stop}>Stop and delete list</Button>
-    <Button onclick={onClose}>Close</Button>
-  </div>
 </Drawer>
-
-<style>
-  .end {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 8px;
-    margin-top: auto;
-  }
-</style>

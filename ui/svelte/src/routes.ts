@@ -1,27 +1,22 @@
 import type { Component } from 'svelte'
 import AllowedNamesPage from './pages/allowed-names/AllowedNamesPage.svelte'
 import Dashboard from './pages/dashboard/Dashboard.svelte'
-import AddBlocklistPage from './pages/blocklists/AddBlocklistPage.svelte'
 import BlocklistsPage from './pages/blocklists/BlocklistsPage.svelte'
 import ClientGroupsPage from './pages/client-groups/ClientGroupsPage.svelte'
 import BlockingStep from './pages/setup/BlockingStep.svelte'
 import JoinPage from './pages/setup/JoinPage.svelte'
 import ResolverStep from './pages/setup/ResolverStep.svelte'
 import UserStep from './pages/setup/UserStep.svelte'
-import AddZonePage from './pages/local-dns/AddZonePage.svelte'
 import ZonePage from './pages/local-dns/ZonePage.svelte'
 import ZonesPage from './pages/local-dns/ZonesPage.svelte'
 import UpstreamsPage from './pages/upstreams/UpstreamsPage.svelte'
 import LookupPage from './pages/lookup/LookupPage.svelte'
-import AddNodePage from './pages/cluster/AddNodePage.svelte'
 import ClusterPage from './pages/cluster/ClusterPage.svelte'
-import PasswordPage from './pages/settings/PasswordPage.svelte'
 import SettingsPage from './pages/settings/SettingsPage.svelte'
 import TokensPage from './pages/users/TokensPage.svelte'
 import UsersPage from './pages/users/UsersPage.svelte'
 import NotFound from './pages/NotFound.svelte'
 import QueryLogPage from './pages/query-log/QueryLogPage.svelte'
-import NamePage from './pages/record/NamePage.svelte'
 
 interface Route {
   // ":id" is a prop of the page, and "/:id?" may be missing: the page is the same with and without its drawer.
@@ -40,10 +35,11 @@ const routes: Route[] = [
   { path: '/', page: Dashboard },
   { path: '/query-log/:id?', page: QueryLogPage },
   { path: '/lookup', page: LookupPage },
-  { path: '/blocklists/add', page: AddBlocklistPage },
+  { path: '/blocklists/add', page: BlocklistsPage },
   { path: '/blocklists/:id?', page: BlocklistsPage },
-  { path: '/blocklists/:id/address', page: AddBlocklistPage },
+  { path: '/blocklists/:id/address', page: BlocklistsPage },
   { path: '/allowed-names/:part?', page: AllowedNamesPage },
+  { path: '/allowed-names/names/:id', page: AllowedNamesPage },
   { path: '/client-groups/add', page: ClientGroupsPage },
   { path: '/client-groups/:id?', page: ClientGroupsPage },
   { path: '/upstreams', page: UpstreamsPage },
@@ -51,23 +47,24 @@ const routes: Route[] = [
   { path: '/upstreams/groups/:id', page: UpstreamsPage },
   { path: '/upstreams/rules/:id?', page: UpstreamsPage },
   { path: '/local-dns', page: ZonesPage },
-  { path: '/local-dns/add-zone', page: AddZonePage },
-  { path: '/local-dns/add-name', page: NamePage },
+  { path: '/local-dns/add-zone', page: ZonesPage },
+  { path: '/local-dns/add-name', page: ZonesPage },
   { path: '/local-dns/:zone', page: ZonePage },
   { path: '/local-dns/:zone/settings', page: ZonePage },
-  { path: '/local-dns/:zone/add-name', page: NamePage },
-  { path: '/local-dns/:zone/names/:name', page: NamePage },
+  { path: '/local-dns/:zone/add-name', page: ZonePage },
+  { path: '/local-dns/:zone/names/:name', page: ZonePage },
   { path: '/cluster', page: ClusterPage },
   { path: '/cluster/weights', page: ClusterPage },
   { path: '/cluster/health', page: ClusterPage },
   { path: '/cluster/conflicts', page: ClusterPage },
-  { path: '/cluster/add-node', page: AddNodePage },
+  { path: '/cluster/add-node', page: ClusterPage },
+  { path: '/cluster/nodes/:node', page: ClusterPage },
   { path: '/settings', page: SettingsPage },
   { path: '/settings/keys', page: SettingsPage },
-  { path: '/settings/password', page: PasswordPage },
+  { path: '/settings/password', page: SettingsPage },
   { path: '/settings/users/:name?', page: UsersPage },
   { path: '/settings/add-user', page: UsersPage },
-  { path: '/settings/tokens', page: TokensPage },
+  { path: '/settings/tokens/:id?', page: TokensPage },
   { path: '/settings/add-token', page: TokensPage },
 ]
 

@@ -33,7 +33,7 @@ which do. `src/dns/` also holds the "Why?" drawer, which is assembled from the o
 | **Frame** | | | |
 | [Page](#page) | Title row, path, tabs and the space between sections | Every page but the dashboard | HTML |
 | [Section](#section) | A heading with what belongs to it | 16 pages | HTML |
-| [Disclosure](#disclosure) | Closed options, with a line that says what is set | `lookup`, `blocklist-add`, `cluster`, `record-*` | `details` |
+| [Disclosure](#disclosure) | Closed options, with a line that says what is set | `lookup`, the drawer of a blocklist, `cluster`, `record-*` | `details` |
 | **Reading** | | | |
 | [Verdict](#verdict) | The answer as a sentence, before the detail | 12 pages | HTML |
 | [Status](#status-and-mark) | A mark and words | Nearly every page | HTML |
@@ -46,7 +46,7 @@ which do. `src/dns/` also holds the "Why?" drawer, which is assembled from the o
 | [CopyText](#copytext) | Something to copy exactly | `cluster-off`, `node-add-failed`, `setup-1-join`, `users-token` | HTML |
 | **Controls** | | | |
 | [Button](#button) | An action, or a link that looks like one | Every page | `button`, `a` |
-| [Menu](#menu) | Actions under a button | `cluster-menu`, `record-simple-advanced`, account, "Pause blocking" | Bits UI |
+| [Menu](#menu) | Actions under a button | `record-simple-advanced`, account, "Pause blocking" | Bits UI |
 | [Form](#form) | Spacing, last row, save state and saving | 13 pages, in the page or in a drawer | `form` |
 | [TextField](#textfield) | One line of text, a password or a search | 14 pages | `input` |
 | [Select](#select) | One of many | 9 pages | Bits UI |
@@ -54,14 +54,14 @@ which do. `src/dns/` also holds the "Why?" drawer, which is assembled from the o
 | [RadioGroup](#radiogroup) | One of two to five fixed things | 11 pages | `fieldset` |
 | [Combobox](#combobox) | A field with suggestions, with or without chips | Search, `lookup`, `query-log`, ClientPicker | Bits UI |
 | **Over the page** | | | |
-| [Drawer](#drawer) | Detail or a short form beside its list | 7 pages | Bits UI |
+| [Drawer](#drawer) | One item of a list: see, add or edit it | Every page with a list | Bits UI |
 | [Dialog](#dialog) | A question that must be answered | `client-groups-in-use`, `cluster-remove`, `conflicts-confirm`, `users-demote`, `zone-delete` | Bits UI |
 | [Toasts](#toasts) | A message after a change, with "Undo" | `allowed-names-removed`, `blocklists-off` | HTML |
 | [Icon](#icon) | The 12 drawn icons | Inside the parts above | SVG |
 | **`src/dns/`** | | | |
 | [ClientPicker](#clientpicker) | Groups, devices, addresses and ranges | `client-groups-group`, `record-*`, `routing-rules-rule` | Combobox |
 | [QuerySteps](#querysteps) | The five steps of a query | `lookup*`, `query-log-why`, dashboard | `ol` |
-| [AllowOrBlockForm](#alloworblockform) | Decide one name by hand | `lookup-blocked`, `query-log-why`, `allowed-names-add`, `allowed-names-block` | Fields and Button |
+| [AllowOrBlockForm](#alloworblockform) | Decide one name by hand | `lookup-blocked`, `query-log-why` | Fields and Button |
 
 ### What needs no component
 
@@ -84,10 +84,10 @@ Plain HTML with the base style:
 | Signing in again over a form | `src/shell/`, from Modal and Form: it is a form, where Enter submits |
 | Who a blocklist applies to | `pages/blocklists/` |
 | Setup frame and step heading | `pages/setup/` |
-| Ordered answers and "Try it" | `pages/record/`. The three `record-*` boards are one page. Reordering, its keys and its announcements are written and tested there |
+| Ordered answers and "Try it" | `pages/record/`. The three `record-*` boards are one wide drawer, and "Try it" is a [Disclosure](#disclosure) in it, after the answers. Reordering, its keys and its announcements are written and tested there |
 | "New group" inside the client picker | Part of ClientPicker |
 | Chart, answer bar, device panel, node list | `pages/dashboard/` |
-| Values on each node under a setting | `pages/settings/` |
+| Values on each node, in the drawer of a setting | `pages/settings/` |
 
 ## Layout
 
@@ -204,7 +204,8 @@ RadioGroup. Both are internal.
 - `isLabelHidden`, on every field, keeps the label for screen readers only.
 
 **Focus is never lost.** When a drawer or dialog closes, the focus returns to what opened it. If that is
-gone, or Safari did not focus it on a click, it goes to the `h1` of the page (`tabindex="-1"`). After a row
+gone, or Safari did not focus it on a click, a drawer gives it to the row whose `detailHref` is the address of
+the drawer, also after a reload. Otherwise it goes to the `h1` of the page (`tabindex="-1"`). After a row
 is removed, Table moves the focus to the same control in the next row, or the previous one, and to the `h1`
 when no row is left.
 
@@ -274,8 +275,8 @@ the state. Status takes the size of the text around it, so a caveat is a Status 
 
 ### Table
 
-- Rows, or groups of rows with a title, a note and a link. Something may stand under a row: a caveat or a
-  form. Below the table is what is shown ("The 20 newest.") and a button for more.
+- Rows, or groups of rows with a title, a note and a link. Under a row stands only what is wrong
+  with it. Below the table is what is shown ("The 20 newest.") and a button for more.
 - The column with `phone: 'title'` names the row (`th scope="row"`). Cells start at the top and may have
   several lines. A row of one line is 36 px high, line included.
 - With `detailHref` the title is a quiet link to it, and a click anywhere in the row clicks that link, at
@@ -305,10 +306,10 @@ The widest tables:
 | Table | In the row | `more` | A tap opens |
 | --- | --- | --- | --- |
 | `query-log` | Name, time, result, client | Took | The "Why?" drawer |
-| `allowed-names` | Name, covers, for, "Remove" | Added, asked | The columns |
-| `cluster` | Node, role, health | Could it become primary, version, "…" | The columns |
-| `settings-node` | Setting, value, on the nodes, "Edit" | Comes from, otherwise | The columns |
-| `users` | User, role, last signed in, "Edit" | None | Nothing |
+| `allowed-names` | Name, asked, covers, for | Added | The drawer |
+| `cluster` | Node, role, health | Could it become primary, version | The drawer of the node |
+| `settings` | Setting, value, comes from | Otherwise, on the nodes | The drawer |
+| `users` | User, role, last signed in | None | The drawer |
 
 ### EmptyState
 
@@ -376,7 +377,9 @@ no clipboard, and minidns is often opened without it, so the button then selects
   messages are off.
 - On a phone the summary and the two buttons stay at the bottom of the screen, and `other` stands above
   them at the end of the form.
-- `isReadOnly` shows the fields of a drawer to a role that may not change them, without the last row.
+- `isReadOnly` shows a drawer to a role that may not change it: each field shows its value as text, by
+  `FieldValue` (internal), a password shows nothing, and the last row is left out. Form tells the fields through a
+  Svelte context, so a page does nothing for it.
 - The form does not know about requests. Sending, trying again and `Idempotency-Key` belong to the code
   that calls the API.
 
@@ -429,8 +432,11 @@ This and Checkbox use native inputs with `accent-color`. The label is part of th
 - Closed by its button, Escape or a click on the scrim. With `hasChanges` it shows "Discard your changes
   to TV telemetry?" and calls `onClose` only after a yes.
 - Focus moves in and stays in. The page behind does not scroll.
-- 480 px wide, 24 between parts. On a phone it fills the screen. The last row belongs to
-  the Form inside.
+- 480 px wide, or 720 with `isWide` for what does not fit in that. 24 between parts. On a phone it fills the screen.
+- The last row belongs to the Form inside. A drawer without a form gives its buttons as `lastRow`, which stays at
+  the bottom in the same way.
+- A drawer with a `kicker` shows an item, and is asked about by its title. Without one it adds something, and the
+  question is "Discard your changes?".
 
 ### Dialog
 
@@ -475,7 +481,7 @@ always visible, because showing them is what the page is for.
 
 ### AllowOrBlockForm
 
-Asks for the name if it has none. An allowed name starts as this name only, a blocked one with every name
+For a name that is known already. Adding one is a Form of the page `allowed-names`. An allowed name starts as this name only, a blocked one with every name
 below it.
 
 ## Gallery

@@ -3,6 +3,7 @@
   import Button from './Button.svelte'
   import { isPhone } from './isPhone'
   import { isInModal } from './modalContext'
+  import { setReadOnly } from './readOnly'
   import SaveState from './SaveState.svelte'
   import type { Action, Save } from './types'
 
@@ -19,7 +20,7 @@
     disabled?: boolean | string
     // What will be saved, in words.
     summary?: Snippet
-    // Shows what is set, without a way to change it.
+    // Shows what is set as text, without a way to change it.
     isReadOnly?: boolean
     // Fills its column.
     isWide?: boolean
@@ -41,6 +42,8 @@
 
   const id = $props.id()
   let form: HTMLFormElement
+
+  setReadOnly(() => Boolean(isReadOnly))
 
   const isWaiting = $derived(Boolean(disabled) || save?.kind === 'saving')
   const reason = $derived(typeof disabled === 'string' ? disabled : undefined)
@@ -147,8 +150,15 @@
     position: sticky;
     bottom: -24px;
     margin: auto 0 -24px;
-    padding-bottom: 24px;
+    padding: 16px 0 24px;
+    border-top: 1px solid var(--line-strong);
     background: var(--overlay);
+  }
+
+  /* Its line is above the summary, which the fields scroll under. */
+  .in-modal .last-row {
+    padding-top: 0;
+    border-top: 0;
   }
 
   @media (width < 768px) {

@@ -1,42 +1,31 @@
 <!-- Everyone can change their own password, whatever their role. -->
 <script lang="ts">
-  import { isAtLeast } from '../../api/session'
   import { changePassword } from '../../api/users'
   import { FormState } from '../../formState.svelte'
   import { getFrame } from '../../frame'
   import { passwordHint } from '../../password'
-  import { askBeforeLeaving } from '../../routing.svelte'
+  import Drawer from '../../ui/Drawer.svelte'
   import Form from '../../ui/Form.svelte'
-  import Page from '../../ui/Page.svelte'
   import { showToast } from '../../ui/showToast.svelte'
   import TextField from '../../ui/TextField.svelte'
 
-  const frame = getFrame()
+  let { onClose }: { onClose: () => void } = $props()
 
-  let form = $state.raw(new FormState({ current: '', next: '' }))
-
-  askBeforeLeaving(() => form.hasChanges && 'Your password')
+  const { me } = getFrame()
+  const form = new FormState({ current: '', next: '' })
 
   async function save() {
     if (!(await form.send(({ current, next }) => changePassword(current, next)))) return
-    form = new FormState({ current: '', next: '' })
+    onClose()
     showToast({ text: 'Your password is changed. Use the new one from now on.' })
   }
 </script>
 
-<Page
-  title="Your password"
-  description="For {frame.me.name}, who signs in as {frame.me.role}."
-  parents={isAtLeast(frame.me, 'admin') ? [{ text: 'Settings', href: '/settings' }] : []}
->
-  <Form
-    submitText="Change password"
-    save={form.save}
-    disabled={!form.hasChanges}
-    onSubmit={save}
-  >
+<Drawer title="Your password" hasChanges={form.hasChanges} {onClose}>
+  <p class="secondary">For {me.name}, who signs in as {me.role}.</p>
+  <Form submitText="Change password" save={form.save} onSubmit={save} onCancel={onClose}>
     <!-- A password manager needs the name to find the password. -->
-    <input type="text" autocomplete="username" value={frame.me.name} hidden readonly />
+    <input type="text" autocomplete="username" value={me.name} hidden readonly />
     <TextField
       label="Password now"
       type="password"
@@ -53,4 +42,4 @@
       error={form.errors.next}
     />
   </Form>
-</Page>
+</Drawer>

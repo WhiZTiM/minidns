@@ -11,7 +11,7 @@
   import { known } from './data'
   import Specimen from './Specimen.svelte'
 
-  let shown = $state<'drawer' | 'delete' | 'in use' | 'typed' | 'refused'>()
+  let shown = $state<'drawer' | 'wide' | 'delete' | 'in use' | 'typed' | 'refused'>()
   let isDeleting = $state(false)
   let isListThere = $state(true)
 
@@ -37,6 +37,7 @@
 <Specimen title="Drawer">
   <div class="row">
     {#if isListThere}<Button onclick={() => (shown = 'drawer')}>Open the list</Button>{/if}
+    <Button onclick={() => (shown = 'wide')}>Wide, without a form</Button>
   </div>
 </Specimen>
 
@@ -82,6 +83,16 @@
       />
       <ClientPicker label="Clients" bind:clients {known} canMakeGroup hint="At least one." />
     </Form>
+  </Drawer>
+{/if}
+
+{#snippet lastRow()}
+  <Button onclick={close}>Revoke token</Button>
+  <Button onclick={close}>Close</Button>
+{/snippet}
+{#if shown === 'wide'}
+  <Drawer kicker="Token" title="home automation" isWide onClose={close} {lastRow}>
+    <dl class="facts"><div><dt>Expires</dt><dd>Never</dd></div></dl>
   </Drawer>
 {/if}
 

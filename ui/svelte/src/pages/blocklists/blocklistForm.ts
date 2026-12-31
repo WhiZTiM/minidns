@@ -11,7 +11,7 @@ const emptySettings: BlocklistSettings = {
   isOn: true,
 }
 
-// For the page that adds a list and the drawer that changes one. `saved` may have more than the settings.
+// `saved` may have more than the settings. Without it, the form is for a new list.
 export function makeBlocklistForm(saved = emptySettings) {
   const { name, address, kind, appliesTo, clients, isUpdatedDaily, isOn } = saved
   return new FormState<BlocklistSettings>({ name, address, kind, appliesTo, clients, isUpdatedDaily, isOn })

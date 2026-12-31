@@ -30,6 +30,7 @@
   }
 
   async function save() {
+    if (!form.hasChanges) return onClose()
     const isSaved = await form.send((values) =>
       saveWeights(Object.fromEntries(Object.entries(values).map(([name, weight]) => [name, Number(weight)]))),
     )
@@ -42,7 +43,7 @@
   <Form
     submitText="Save weights"
     save={form.save}
-    disabled={!isValid || (!form.hasChanges && 'Nothing has changed.')}
+    disabled={!isValid && 'Correct the marked fields.'}
     onSubmit={save}
     onCancel={onClose}
   >

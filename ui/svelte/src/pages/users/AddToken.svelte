@@ -35,7 +35,7 @@
   }
 </script>
 
-<Drawer title="Add token" hasChanges={form.hasChanges} {onClose}>
+<Drawer title="Add a token" hasChanges={form.hasChanges} {onClose}>
   <Form submitText="Add token" save={form.save} onSubmit={save} onCancel={onClose}>
     <TextField
       label="What is it for?"

@@ -3,6 +3,7 @@
   import type { Blocklist } from '../../api/blocklists'
   import { formatAge } from '../../format'
   import Button from '../../ui/Button.svelte'
+  import { isInModal } from '../../ui/modalContext'
   import Status from '../../ui/Status.svelte'
   import { describeProblem } from './describe'
 
@@ -12,6 +13,9 @@
     onRefresh?: (acceptShrink?: boolean) => void
   }
   let { list, onRefresh }: Props = $props()
+
+  // Which has the address among its fields.
+  const isInDrawer = isInModal()
 </script>
 
 {#if !list.isOn}
@@ -36,7 +40,7 @@
           <Button look="link" onclick={() => onRefresh()}>Fetch it again</Button>
         {:else}
           <Button look="link" onclick={() => onRefresh()}>Try again</Button>
-          <a href="/blocklists/{list.id}/address">Change the address</a>
+          {#if !isInDrawer}<a href="/blocklists/{list.id}">Change the address</a>{/if}
         {/if}
       </div>
     {/if}

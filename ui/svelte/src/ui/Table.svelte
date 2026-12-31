@@ -32,7 +32,7 @@
     // The drawer or page that shows the whole row, with the columns that are 'more'.
     detailHref?: (row: Row) => string
     waitingFor?: string
-    // A caveat or a form under a row.
+    // What is wrong with a row, under it.
     hasBelow?: (row: Row) => boolean
     below?: Snippet<[Row]>
     // What is shown: "The 20 newest."

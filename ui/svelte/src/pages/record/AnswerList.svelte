@@ -10,7 +10,6 @@
   import Button from '../../ui/Button.svelte'
   import Icon from '../../ui/Icon.svelte'
   import { isPhone } from '../../ui/isPhone'
-  import { showToast } from '../../ui/showToast.svelte'
   import Status from '../../ui/Status.svelte'
   import AnswerFields from './AnswerFields.svelte'
   import AnswerText from './AnswerText.svelte'
@@ -33,6 +32,8 @@
   // A new answer takes its place by itself once, unless a person moves it first.
   let unplacedId: number | undefined
   let placedNote = $state<{ id: number; text: string }>()
+  // Offered under the list, because a message of the page lies below the drawer.
+  let removed = $state.raw<{ answer: DraftAnswer; place: number; title: string }>()
 
   const lastPlace = $derived(answers.length - 1)
 
@@ -100,16 +101,24 @@
   }
 
   async function remove(place: number) {
-    const removed = answers[place]
-    const title = getTitle(removed, place)
+    const answer = answers[place]
+    removed = { answer, place, title: getTitle(answer, place) }
+    announcement = `Removed the answer for ${removed.title}.`
     answers = answers.toSpliced(place, 1)
-    showToast({
-      text: `Removed the answer for ${title}.`,
-      // The list may have changed since, also by becoming shorter.
-      onUndo: () => (answers = answers.toSpliced(Math.min(place, lastPlace), 0, removed)),
-    })
+    await focusRow(answers[place].id)
+  }
+
+  async function undoRemoving() {
+    const { answer, place } = removed!
+    removed = undefined
+    // The list may have changed since, also by becoming shorter.
+    answers = answers.toSpliced(Math.min(place, lastPlace), 0, answer)
+    await focusRow(answer.id)
+  }
+
+  async function focusRow(id: number) {
     await tick()
-    findRow(answers[place].id).querySelector('button')?.focus()
+    findRow(id).querySelector('button')?.focus()
   }
 </script>
 
@@ -200,6 +209,11 @@
       </li>
     {/each}
   </ol>
+  {#if removed}
+    <p class="removed small secondary">
+      Removed the answer for {removed.title}. <Button look="link" onclick={undoRemoving}>Undo</Button>
+    </p>
+  {/if}
   <div class="add"><Button onclick={add}>Add an answer for other clients</Button></div>
   <div class="visually-hidden" role="status">{announcement}</div>
 </div>
@@ -271,6 +285,7 @@
     padding: 8px 0 20px 46px;
   }
 
+  .removed,
   .add {
     margin-top: 12px;
   }

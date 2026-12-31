@@ -1,185 +1,156 @@
 <script lang="ts">
   import { ApiError } from '../../api/api'
-  import { allowJoining, preferNode, revertChange, stopJoining, type ClusterNode } from '../../api/cluster'
+  import { clearJoin, getJoin, revertChange, type ClusterNode, type Join } from '../../api/cluster'
   import type { Merge } from '../../api/conflicts'
-  import { formatMinutes, formatTime } from '../../format'
+  import { load } from '../../api/load.svelte'
+  import { poll } from '../../api/poll.svelte'
+  import { formatCount, formatTime } from '../../format'
   import { getFrame } from '../../frame'
   import { closeTo, route } from '../../routing.svelte'
   import Button from '../../ui/Button.svelte'
-  import Dialog from '../../ui/Dialog.svelte'
-  import Menu from '../../ui/Menu.svelte'
+  import Drawer from '../../ui/Drawer.svelte'
+  import EmptyState from '../../ui/EmptyState.svelte'
   import { showToast } from '../../ui/showToast.svelte'
   import Status from '../../ui/Status.svelte'
   import Table, { type Column } from '../../ui/Table.svelte'
   import Verdict from '../../ui/Verdict.svelte'
+  import AddNodeDrawer from './AddNodeDrawer.svelte'
   import { describeChance, describeFailover } from './describe'
   import NodeDetails from './NodeDetails.svelte'
-  import RemoveNode from './RemoveNode.svelte'
+  import NodeDrawer from './NodeDrawer.svelte'
+  import NodeHealth from './NodeHealth.svelte'
   import Weights from './Weights.svelte'
 
   interface Props {
+    // The name of the node whose drawer is open.
+    openName?: string
     isRoot: boolean
     // Undefined while it loads, and null if there was none.
     merge?: Merge | null
     onChanged: () => Promise<void>
   }
-  let { isRoot, merge, onChanged }: Props = $props()
+  let { openName, isRoot, merge, onChanged }: Props = $props()
+
+  // A node that is being added stands under the others.
+  type Row = ClusterNode | Join
+
+  const addHref = '/cluster/add-node'
 
   const frame = getFrame()
-
-  let asked = $state.raw<{ node: ClusterNode; about: 'remove' | 'join' }>()
-  let joinError = $state<string>()
+  const join = load(getJoin)
 
   const cluster = $derived(frame.cluster)
   const isAlone = $derived(cluster.nodes.length === 1)
   const failover = $derived(describeFailover(cluster))
+  const openNode = $derived(cluster.nodes.find((node) => node.name === openName))
+  const isAdding = $derived(route.path === addHref)
+  const isJoined = $derived(join.data?.step === 5)
+  const rows = $derived<Row[]>(join.data && !isJoined ? [...cluster.nodes, join.data] : cluster.nodes)
 
-  const name: Column<ClusterNode> = { title: 'Node', kind: 'name', text: ({ name }) => name, width: 13, phone: 'title' }
-  const version: Column<ClusterNode> = { title: 'Version', text: ({ version }) => version, phone: 'more' }
-  const actionColumns: Column<ClusterNode>[] = $derived(
-    isRoot ? [{ title: 'Actions', kind: 'action', cell: actions, width: 6, phone: 'more' }] : [],
-  )
+  const name: Column<Row> = { title: 'Node', kind: 'name', text: getName, width: 14, phone: 'title' }
+  const version: Column<Row> = { title: 'Version', text: (row) => (isJoin(row) ? '' : row.version), phone: 'more' }
   // Alone it has no role.
-  const aloneColumns: Column<ClusterNode>[] = $derived([
+  const aloneColumns: Column<Row>[] = [
     name,
-    { title: 'Health', cell: health, width: 32, phone: 'second' },
-    { title: 'Address', kind: 'name', text: ({ address }) => address, width: 28, phone: 'title-end' },
+    { title: 'Health', cell: health, width: 38, phone: 'second' },
+    {
+      title: 'Address',
+      kind: 'name',
+      text: (row) => (isJoin(row) ? '' : row.address),
+      width: 32,
+      phone: 'title-end',
+    },
     version,
-    ...actionColumns,
-  ])
-  const clusterColumns: Column<ClusterNode>[] = $derived([
+  ]
+  const clusterColumns: Column<Row>[] = [
     name,
     { title: 'Role', cell: role, width: 13, phone: 'title-end' },
-    { title: 'Health', cell: health, width: 32, phone: 'second' },
+    { title: 'Health', cell: health, width: 34, phone: 'second' },
     {
       title: 'Could it become primary?',
-      text: (node) => describeChance(node, cluster),
+      text: (row) => (isJoin(row) ? '' : describeChance(row, cluster)),
       width: 28,
       phone: 'third',
     },
     version,
-    ...actionColumns,
-  ])
+  ]
 
-  function getActions(node: ClusterNode) {
-    const isHere = node.name === cluster.servedBy
-    const join = {
-      text: 'Allow this node to be joined',
-      detail: 'for 10 minutes',
-      disabled: isHere ? undefined : `Open the page of ${node.name} at ${node.address} for this`,
-      onChoose: () => (asked = { node, about: 'join' }),
-    }
-    if (isAlone) return [join]
-    return [
-      {
-        text: 'Prefer this node as primary',
-        detail: 'no changes for about 10 seconds',
-        disabled: getReasonNotToPrefer(node),
-        onChoose: () => prefer(node),
-      },
-      join,
-      { text: 'Remove from the cluster', onChoose: () => (asked = { node, about: 'remove' }) },
-    ]
+  poll(1, () => {
+    if (join.data && !join.data.failure && !isJoined) join.reload()
+  })
+
+  // While the drawer is open, it says so itself.
+  $effect(() => {
+    if (isJoined && !isAdding) finishJoining(join.data!.address)
+  })
+
+  function isJoin(row: Row): row is Join {
+    return 'step' in row
   }
 
-  function getReasonNotToPrefer({ name, silentMinutes, setBack }: ClusterNode) {
-    if (name === cluster.primary) return 'It is the primary'
-    if (!cluster.primary) return 'The cluster is choosing a primary'
-    if (silentMinutes !== undefined) return 'It cannot be reached'
-    return setBack && 'A change stopped DNS there'
+  function getName(row: Row) {
+    return isJoin(row) ? row.address : row.name
   }
 
-  async function prefer({ name }: ClusterNode) {
-    await change(() => preferNode(name), `${name} becomes the primary in about 10 seconds.`)
+  async function finishJoining(address: string) {
+    clearJoin()
+    await Promise.all([join.reload(), onChanged()])
+    showToast({ text: `${address} answers DNS now.` })
   }
 
   async function revert({ name, setBack }: ClusterNode) {
-    await change(() => revertChange(name), `Put back ${setBack!.setting} to ${setBack!.from} on all nodes.`)
-  }
-
-  async function change(write: () => Promise<void>, text: string) {
     try {
-      await write()
+      await revertChange(name)
       await onChanged()
-      showToast({ text })
+      showToast({ text: `Put back ${setBack!.setting} to ${setBack!.from} on all nodes.` })
     } catch (error) {
       if (!(error instanceof ApiError)) throw error
       showToast({ text: error.message })
     }
   }
 
-  async function allow() {
-    try {
-      await allowJoining(asked!.node.name)
-      asked = undefined
-      await onChanged()
-    } catch (error) {
-      if (!(error instanceof ApiError)) throw error
-      joinError = error.message
-    }
-  }
-
-  function closeDialog() {
-    asked = undefined
-    joinError = undefined
+  function closeDrawer() {
+    closeTo('/cluster')
   }
 
   async function finishRemoving() {
+    closeDrawer()
     await onChanged()
     showToast({ text: 'Removed the node from the cluster.' })
   }
 
-  function closeWeights() {
-    closeTo('/cluster')
-  }
-
   async function finishWeights() {
     await onChanged()
-    closeWeights()
+    closeDrawer()
   }
 </script>
 
-{#snippet role(node: ClusterNode)}
-  <span class="secondary">{cluster.primary ? node.role : 'Standby'}</span>
+{#snippet role(row: Row)}
+  {#if !isJoin(row)}<span class="secondary">{cluster.primary ? row.role : 'Standby'}</span>{/if}
 {/snippet}
-{#snippet health({ silentMinutes, setBack }: ClusterNode)}
-  {#if silentMinutes !== undefined}
-    <Status kind="bad"><strong>No answer for {formatMinutes(silentMinutes)}</strong></Status>
-  {:else if setBack}<Status kind="warn"><strong>Answering, with its last working settings</strong></Status>
-  {:else}<Status kind="ok">Answering</Status>{/if}
+{#snippet health(row: Row)}
+  {#if !isJoin(row)}<NodeHealth node={row} />
+  {:else if row.failure}<Status kind="bad"><strong>Was not added</strong></Status>
+  {:else}
+    <Status detail={row.copied > 0 ? `${formatCount(row.copied)} of ${formatCount(row.total)} items copied.` : undefined}>
+      Being added
+    </Status>
+  {/if}
 {/snippet}
-{#snippet actions(node: ClusterNode)}
-  <Menu look="borderless" icon="more" aria-label="Actions for {node.name}" items={getActions(node)} />
-{/snippet}
-{#snippet below(node: ClusterNode)}
-  <div class="related">
-    {#if node.setBack}
-      {const { by, at, key, setting, from, to } = $derived(node.setBack)}
-      <p class="note small secondary">
-        At {formatTime(at)} {by} changed {setting} from {from} to {to}. DNS stopped on {node.name} only, so {node.name}
-        went back to the settings it had before. The other nodes use the new value.
-      </p>
-      {#if isRoot}
-        <div class="row">
-          <Button onclick={() => revert(node)}>Revert this change on all nodes</Button>
-          <Button href="/settings?nodes={key}">Open the settings of {node.name}</Button>
-        </div>
+{#snippet below(row: Row)}
+  {#if !isJoin(row)}
+    <div class="lines">
+      {#if row.setBack}
+        <p class="small secondary">A change of {row.setBack.setting} stopped DNS here.</p>
+        {#if isRoot}
+          <div class="row"><Button onclick={() => revert(row)}>Revert this change on all nodes</Button></div>
+        {/if}
       {/if}
-    {/if}
-    {#if node.joinableUntil}
-      <p class="note small secondary">
-        Another cluster with the same key can add {node.name} until {formatTime(node.joinableUntil)}. Everything set
-        here is replaced then.
-      </p>
-      {#if isRoot}
-        <div class="row">
-          <Button onclick={() => change(() => stopJoining(node.name), `${node.name} can no longer be joined.`)}>
-            Stop waiting
-          </Button>
-        </div>
+      {#if row.joinableUntil}
+        <p class="small secondary">Waiting to be joined by another cluster until {formatTime(row.joinableUntil)}.</p>
       {/if}
-    {/if}
-  </div>
+    </div>
+  {/if}
 {/snippet}
 
 <div class="stack">
@@ -187,34 +158,25 @@
   <Table
     label="Nodes"
     columns={isAlone ? aloneColumns : clusterColumns}
-    rows={cluster.nodes}
-    getKey={({ name }) => name}
-    hasBelow={({ setBack, joinableUntil }) => Boolean(setBack || joinableUntil)}
+    {rows}
+    getKey={getName}
+    detailHref={(row) => (isJoin(row) ? addHref : `/cluster/nodes/${encodeURIComponent(row.name)}`)}
+    hasBelow={(row) => !isJoin(row) && Boolean(row.setBack || row.joinableUntil)}
     {below}
   />
   {#if !isAlone}<NodeDetails {cluster} {isRoot} {merge} />{/if}
 </div>
 
-{#if asked?.about === 'remove'}
-  <RemoveNode node={asked.node} onRemoved={finishRemoving} onCancel={closeDialog} />
-{:else if asked}
-  <Dialog
-    title="Allow {asked.node.name} to be joined?"
-    action={{ text: 'Allow for 10 minutes', onChoose: allow }}
-    onCancel={closeDialog}
-    error={joinError}
-  >
-    For 10 minutes another cluster with the same key can add {asked.node.name}. Its names, lists, settings and users are
-    then replaced by those of that cluster.
-  </Dialog>
+{#if openNode}
+  {#key openNode.name}
+    <NodeDrawer node={openNode} {isRoot} {onChanged} onRemoved={finishRemoving} onClose={closeDrawer} />
+  {/key}
+{:else if openName}
+  <Drawer title="This node is gone" onClose={closeDrawer}>
+    <EmptyState title="It was removed from the cluster, or the address is wrong." />
+  </Drawer>
+{:else if isAdding}
+  <AddNodeDrawer join={join.data} error={join.error} {isRoot} onReload={join.reload} onClose={closeDrawer} />
+{:else if route.path === '/cluster/weights' && isRoot && !isAlone}
+  <Weights {cluster} onSaved={finishWeights} onClose={closeDrawer} />
 {/if}
-{#if route.path === '/cluster/weights' && isRoot && !isAlone}
-  <Weights {cluster} onSaved={finishWeights} onClose={closeWeights} />
-{/if}
-
-<style>
-  .note {
-    max-width: 640px;
-    text-wrap: pretty;
-  }
-</style>
