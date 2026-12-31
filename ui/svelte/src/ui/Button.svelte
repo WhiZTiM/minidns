@@ -54,12 +54,14 @@
     gap: 6px;
     max-width: 100%;
     min-height: var(--control-height);
-    padding: 0 12px;
+    /* Seen only when the words take more than one line. */
+    padding: 6px 12px;
     border: 1px solid var(--line-control);
     border-radius: var(--radius-control);
     background: transparent;
     color: var(--text);
     font: 500 var(--type-control) var(--font-text);
+    text-align: center;
     text-decoration: none;
     cursor: pointer;
   }
@@ -73,7 +75,7 @@
 
   .borderless {
     gap: 8px;
-    padding: 0 10px;
+    padding: 6px 10px;
     border: 0;
     font-weight: 400;
   }
@@ -92,6 +94,7 @@
     border: 0;
     border-radius: var(--radius-small);
     font: inherit;
+    text-align: inherit;
     text-decoration: underline 1px var(--line-control);
     text-underline-offset: 3px;
   }

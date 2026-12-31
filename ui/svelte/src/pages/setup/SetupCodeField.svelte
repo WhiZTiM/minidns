@@ -10,8 +10,8 @@
   isName
   autocomplete="off"
   placeholder="XXXX-XXXX"
-  hint="minidns printed this code when it started. Look for the line “Setup code” in its log or on its console. It shows
-    that this machine is yours."
+  hint="minidns shows this code when it starts, in the window where you started it and in its log. Look for the line
+    “Setup code”. It proves that this machine is yours."
   bind:value={setupCode.text}
   {error}
 />

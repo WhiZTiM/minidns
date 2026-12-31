@@ -63,6 +63,11 @@
     if (isFresh) isWelcoming = true
   })
 
+  // The title that had the focus is gone when the first query arrives.
+  $effect(() => {
+    if (isWelcoming && !isFresh && first.data && document.activeElement === document.body) focusPageTitle()
+  })
+
   poll(2, () => {
     if (isFresh) stats.reload()
   })
@@ -102,12 +107,10 @@
       bind:node={() => node, (chosen) => setQuery({ node: chosen === 'all' ? undefined : chosen })}
       bind:range={() => range, (chosen) => setQuery({ range: chosen === '24h' ? undefined : chosen })}
     />
-    {#if !isFresh}
-      <div class="rankings">
-        <MostBlockedNames names={stats.data.topBlocked} onExplain={explain} />
-        <BusiestClients clients={stats.data.topClients} />
-      </div>
-    {/if}
+    <div class="rankings">
+      <MostBlockedNames names={stats.data.topBlocked} onExplain={explain} />
+      <BusiestClients clients={stats.data.topClients} />
+    </div>
   {:else if stats.error}
     <EmptyState
       kind="failed"
@@ -144,7 +147,7 @@
       </div>
       {#if isFresh}<LiveCheck {address} />{:else if !isPhone.current}{@render site()}{/if}
     </div>
-    {@render numbers()}
+    {#if !isFresh}{@render numbers()}{/if}
   {/if}
 </main>
 

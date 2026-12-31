@@ -1,3 +1,4 @@
+import { checkPassword } from '../password'
 import { answerRead, ApiError, confirmWrite } from './api'
 
 export interface SetupInfo {
@@ -44,7 +45,8 @@ export async function createFirstUser({ code, name, password }: FirstUser) {
   await confirmWrite()
   const fields: Record<string, string> = { ...checkCode(code) }
   if (!name) fields.name = 'Choose a user name.'
-  if (password.length < 12) fields.password = 'Use at least 12 characters.'
+  const passwordProblem = checkPassword(password)
+  if (passwordProblem) fields.password = passwordProblem
   refuse(fields)
   rootUser = name
 }

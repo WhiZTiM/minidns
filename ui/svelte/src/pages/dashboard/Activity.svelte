@@ -14,8 +14,6 @@
   }
   let { stats, node = $bindable(), range = $bindable() }: Props = $props()
 
-  const isFresh = $derived(stats.queries === 0)
-
   function getOptions<Value extends string>(texts: Record<Value, string>) {
     return Object.entries<string>(texts).map(([value, text]) => ({ value: value as Value, text }))
   }
@@ -25,7 +23,7 @@
   <div class="controls">
     <div class="selects">
       <Select label="Period" isCompact options={getOptions(ranges)} bind:value={range} />
-      {#if !isFresh}<Select label="Node" isCompact options={getOptions(nodeNames)} bind:value={node} />{/if}
+      <Select label="Node" isCompact options={getOptions(nodeNames)} bind:value={node} />
     </div>
     {#if stats.missing.length > 0 && node === 'all'}
       <p class="small">
@@ -37,24 +35,22 @@
     {/if}
   </div>
 
-  {#if !isFresh}
-    <div class="totals">
-      <div>
-        <div class="figure"><a class="quiet" href="/query-log">{formatCount(stats.queries)}</a></div>
-        <div class="secondary">
-          queries from
-          <a class="quiet" href="/client-groups">{stats.clients} {stats.clients === 1 ? 'client' : 'clients'}</a>
-        </div>
+  <div class="totals">
+    <div>
+      <div class="figure"><a class="quiet" href="/query-log">{formatCount(stats.queries)}</a></div>
+      <div class="secondary">
+        queries from
+        <a class="quiet" href="/client-groups">{stats.clients} {stats.clients === 1 ? 'client' : 'clients'}</a>
       </div>
-      <AnswerBar {stats} />
     </div>
-    <p class="small secondary speed">
-      A typical answer takes {stats.answerMs} ms, or {stats.upstreamMs} ms when minidns has to ask upstream.
-      The cache holds {stats.cacheUsedMB} of {stats.cacheSizeMB} MB.
-    </p>
-  {/if}
+    <AnswerBar {stats} />
+  </div>
+  <p class="small secondary speed">
+    A typical answer takes {stats.answerMs} ms, or {stats.upstreamMs} ms when minidns has to ask upstream.
+    The cache holds {stats.cacheUsedMB} of {stats.cacheSizeMB} MB.
+  </p>
 
-  <QueriesChart buckets={stats.buckets} {range} isEmpty={isFresh} />
+  <QueriesChart buckets={stats.buckets} {range} />
 </section>
 
 <style>

@@ -43,7 +43,8 @@
 
   async function finish(text: string) {
     close()
-    await loaded.reload()
+    // It may have been the role of the person who is here.
+    await Promise.all([loaded.reload(), frame.reload()])
     showToast({ text })
   }
 
@@ -73,7 +74,7 @@
   {#if canGrant(frame.me, user.role)}<a href="/settings/users/{user.name}" aria-label="Edit {user.name}">Edit</a>{/if}
 {/snippet}
 {#snippet keptRootActions()}
-  <div class="row">
+  <div class="wide-buttons">
     <Button onclick={confirmRoot}>Keep {keptRoot} as root</Button>
     <Button href="/settings/users/{keptRoot}">Change {keptRoot}</Button>
   </div>

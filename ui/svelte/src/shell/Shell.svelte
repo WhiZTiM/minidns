@@ -1,4 +1,4 @@
-<!-- The frame around a page: navigation, status and banners. The page comes when the cluster and the user are known. -->
+<!-- The frame around a page: navigation, status and banners. The page comes when cluster and user are known. -->
 <script lang="ts">
   import type { Snippet } from 'svelte'
   import { getCluster } from '../api/cluster'
@@ -14,7 +14,7 @@
   import Sidebar from './Sidebar.svelte'
   import TopBar from './TopBar.svelte'
 
-  let { children }: { children: Snippet } = $props()
+  let { onReady, children }: { onReady: () => void; children: Snippet } = $props()
 
   const loaded = load(getCluster)
   const me = load(getMe)
@@ -27,10 +27,20 @@
     get me() {
       return me.data!
     },
-    reload: loaded.reload,
+    reload,
   })
+  const isReady = $derived(Boolean(cluster && me.data))
+  $effect(() => {
+    if (isReady) onReady()
+  })
+
   runPauseClock()
-  poll(5, loaded.reload)
+  poll(5, reload)
+
+  // The role may change too.
+  async function reload() {
+    await Promise.all([loaded.reload(), me.reload()])
+  }
 </script>
 
 {#if cluster && me.data}

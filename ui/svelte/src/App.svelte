@@ -12,16 +12,23 @@
   const Page = $derived(shown.page)
 
   let lastPage = untrack(() => Page)
+  let hasMoved = false
 
   // As when a browser opens a page. After Back the old place is restored after this. What "Undo" would change is not in
   // sight any more.
   $effect(() => {
     if (Page === lastPage) return
     lastPage = Page
+    hasMoved = true
     scrollTo(0, 0)
     if (toasts.shown?.onUndo) toasts.shown = undefined
     focusPageTitle()
   })
+
+  // After setup the frame has to load first.
+  function focusLateTitle() {
+    if (hasMoved) focusPageTitle()
+  }
 </script>
 
 <svelte:document onclick={followLink} />
@@ -29,7 +36,7 @@
 {#if shown.hasOwnFrame}
   <Page {...shown.params} />
 {:else}
-  <Shell><Page {...shown.params} /></Shell>
+  <Shell onReady={focusLateTitle}><Page {...shown.params} /></Shell>
 {/if}
 <Toasts />
 <LeaveDialog />

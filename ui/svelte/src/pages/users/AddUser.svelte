@@ -3,6 +3,7 @@
   import { addUser } from '../../api/users'
   import { FormState } from '../../formState.svelte'
   import { getFrame } from '../../frame'
+  import { passwordHint } from '../../password'
   import Drawer from '../../ui/Drawer.svelte'
   import Form from '../../ui/Form.svelte'
   import RadioGroup from '../../ui/RadioGroup.svelte'
@@ -34,7 +35,7 @@
       label="Password"
       type="password"
       autocomplete="new-password"
-      hint="At least 12 characters. They can change it after they sign in."
+      hint="{passwordHint} They can change it after they sign in."
       bind:value={form.values.password}
       error={form.errors.password}
     />

@@ -345,6 +345,8 @@ no clipboard, and minidns is often opened without it, so the button then selects
 
 ### Button
 
+- Text that takes more than one line is centred. Buttons in `.wide-buttons` stand below each other on a phone when
+  they do not fit beside each other.
 - `type` is `button` unless given. `link` is for "Edit", "Remove" and "Try again".
 - A disabled button uses `aria-disabled` and ignores clicks, so it keeps the focus and its reason can be
   read (`aria-describedby`). An action the role never has is left out by the page.

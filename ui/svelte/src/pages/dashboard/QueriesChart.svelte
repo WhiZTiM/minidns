@@ -8,9 +8,8 @@
   interface Props {
     buckets: Stats['buckets']
     range: Range
-    isEmpty: boolean
   }
-  let { buckets, range, isEmpty }: Props = $props()
+  let { buckets, range }: Props = $props()
 
   // Vertical positions. Answered queries grow up from the baseline, blocked ones down.
   const top = 8
@@ -33,7 +32,7 @@
   const barWidth = $derived(Math.max(0, slot - gap))
 
   // The space below the baseline is a quarter of the space above it, and so is its limit.
-  const peak = $derived(isEmpty ? 0 : Math.max(...buckets.map((b) => Math.max(b.answered, b.blocked * 4))))
+  const peak = $derived(Math.max(...buckets.map((b) => Math.max(b.answered, b.blocked * 4))))
   const limit = $derived(limits.find((n) => n >= peak) ?? peak)
   const scale = $derived(answeredHeight / limit)
   const gridLines = $derived([
@@ -64,7 +63,7 @@
   })
 
   function readAtPointer(event: PointerEvent) {
-    if (isEmpty || !chart) return
+    if (!chart) return
     const box = chart.getBoundingClientRect()
     const x = event.clientX - box.left
     const y = event.clientY - box.top
@@ -119,11 +118,9 @@
         <span class="item secondary"><Swatch color={blockedColor} />Blocked, below</span>
       {/if}
     {/if}
-    {#if !isEmpty}
-      <span class="switch">
-        <Button look="link" onclick={switchView}>{isTableShown ? 'Show as chart' : 'Show as table'}</Button>
-      </span>
-    {/if}
+    <span class="switch">
+      <Button look="link" onclick={switchView}>{isTableShown ? 'Show as chart' : 'Show as table'}</Button>
+    </span>
   </div>
 
   {#if isTableShown}
@@ -153,10 +150,10 @@
         bind:this={chart}
         role="img"
         aria-label={chartName}
-        tabindex={isEmpty ? undefined : 0}
+        tabindex={0}
         {width}
         {height}
-        onkeydown={isEmpty ? undefined : readWithKeys}
+        onkeydown={readWithKeys}
         onblur={stopReading}
         onpointerdown={readAtPointer}
         onpointermove={(event) => {
@@ -176,26 +173,24 @@
         {#if midnight >= 0}
           <path class="tick" d="M{midnight * slot} {top}V244" />
         {/if}
-        {#if !isEmpty}
-          {#each buckets as bucket, i (i)}
-            <rect
-              class={['answered-bar', { read: i === readIndex }]}
-              x={i * slot + gap / 2}
-              y={baseline - 1 - bucket.answered * scale}
-              width={barWidth}
-              height={bucket.answered * scale}
-              rx="1"
-            />
-            <rect
-              class="blocked-bar"
-              x={i * slot + gap / 2}
-              y={baseline + 1}
-              width={barWidth}
-              height={bucket.blocked * scale}
-              rx="1"
-            />
-          {/each}
-        {/if}
+        {#each buckets as bucket, i (i)}
+          <rect
+            class={['answered-bar', { read: i === readIndex }]}
+            x={i * slot + gap / 2}
+            y={baseline - 1 - bucket.answered * scale}
+            width={barWidth}
+            height={bucket.answered * scale}
+            rx="1"
+          />
+          <rect
+            class="blocked-bar"
+            x={i * slot + gap / 2}
+            y={baseline + 1}
+            width={barWidth}
+            height={bucket.blocked * scale}
+            rx="1"
+          />
+        {/each}
         <path class="baseline" d="M0 {baseline}H{plotWidth}" />
         <text class="value" x={width} y={baseline + 4}>0</text>
         {#each ticks as tick (tick.i)}
@@ -209,9 +204,6 @@
           <text class="day" x={midnight * slot + 5} y="243">Today</text>
         {/if}
       </svg>
-      {#if isEmpty}
-        <p>No queries yet.</p>
-      {/if}
     </div>
   {/if}
 </div>
@@ -337,13 +329,6 @@
 
   .day {
     fill: var(--text-caption);
-  }
-
-  p {
-    position: absolute;
-    top: 116px;
-    color: var(--text-secondary);
-    font: 400 var(--type-sentence) var(--font-text);
   }
 
   @media (width < 768px) {

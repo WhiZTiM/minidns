@@ -2,9 +2,11 @@
   import { load } from '../../api/load.svelte'
   import { createFirstUser, getSetup } from '../../api/setup'
   import { FormState } from '../../formState.svelte'
+  import { passwordHint } from '../../password'
   import { closeTo } from '../../routing.svelte'
   import Button from '../../ui/Button.svelte'
   import Checkbox from '../../ui/Checkbox.svelte'
+  import Disclosure from '../../ui/Disclosure.svelte'
   import EmptyState from '../../ui/EmptyState.svelte'
   import Form from '../../ui/Form.svelte'
   import LoadingRows from '../../ui/LoadingRows.svelte'
@@ -41,7 +43,7 @@
 >
   {#if setup.data?.rootUser}
     <p>This is done: {setup.data.rootUser} is the root user of this server.</p>
-    <div class="row">
+    <div class="wide-buttons">
       <Button look="primary" href={nextHref}>Go on</Button>
       <Button href="/">Open the dashboard</Button>
     </div>
@@ -51,7 +53,8 @@
       <Section title="The first user">
         <div class="related">
           <p class="small secondary">
-            This user is root: it can change everything, and add other people later with fewer rights.
+            This is the owner, called root, who can change everything. You can add other people later, who may change
+            less.
           </p>
           <TextField
             label="User name"
@@ -64,7 +67,7 @@
             label="Password"
             type="password"
             autocomplete="new-password"
-            hint="At least 12 characters."
+            hint={passwordHint}
             bind:value={form.values.password}
             error={form.errors.password}
           />
@@ -72,13 +75,14 @@
             <p class="small">
               <Status kind="warn">
                 This page is not encrypted. Someone who can watch this network could read the password.
-                <a href={setup.data.httpsHref}>Use HTTPS instead</a>
+                <a href={setup.data.httpsHref}>Use HTTPS instead</a>. Your browser will warn you there first, because
+                it does not know this server yet. That is expected.
               </Status>
             </p>
           {/if}
         </div>
       </Section>
-      <Section title="Devices that get answers">
+      <Disclosure title="Devices that get answers" summary="All in your home network">
         <div class="lines">
           <p class="small secondary">
             minidns answers devices on the networks this machine is connected to,
@@ -92,10 +96,10 @@
             bind:checked={form.values.hasSharedAddresses}
           />
         </div>
-      </Section>
+      </Disclosure>
     </Form>
     <p class="small secondary">
-      Adding this machine to a cluster you already have? <a href="/setup/join">Join an existing cluster</a> instead.
+      Do you already have minidns on another machine? <a href="/setup/join">Add this one to it</a>.
     </p>
   {:else if setup.error}
     <EmptyState

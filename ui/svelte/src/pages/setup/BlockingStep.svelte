@@ -35,8 +35,8 @@
 
 <SetupFrame
   title="Block ads and trackers?"
-  description="minidns does not answer for the names on a blocklist, so ads and trackers do not load on any device. You
-    can change lists at any time."
+  description="A blocklist has the addresses of ads and trackers. minidns does not answer for them, so they do not load on
+    any device. You can change lists at any time."
   step={3}
 >
   <Form
@@ -51,8 +51,8 @@
       label="Blocklist"
       isLabelHidden
       options={[
-        { value: 'small', text: 'A small list', hint: 'About 90,000 names. Few sites stop working.' },
-        { value: 'large', text: 'A large list', hint: 'About 600,000 names. More sites stop working.' },
+        { value: 'small', text: 'A small list', hint: 'A good start, with about 90,000 addresses. Sites rarely stop working.' },
+        { value: 'large', text: 'A large list', hint: 'About 600,000 addresses. Now and then a site stops working.' },
         { value: 'own', text: 'My own list', hint: 'From a web address.' },
       ]}
       bind:value={form.values.choice}
@@ -68,8 +68,8 @@
       />
     {/if}
     <p class="small secondary">
-      “Skip” blocks nothing. If a site stops working later, the query log shows which name was blocked and lets you
-      allow it.
+      “Skip” blocks nothing. If a site stops working later, look in the query log, the list of everything that your
+      devices asked for. It shows what was blocked and lets you allow it.
     </p>
   </Form>
 </SetupFrame>

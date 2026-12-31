@@ -2,6 +2,7 @@
   import { deleteUser, saveUser, type User } from '../../api/users'
   import { FormState } from '../../formState.svelte'
   import { getFrame } from '../../frame'
+  import { passwordHint } from '../../password'
   import Dialog from '../../ui/Dialog.svelte'
   import Drawer from '../../ui/Drawer.svelte'
   import Form from '../../ui/Form.svelte'
@@ -81,7 +82,7 @@
         label="New password"
         type="password"
         autocomplete="new-password"
-        hint="Left empty, the password stays as it is."
+        hint="{passwordHint} Left empty, the password stays as it is."
         bind:value={form.values.password}
         error={form.errors.password}
       />

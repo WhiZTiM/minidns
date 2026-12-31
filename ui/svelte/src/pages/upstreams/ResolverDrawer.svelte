@@ -107,7 +107,9 @@
       bind:value={() => form.values.address, setAddress}
       error={form.errors.address}
     />
-    {#if !isReadOnly && address}<ResolverTest {address} />{/if}
+    {#if !isReadOnly && address}
+      <ResolverTest resolver={{ ...form.values, address, bootstrap: form.values.bootstrap.trim() }} />
+    {/if}
     <RadioGroup label="Asked with" options={protocols} bind:value={form.values.protocol} />
     {#if hostName}
       <TextField

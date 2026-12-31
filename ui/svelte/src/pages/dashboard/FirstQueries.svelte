@@ -55,8 +55,8 @@
         <div>
           <dt>To change it</dt>
           <dd>
-            In the router’s DHCP settings, give out <code>{address}</code> as the DNS server. Devices then ask minidns
-            themselves.
+            In the router’s settings for the local network, give out <code>{address}</code> as the DNS server. Devices
+            then ask minidns themselves.
           </dd>
         </div>
       </dl>

@@ -161,8 +161,10 @@ main {
 }
 
 @media (width < 768px) {
+  /* They stand below each other when their words do not fit beside each other. */
   .wide-buttons > :is(a, button):not([aria-haspopup]) {
     flex: 1 1 0;
+    min-width: fit-content;
   }
 }
 

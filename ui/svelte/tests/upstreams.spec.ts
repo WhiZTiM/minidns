@@ -36,6 +36,15 @@ test('the last resolver of a group that is used is not deleted', async ({ page }
   await expect(page.getByRole('alertdialog', { name: /is the only resolver/ })).toBeVisible()
 })
 
+test('nor is it moved to another group', async ({ page }) => {
+  await page.getByRole('link', { name: 'Office resolver' }).click()
+  const drawer = page.getByRole('dialog', { name: 'Office resolver' })
+  await drawer.getByRole('combobox', { name: 'Group' }).click()
+  await page.getByRole('option', { name: 'Default' }).click()
+  await drawer.getByRole('button', { name: 'Save resolver' }).click()
+  await expect(drawer.getByText(/It is the only resolver in Office VPN/)).toBeVisible()
+})
+
 test.describe('on a phone', () => {
   test.use({ viewport: phone })
 

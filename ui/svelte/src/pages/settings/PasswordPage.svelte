@@ -4,6 +4,7 @@
   import { changePassword } from '../../api/users'
   import { FormState } from '../../formState.svelte'
   import { getFrame } from '../../frame'
+  import { passwordHint } from '../../password'
   import { askBeforeLeaving } from '../../routing.svelte'
   import Form from '../../ui/Form.svelte'
   import Page from '../../ui/Page.svelte'
@@ -47,7 +48,7 @@
       label="New password"
       type="password"
       autocomplete="new-password"
-      hint="At least 12 characters."
+      hint={passwordHint}
       bind:value={form.values.next}
       error={form.errors.next}
     />

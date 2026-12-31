@@ -62,7 +62,7 @@
     <p class="small" role="alert"><Status kind="bad"><strong><Text content={error} /></strong></Status></p>
   {/if}
   {#if typeof action?.disabled === 'string'}<p id="{id}-reason" class="small secondary">{action.disabled}</p>{/if}
-  <div class="buttons" bind:this={buttons}>
+  <div class="buttons wide-buttons" bind:this={buttons}>
     <Button onclick={onCancel}>{cancelText}</Button>
     {#if action}
       <Button
@@ -92,10 +92,7 @@
   }
 
   .buttons {
-    display: flex;
-    flex-wrap: wrap;
     justify-content: flex-end;
-    gap: 8px;
     padding-top: 4px;
   }
 </style>

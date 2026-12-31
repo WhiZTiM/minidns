@@ -1,6 +1,5 @@
-import { readPrefix } from '../dns/addresses'
 import { getClientChip, type Client } from '../dns/clients'
-import { nameClients, nameRule, readHostName, type Protocol } from '../dns/upstreams'
+import { hasIPAddress, nameClients, nameRule, readHostName, type Protocol } from '../dns/upstreams'
 import { answerRead, ApiError, confirmWrite, exampleState } from './api'
 import { addExampleGroups, isWithin, type describeClient } from './clients'
 import { getCluster } from './cluster'
@@ -31,6 +30,9 @@ export type NodeView = { node: string } & (
   // The node itself does not answer.
   | { state: 'unknown'; minutes: number }
 )
+
+// What it takes to ask a resolver.
+export type ResolverAddress = Pick<ResolverSettings, 'address' | 'protocol' | 'bootstrap'>
 
 export interface GroupSettings {
   name: string
@@ -173,8 +175,9 @@ export async function deleteResolver(id: string) {
 
 // testResolver asks a resolver that may not be saved. It returns how fast it answered, or nothing if it did not. In
 // the example only 192.0.2.99 does not.
-export async function testResolver(settings: Pick<ResolverSettings, 'address'>): Promise<{ tookMs?: number }> {
+export async function testResolver(settings: ResolverAddress): Promise<{ tookMs?: number }> {
   await confirmWrite()
+  refuse(checkAddress(settings))
   const isSilent = settings.address.trim() === '192.0.2.99' || exampleState === 'offline'
   return isSilent ? {} : { tookMs: 9 + (settings.address.length % 12) }
 }
@@ -295,20 +298,38 @@ function makeClientGroups(clients: Client[]) {
   })
 }
 
-function checkResolver({ name, address, protocol, bootstrap, groupId }: ResolverSettings, id: string) {
-  const fields: Record<string, string> = {}
+function checkResolver({ name, groupId, ...address }: ResolverSettings, id: string) {
+  const fields = checkAddress(address)
   const isTaken = resolvers.some((other) => other.id !== id && other.name.toLowerCase() === name.toLowerCase())
   if (!name) fields.name = 'Give the resolver a name.'
   else if (isTaken) fields.name = `There is a resolver ${name} already.`
+  if (!groups.some((group) => group.id === groupId)) fields.groupId = 'This group was deleted. Choose another.'
+  const saved = resolvers.find((resolver) => resolver.id === id)
+  if (saved && saved.groupId !== groupId && isNeeded(saved)) {
+    fields.groupId = `It is the only resolver in ${groups.find((group) => group.id === saved.groupId)!.name}, ` +
+      'which is in use. Add another resolver there first.'
+  }
+  refuse(fields)
+}
+
+// Without it, names that go to its group would not be answered.
+function isNeeded({ id, groupId }: SavedResolver) {
+  const isUsed = groupId === defaultId || rules.some((rule) => rule.groupId === groupId)
+  return isUsed && !resolvers.some((other) => other.groupId === groupId && other.id !== id)
+}
+
+function checkAddress({ address, protocol, bootstrap }: ResolverAddress) {
+  const fields: Record<string, string> = {}
   const isWeb = /^https:\/\/[^\s/]+/.test(address)
+  const hostName = readHostName(address)
   if (!address) fields.address = 'Type the address of the resolver.'
   else if (protocol === 'https' && !isWeb) fields.address = 'Type an address that starts with https://.'
   else if (protocol !== 'https' && /[\s/]/.test(address)) fields.address = 'Type only an address or a host name.'
-  if (readHostName(address) && readPrefix(bootstrap)?.addressCount !== 1n) {
-    fields.bootstrap = 'Type an IP address, such as 192.0.2.53.'
+  else if (!hostName && !hasIPAddress(address)) {
+    fields.address = 'Type an IP address such as 192.0.2.53, or a host name such as dns.example.com.'
   }
-  if (!groups.some((group) => group.id === groupId)) fields.groupId = 'This group was deleted. Choose another.'
-  refuse(fields)
+  if (hostName && !hasIPAddress(bootstrap)) fields.bootstrap = 'Type an IP address, such as 192.0.2.53.'
+  return fields
 }
 
 function checkGroupName(name: string, id?: string) {

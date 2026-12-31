@@ -1,33 +1,37 @@
 <!-- Asks a resolver once, also before it is saved, and says how fast it answered. -->
 <script lang="ts">
   import { describeRefusal } from '../api/api'
-  import { testResolver } from '../api/upstreams'
+  import { testResolver, type ResolverAddress } from '../api/upstreams'
   import Button from '../ui/Button.svelte'
   import Status from '../ui/Status.svelte'
 
   interface Props {
-    address: string
+    resolver: ResolverAddress
     // Does not wait for the button.
     isAutomatic?: boolean
   }
-  let { address, isAutomatic }: Props = $props()
+  let { resolver, isAutomatic }: Props = $props()
 
   let testing = $state<string>()
-  let result = $state.raw<{ address: string; tookMs?: number; error?: string }>()
-  // About another address they would be wrong.
-  const isTesting = $derived(testing === address)
-  const shown = $derived(result?.address === address ? result : undefined)
+  let result = $state.raw<{ about: string; tookMs?: number; error?: string }>()
+
+  const address = $derived(resolver.address)
+  const about = $derived(JSON.stringify([address, resolver.protocol, resolver.bootstrap]))
+  // About other settings they would be wrong.
+  const isTesting = $derived(testing === about)
+  const shown = $derived(result?.about === about ? result : undefined)
 
   $effect(() => {
-    if (isAutomatic) test(address)
+    if (isAutomatic) test(about)
   })
 
   async function test(tested: string) {
     testing = tested
     try {
-      result = { address: tested, ...(await testResolver({ address: tested })) }
+      result = { about: tested, ...(await testResolver(resolver)) }
     } catch (error) {
-      result = { address: tested, error: describeRefusal(error).save.text }
+      const { save, fields } = describeRefusal(error)
+      result = { about: tested, error: fields.address ?? fields.bootstrap ?? save.text }
     }
     if (testing === tested) testing = undefined
   }
@@ -39,12 +43,12 @@
     {#if isTesting}
       <span class="secondary">Asking <code>{address}</code></span>
     {:else if shown?.tookMs}
-      <Status kind="ok"><code>{address}</code> answered in {shown.tookMs} ms</Status>
+      <Status kind="ok"><code>{address}</code> works. It answered in {shown.tookMs} ms</Status>
     {:else if shown}
       <Status kind="bad">{#if shown.error}{shown.error}{:else}<code>{address}</code> does not answer{/if}</Status>
     {/if}
   </span>
-  <Button look="link" disabled={isTesting} onclick={() => test(address)}>
+  <Button look="link" disabled={isTesting} onclick={() => test(about)}>
     {shown ? 'Test again' : 'Test this address'}
   </Button>
 </div>

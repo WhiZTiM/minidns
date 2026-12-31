@@ -41,7 +41,8 @@
   const isDomainMissing = $derived(form.values.names === 'domain' && !domain)
 
   function nameGroup(id: string) {
-    return upstreams.groups.find((group) => group.id === id)!.name
+    // Someone else may delete it while the drawer is open.
+    return upstreams.groups.find((group) => group.id === id)?.name ?? 'a deleted group'
   }
 
   async function save() {
