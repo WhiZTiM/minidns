@@ -23,9 +23,7 @@ const (
 )
 
 const (
-	BlockRuleNone          BlockRule = 0b0000_0000
-	BlockRuleAllow                   = 0b0000_0001
-	BlockRuleExact                   = 0b0000_0010
+	BlockRuleExact         BlockRule = 0b0000_0010
 	BlockRuleAllSubdomains           = 0b0000_0100
 )
 
@@ -189,9 +187,11 @@ func (r *bdbReader) parseHeader(buff []byte) error {
 	if bloomFilterSizeLog2 < 10 || bloomFilterSizeLog2 > 24 {
 		return fmt.Errorf("invalid bloom-filter size (log2=%d)", bloomFilterSizeLog2)
 	}
-	if slices.Contains([]dbKind{dbKindAllowlist, dbKindBlocklist}, kind) {
-		return fmt.Errorf("invalid bloom filter kind, got %d", kind)
+	if !slices.Contains([]dbKind{dbKindAllowlist, dbKindBlocklist}, kind) {
+		return fmt.Errorf("invalid database kind, got %d", kind)
 	}
+	r.header.bloomFilterSizeLog2 = bloomFilterSizeLog2
+	r.header.dbKind = kind
 
 	// 09. check reserved field
 	emptyReserved := [16]byte{}
@@ -230,14 +230,14 @@ func (r *bdbReader) parseBody() (err error) {
 	}
 	raw.bloomFilter = make([]byte, bloomSize)
 	if err := r.readAt(raw.bloomFilter, offset); err != nil {
-		return fmt.Errorf("failed to read hash seed: %w", err)
+		return fmt.Errorf("failed to read bloom filter: %w", err)
 	}
 	offset += int64(len(raw.bloomFilter))
 
 	// 03. We have the seed, now we construct the bloom filter
-	r.bodyBase.bloomFilter, err = hashing.NewBloomFilter(raw.hashSeed[:], bloomSize)
+	r.bodyBase.bloomFilter, err = hashing.LoadBloomFilter(raw.hashSeed[:], raw.bloomFilter)
 	if err != nil {
-		return fmt.Errorf("failed to construct bloom filter: %w", err)
+		return fmt.Errorf("failed to load bloom filter: %w", err)
 	}
 
 	// Now, we get a reusable buffer
@@ -245,7 +245,7 @@ func (r *bdbReader) parseBody() (err error) {
 
 	// 04. Subscription list
 	// first need to ensure space for r.header.subscriptionListCount * sizeOf(uint16)
-	localBuffer = resizeBuffer(localBuffer, int(r.header.subscriptionListCount*2))
+	localBuffer = resizeBuffer(localBuffer, int(r.header.subscriptionListCount)*2)
 	if err := r.readAt(localBuffer, offset); err != nil {
 		return fmt.Errorf("failed to read <subscription-list>: %w", err)
 	}
@@ -265,17 +265,17 @@ func (r *bdbReader) parseBody() (err error) {
 }
 
 func (r *bdbReader) parseBodyUniqueSetList(offset int64, localBuffer []byte) (err error) {
-	// first need to ensure space for r.header.uniqueSetCount * sizeOf(uint32)
-	localBuffer = resizeBuffer(localBuffer, int(r.header.uniqueSetCount*4))
-	if err := r.readAt(localBuffer, offset); err != nil {
-		return fmt.Errorf("failed to read <<uniqueSet-list>: %w", err)
-	}
-	offset += int64(len(localBuffer))
-
 	// sanity check. anything greater than a million set will probably cause further issues
 	if r.header.uniqueSetCount > 1_000_000 {
 		return fmt.Errorf("too high <uniqueSet-list> count, number is greater than a million")
 	}
+
+	// first need to ensure space for r.header.uniqueSetCount * sizeOf(uint32)
+	localBuffer = resizeBuffer(localBuffer, int(r.header.uniqueSetCount)*4)
+	if err := r.readAt(localBuffer, offset); err != nil {
+		return fmt.Errorf("failed to read <<uniqueSet-list>: %w", err)
+	}
+	offset += int64(len(localBuffer))
 
 	endOffsets := make([]int, r.header.uniqueSetCount)
 	for i := range endOffsets {
@@ -288,11 +288,16 @@ func (r *bdbReader) parseBodyUniqueSetList(offset int64, localBuffer []byte) (er
 		if endOffsets[i] <= int(offset) { //sanity check
 			return fmt.Errorf("invalid <uniqueSet-list> offset")
 		}
-		if endOffsets[i]%2 != 0 && offset%2 != 0 { //sanity check
+		setSize := endOffsets[i] - int(offset)
+		if setSize%2 != 0 { //sanity check
 			return fmt.Errorf("invalid <uniqueSet-list> offset")
 		}
+		// a set has each subscription at most once, so a larger one means a damaged offset
+		if setSize > int(r.header.subscriptionListCount)*2 {
+			return fmt.Errorf("invalid <uniqueSet-list> size, got %d bytes", setSize)
+		}
 
-		localBuffer = resizeBuffer(localBuffer, endOffsets[i]-int(offset))
+		localBuffer = resizeBuffer(localBuffer, setSize)
 		if err := r.readAt(localBuffer, offset); err != nil {
 			return fmt.Errorf("failed to read <<uniqueSet-list>: %w", err)
 		}
@@ -319,18 +324,12 @@ func (r *bdbReader) readAt(p []byte, off int64) error {
 	return nil
 }
 
-type blocklistItem struct {
-}
-
-type blocklistHandler struct {
-}
-
 type blocklistLookupResult struct {
 	itemID    int32
 	blockRule BlockRule
 }
 
-func (bh *blocklistHandler) Lookup(records []string) []blocklistLookupResult {
+func (r *bdbReader) lookup(records []string) []blocklistLookupResult {
 	return nil
 }
 
