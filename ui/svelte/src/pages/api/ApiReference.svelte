@@ -40,7 +40,7 @@
   ]
 
   function close() {
-    closeTo('/api-reference')
+    closeTo('/api-docs')
   }
 </script>
 
@@ -92,7 +92,7 @@
         {groups}
         {groupNote}
         getKey={(operation) => operation.id}
-        detailHref={(operation) => `/api-reference/${encodeURIComponent(operation.id)}`}
+        detailHref={(operation) => `/api-docs/${encodeURIComponent(operation.id)}`}
       />
     {/if}
   </div>

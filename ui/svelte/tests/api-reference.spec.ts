@@ -26,7 +26,7 @@ test.describe('the description of the server', () => {
   test('is reached from the account menu', async ({ page }) => {
     await page.getByRole('banner').getByRole('button', { name: /root/ }).click()
     await page.getByRole('menuitem', { name: 'API reference' }).click()
-    await expect(page).toHaveURL('/api-reference')
+    await expect(page).toHaveURL('/api-docs')
     await page.getByRole('link', { name: /openapi\.json/ }).click()
     const drawer = page.getByRole('dialog', { name: 'Read this description' })
     await drawer.getByText(/^Try it/).click()
@@ -47,7 +47,7 @@ test.describe('the description of the server', () => {
 test.describe('the example', () => {
   test.beforeEach(async ({ page }) => {
     await describeWith(page, example)
-    await page.goto('/api-reference')
+    await page.goto('/api-docs')
   })
 
   test('operations are found by their words', async ({ page }) => {
@@ -69,7 +69,7 @@ test.describe('the example', () => {
   })
 
   test('an operation has an address, and shows its schemas', async ({ page }) => {
-    await page.goto('/api-reference/putRecord')
+    await page.goto('/api-docs/putRecord')
     const drawer = page.getByRole('dialog', { name: 'Create or replace a record' })
     await expect(drawer).toContainText('a bearer token, or the cookie minidns_session with the header X-CSRF-Token')
     await expect(drawer).toContainText('0 to 604800')
@@ -83,11 +83,11 @@ test.describe('the example', () => {
     await drawer.getByText(/^429/).click()
     await expect(drawer.getByText('Retry-After').first()).toBeVisible()
     await page.keyboard.press('Escape')
-    await expect(page).toHaveURL('/api-reference')
+    await expect(page).toHaveURL('/api-docs')
   })
 
   test('a schema that has itself inside opens step by step', async ({ page }) => {
-    await page.goto('/api-reference/lookup')
+    await page.goto('/api-docs/lookup')
     const drawer = page.getByRole('dialog')
     await drawer.getByText(/^200/).click()
     await drawer.getByLabel('Each entry of data').click()
@@ -98,20 +98,20 @@ test.describe('the example', () => {
   })
 
   test('a planned operation cannot be tried', async ({ page }) => {
-    await page.goto('/api-reference/putSetting')
+    await page.goto('/api-docs/putSetting')
     const drawer = page.getByRole('dialog', { name: 'Change a setting' })
     await expect(drawer.getByText('The server does not have this yet.')).toBeVisible()
     await expect(drawer.getByText(/^Try it/)).toHaveCount(0)
   })
 
   test('an operation that does not exist says so', async ({ page }) => {
-    await page.goto('/api-reference/nothing')
+    await page.goto('/api-docs/nothing')
     await expect(page.getByRole('dialog', { name: 'There is no such operation' })).toBeVisible()
   })
 
   test('a request is encoded, and only what was typed is sent', async ({ page }) => {
     const requests = await answerRequests(page)
-    await page.goto('/api-reference/getRecord')
+    await page.goto('/api-docs/getRecord')
     const drawer = page.getByRole('dialog')
     await drawer.getByText(/^Try it/).click()
     await drawer.getByRole('textbox', { name: 'name' }).fill('a/b?c#d %2e')
@@ -123,7 +123,7 @@ test.describe('the example', () => {
 
   test('what cannot be sent is said at its field', async ({ page }) => {
     const requests = await answerRequests(page)
-    await page.goto('/api-reference/putRecord')
+    await page.goto('/api-docs/putRecord')
     const drawer = page.getByRole('dialog')
     await drawer.getByText(/^Try it/).click()
     const name = drawer.getByRole('textbox', { name: 'name', exact: true })
@@ -146,7 +146,7 @@ test.describe('the example', () => {
 
   test('a write has a key, a new one after it was done, and no CSRF token', async ({ page }) => {
     const requests = await answerRequests(page)
-    await page.goto('/api-reference/putRecord')
+    await page.goto('/api-docs/putRecord')
     const drawer = page.getByRole('dialog')
     await drawer.getByText(/^Try it/).click()
     for (const count of [1, 2]) {
@@ -163,7 +163,7 @@ test.describe('the example', () => {
 
   test('DELETE asks first', async ({ page }) => {
     const requests = await answerRequests(page)
-    await page.goto('/api-reference/deleteRecord')
+    await page.goto('/api-docs/deleteRecord')
     const drawer = page.getByRole('dialog')
     await drawer.getByText(/^Try it/).click()
     await drawer.getByRole('button', { name: 'Send request' }).click()
@@ -177,7 +177,7 @@ test.describe('the example', () => {
 
   test('only the start of a very long answer is shown', async ({ page }) => {
     await answerRequests(page, 200, 'x'.repeat(1_000_000))
-    await page.goto('/api-reference/getRecord')
+    await page.goto('/api-docs/getRecord')
     const drawer = page.getByRole('dialog')
     await drawer.getByText(/^Try it/).click()
     await drawer.getByRole('button', { name: 'Send request' }).click()
@@ -193,7 +193,7 @@ test('text of the description is never HTML', async ({ page }) => {
   const get = { operationId: 'x', tags: ['<i>'], summary: '<u>All</u>', description: text, responses: { 200: answer } }
   const info = { title: '', version: '1' }
   await describeWith(page, JSON.stringify({ openapi: '3.1.0', info, paths: { '/x': { get } } }))
-  await page.goto('/api-reference/x')
+  await page.goto('/api-docs/x')
   const drawer = page.getByRole('dialog', { name: '<u>All</u>' })
   await expect(drawer.getByText(/2 \*\* 3 and a lone ` here/).first()).toBeVisible()
   await expect(drawer.locator('strong', { hasText: 'bold' }).first()).toBeVisible()
@@ -203,7 +203,7 @@ test('text of the description is never HTML', async ({ page }) => {
 test('an operation of another server cannot be tried', async ({ page }) => {
   for (const url of ['https://example.com/api', '//example.com', '@example.com', '/\\example.com']) {
     await describeWith(page, JSON.stringify({ ...JSON.parse(example), servers: [{ url }] }))
-    await page.goto('/api-reference/listRecords')
+    await page.goto('/api-docs/listRecords')
     const drawer = page.getByRole('dialog', { name: 'List records' })
     await expect(drawer.getByRole('heading', { name: 'Parameters' })).toBeVisible()
     const isOffered = (await drawer.getByText(/^Try it/).count()) > 0
@@ -216,7 +216,7 @@ test('a wrong operation does not break the others', async ({ page }) => {
   const wrong = { operationId: 'x', summary: 'Wrong', requestBody: { $ref: '#/nowhere' } }
   const description = { ...JSON.parse(example), paths: { '/x': { get: wrong }, '/y': { get: { summary: 'Right' } } } }
   await describeWith(page, JSON.stringify(description))
-  await page.goto('/api-reference/x')
+  await page.goto('/api-docs/x')
   await expect(page.getByText('The description of this operation is wrong.')).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.getByText('The description says more than this page can show.')).toBeVisible()
@@ -225,7 +225,7 @@ test('a wrong operation does not break the others', async ({ page }) => {
 
 test('what is no description is said, and loaded again', async ({ page }) => {
   await describeWith(page, '{"openapi":"2.0"}')
-  await page.goto('/api-reference')
+  await page.goto('/api-docs')
   await expect(page.getByText('What the server sent is not an OpenAPI 3.1 description.')).toBeVisible()
   await page.unroute(descriptionPath)
   await page.getByRole('button', { name: 'Retry' }).click()
@@ -234,7 +234,7 @@ test('what is no description is said, and loaded again', async ({ page }) => {
 
 test('damaged parts of a description do not break the shell', async ({ page }) => {
   await describeWith(page, '{"openapi":"3.1.0","info":{},"tags":5,"paths":{"/x":{"get":{}}}}')
-  await page.goto('/api-reference')
+  await page.goto('/api-docs')
   await expect(page.getByText('The description of the API is damaged.')).toBeVisible()
   await expect(page.getByRole('banner')).toBeVisible()
 })
@@ -242,13 +242,13 @@ test('damaged parts of a description do not break the shell', async ({ page }) =
 // The browser writes each of these failures to the console, so they do not use the fixture.
 base('a page that cannot be loaded says so', async ({ page }) => {
   await page.route('**/assets/ApiReference-*.js', (route) => route.abort())
-  await page.goto('/api-reference')
+  await page.goto('/api-docs')
   await expect(page.getByText('This page could not be loaded.')).toBeVisible()
 })
 
 base('a server that does not answer is said', async ({ page }) => {
   await page.route(descriptionPath, (route) => route.abort())
-  await page.goto('/api-reference')
+  await page.goto('/api-docs')
   await expect(page.getByText('The server does not answer.')).toBeVisible()
   await page.route(descriptionPath, (route) => route.fulfill({ status: 503 }))
   await page.getByRole('button', { name: 'Retry' }).click()

@@ -25,7 +25,7 @@ its address. A state that the example data does not reach by itself is opened wi
 The first-run setup is at `/setup`, where every code of eight letters and digits works, except `K7QD-M2XP`. The
 passwords that are typed there are only checked, and not kept.
 
-The **API reference** at `/api-reference` shows the server's description of its API and can send requests. It reads
+The **API reference** at `/api-docs` shows the server's description of its API and can send requests. It reads
 `/api/v1/openapi.json`. Without a server, `serveApiDescription.ts` answers it from `app/api/openapi.gen.json`, and every
 other path under `/api/` with 404. [How to change the description](../docs/dev-doc/API_DESCRIPTION.md) also says
 what the page can show. It is the only page that is loaded when it is opened, in a file of its own.

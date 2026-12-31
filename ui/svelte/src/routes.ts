@@ -60,7 +60,7 @@ const routes: Route[] = [
   { path: '/cluster/conflicts', page: ClusterPage },
   { path: '/cluster/add-node', page: ClusterPage },
   { path: '/cluster/nodes/:node', page: ClusterPage },
-  { path: '/api-reference/:id?', page: ApiReferencePage },
+  { path: '/api-docs/:id?', page: ApiReferencePage },
   { path: '/settings', page: SettingsPage },
   { path: '/settings/keys', page: SettingsPage },
   { path: '/settings/password', page: SettingsPage },
