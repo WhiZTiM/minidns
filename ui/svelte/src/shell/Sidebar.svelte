@@ -1,16 +1,16 @@
 <script lang="ts">
-  import { describeServer, type MockState } from '../mockRedesign'
-  import { pages } from '../pageLinks'
+  import type { Cluster } from '../api/cluster'
+  import { describeServer } from '../summary'
   import Navigation from './Navigation.svelte'
 
-  let { state }: { state: MockState } = $props()
+  let { cluster }: { cluster: Cluster } = $props()
 </script>
 
 <aside>
-  <a class="wordmark" href={pages.dashboard}>minidns.</a>
+  <a class="wordmark" href="/">minidns.</a>
   <Navigation />
   <div class="server caption">
-    {#each describeServer(state) as line (line)}<p>{line}</p>{/each}
+    {#each describeServer(cluster) as line (line)}<p>{line}</p>{/each}
   </div>
 </aside>
 

@@ -11,6 +11,8 @@
     title: string
     isName?: boolean
     description?: Content
+    // For a person who may not change what is here. The page leaves its actions out.
+    isReadOnly?: boolean
     // The pages that this one lies below.
     parents?: { text: string; href: string; isName?: boolean }[]
     tabs?: { text: string; href: string; count?: number }[]
@@ -27,6 +29,7 @@
     title,
     isName,
     description,
+    isReadOnly,
     parents = [],
     tabs = [],
     currentHref,
@@ -69,6 +72,7 @@
         <div class="words">
           <h1 tabindex="-1" class={{ name: isName }}>{title}</h1>
           {#if description}<p class="secondary"><Text content={description} /></p>{/if}
+          {#if isReadOnly}<p class="secondary">You can look at this but not change it.</p>{/if}
         </div>
         {#if choice || actions.length > 0}
           <div class={['wide-buttons', { 'has-actions': actions.length > 0 }]}>

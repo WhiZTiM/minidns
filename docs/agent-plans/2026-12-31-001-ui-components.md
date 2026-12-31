@@ -1,7 +1,7 @@
 # The components of the web UI
 
-Status: done. What remains: Comparison, the status and account controls of the top bar, Toasts in the shell, and
-checks by hand with VoiceOver and on a phone. Properties are in the files, and here is only the behaviour.
+Status: done. What remains: Comparison, and checks by hand with VoiceOver and on a phone. The pages are in
+[their own plan](2026-12-31-002-ui-pages.md). Properties are in the files, and here is only the behaviour.
 
 This plan describes the shared components of the web UI: what each is for, its properties and its
 behaviour. The look comes from the [mockups](0009/index.html), which are easiest to read as
@@ -236,8 +236,8 @@ ui/svelte/
 ```
 
 `import Button from '../../ui/Button.svelte'`: one component in one file, with relative paths. There is
-no index file and no alias. `ui/` imports only from itself, `dns/` from `ui/`, and pages from both. Links to
-other pages are in `src/pageLinks.ts` until there is routing.
+no index file and no alias. `ui/` imports only from itself, `dns/` from `ui/`, and pages from both. Pages are
+listed with their addresses in `src/routes.ts`.
 
 ## Components in `src/ui/`
 
@@ -332,11 +332,11 @@ Two or more versions of the same thing side by side: a table with a column for e
 
 - In `conflicts` one side is kept for each group or for all together, with radio buttons that are named
   after their group and side. A value that will be discarded is struck through and marked with `del`.
-- In `record-answers-conflict` nothing is chosen, and rows that are the same on both sides are folded.
 - On a phone the sides of a row stand one above the other, each with its name. No board shows that. RFC 0009
   asks for it.
 
-It is built last. Its properties are written then, with the data of the API at hand.
+It is not built. `record-answers-conflict` is made with a [Table](#table), and that was enough. The Conflicts page
+will show whether this component is needed.
 
 ### CopyText
 
@@ -457,7 +457,7 @@ The icons of the generator, without "plus", which no board uses.
 - `src/dns/addresses.ts` reads and normalises IPv4 and IPv6 prefixes and counts addresses. It does not
   decide which client matches a rule. The server does.
 - Text that was typed and not chosen is an error when the field is left, also if it is a valid address.
-  Otherwise it would be lost in silence.
+  Otherwise it would be lost in silence. `hasUnchosenText` tells the form around it, which then is not saved.
 
 ### QuerySteps
 
@@ -481,16 +481,16 @@ below it.
 
 - One section for each component, with its states. A button switches the theme, and narrowing the window
   shows the phone.
-- `?page=blocklists` is a whole page with its drawer, made of the components only. It shows how they are
-  put together. `zone`, `query-log` and `record-answers` show the other parts of Page and the wide Form.
+- Whole pages are not in it. They are the pages themselves.
 - Example data only, with the reserved names and addresses.
 
 ## Tests
 
 **One new development dependency: `@playwright/test`.** It installs two more packages, ships nothing to
-the browser, and downloads its browsers once. Tests then run without the internet, against the gallery.
+the browser, and downloads its browsers once. Tests then run without the internet, against the gallery and the
+pages.
 
-38 tests, in Chromium and WebKit. Firefox runs when asked for, and before a release.
+They run in Chromium and WebKit. Firefox runs when asked for, and before a release.
 
 | Tested | Not tested |
 | --- | --- |
@@ -524,12 +524,9 @@ Done:
 
 Left:
 
-- The status and account buttons of the top bar do nothing yet. The first opens a panel, the second a Menu.
-- Toasts in the shell, with the first page that shows a message.
-- On a phone the search field and the last row of a form both stay at the bottom. On a page with a form the
-  search field has to go, as on the board `record-phone`.
 - The parts by hand with VoiceOver and on a real phone.
-- Comparison, when the first form can be refused because someone else changed it.
+- Comparison. The record editor shows two versions in a Table, and that is enough there. The Conflicts page will show
+  whether the component is needed.
 
 ## Where the sources disagree
 

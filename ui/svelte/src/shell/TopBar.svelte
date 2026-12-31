@@ -1,32 +1,34 @@
 <script lang="ts">
-  import { user, type MockState } from '../mockRedesign'
+  import type { Cluster } from '../api/cluster'
+  import type { Me } from '../api/session'
   import type { Summary } from '../summary'
   import { getOtherTheme, switchTheme } from '../theme.svelte'
   import Button from '../ui/Button.svelte'
-  import Icon from '../ui/Icon.svelte'
   import { isPhone } from '../ui/isPhone'
-  import Mark from '../ui/Mark.svelte'
+  import Menu from '../ui/Menu.svelte'
+  import { showToast } from '../ui/showToast.svelte'
   import PhoneMenu from './PhoneMenu.svelte'
   import Search from './Search.svelte'
+  import StatusPanel from './StatusPanel.svelte'
 
-  let { state, summary }: { state: MockState; summary: Summary } = $props()
+  let { cluster, me, summary }: { cluster: Cluster; me: Me; summary: Summary } = $props()
 
   const otherTheme = $derived(getOtherTheme())
+
+  function signOut() {
+    showToast({ text: 'There is no server to sign out from yet.' })
+  }
 </script>
 
 <header>
   {#if isPhone.current}
-    <PhoneMenu {state} />
+    <PhoneMenu {cluster} {me} onSignOut={signOut} />
     <span class="wordmark">minidns.</span>
   {:else}
     <div class="search"><Search placeholder="Check a name, or find a client or group" /></div>
   {/if}
   <div class="controls">
-    <Button look="borderless">
-      <Mark kind={summary.mark} />
-      {isPhone.current ? summary.shortStatus : summary.status}
-      <Icon name="chevron" size={14} />
-    </Button>
+    <StatusPanel {cluster} {summary} />
     {#if !isPhone.current}
       <Button
         look="borderless"
@@ -34,9 +36,15 @@
         aria-label="Switch to the {otherTheme} theme"
         onclick={switchTheme}
       />
-      <Button look="borderless">
-        {user.name}<span class="caption">{user.role}</span><Icon name="chevron" size={14} />
-      </Button>
+      <Menu
+        look="borderless"
+        items={[
+          { text: 'Change password', href: '/settings' },
+          { text: 'Sign out', onChoose: signOut },
+        ]}
+      >
+        {me.name}<span class="caption">{me.role}</span>
+      </Menu>
     {/if}
   </div>
 </header>

@@ -8,6 +8,8 @@
   interface Props {
     label: string
     clients: Client[]
+    // Text that was typed but not chosen would be lost, so a form refuses to save while there is some.
+    hasUnchosenText?: boolean
     known: KnownClients
     isAddressesOnly?: boolean
     canMakeGroup?: boolean
@@ -18,6 +20,7 @@
   let {
     label,
     clients = $bindable(),
+    hasUnchosenText = $bindable(),
     known,
     isAddressesOnly,
     canMakeGroup,
@@ -116,6 +119,11 @@
     return prefix
       ? `${prefix.text} is not added yet. Choose it from the list.`
       : `“${typed}” is not a known client or an address.`
+  })
+
+  $effect(() => {
+    hasUnchosenText = typed !== ''
+    return () => (hasUnchosenText = false)
   })
 
   function isIncluded(...texts: (string | undefined)[]) {

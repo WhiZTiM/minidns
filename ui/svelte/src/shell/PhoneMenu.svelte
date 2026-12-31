@@ -1,11 +1,13 @@
 <script lang="ts">
-  import { describeServer, user, type MockState } from '../mockRedesign'
+  import type { Cluster } from '../api/cluster'
+  import type { Me } from '../api/session'
+  import { describeServer } from '../summary'
   import { getOtherTheme, switchTheme } from '../theme.svelte'
   import Button from '../ui/Button.svelte'
   import Modal from '../ui/Modal.svelte'
   import Navigation from './Navigation.svelte'
 
-  let { state: mockState }: { state: MockState } = $props()
+  let { cluster, me, onSignOut }: { cluster: Cluster; me: Me; onSignOut: () => void } = $props()
 
   const id = $props.id()
   let isOpen = $state(false)
@@ -33,10 +35,11 @@
         Switch to the {otherTheme} theme
       </Button>
       <div class="account">
-        <span>{user.name} <span class="secondary">{user.role}</span></span>
-        <Button look="link">Sign out</Button>
+        <span>{me.name} <span class="secondary">{me.role}</span></span>
+        <Button look="link" onclick={onSignOut}>Sign out</Button>
       </div>
-      <p class="caption">{describeServer(mockState).join(' ')}</p>
+      <a href="/settings" onclick={close}>Change password</a>
+      <p class="caption">{describeServer(cluster).join(' ')}</p>
     </footer>
   </Modal>
 {/if}

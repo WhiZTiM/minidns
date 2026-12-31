@@ -6,8 +6,10 @@
   type ButtonProps = {
     // A string is the reason, shown beside the button.
     disabled?: boolean | string
-  } & ({ look?: 'plain' | 'primary' | 'borderless'; href?: string } | { look: 'link'; href?: undefined }) &
-    ({ children: Snippet; icon?: IconName } | { children?: undefined; icon: IconName; 'aria-label': string }) &
+    // "link" is for an action. What leads to another page and looks like a link is an <a>.
+    look?: 'plain' | 'primary' | 'borderless' | 'link'
+    href?: string
+  } & ({ children: Snippet; icon?: IconName } | { children?: undefined; icon: IconName; 'aria-label': string }) &
     Omit<HTMLButtonAttributes, 'disabled' | 'class' | 'style' | 'children'>
 </script>
 
@@ -51,7 +53,7 @@
     justify-content: center;
     gap: 6px;
     max-width: 100%;
-    height: var(--control-height);
+    min-height: var(--control-height);
     padding: 0 12px;
     border: 1px solid var(--line-control);
     border-radius: var(--radius-control);
@@ -59,7 +61,6 @@
     color: var(--text);
     font: 500 var(--type-control) var(--font-text);
     text-decoration: none;
-    white-space: nowrap;
     cursor: pointer;
   }
 
@@ -80,12 +81,13 @@
   .square {
     flex: none;
     width: var(--control-height);
+    height: var(--control-height);
     padding: 0;
   }
 
   .link {
     position: relative;
-    height: auto;
+    min-height: 0;
     padding: 0;
     border: 0;
     border-radius: var(--radius-small);

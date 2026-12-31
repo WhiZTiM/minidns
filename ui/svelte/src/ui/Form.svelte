@@ -19,6 +19,8 @@
     disabled?: boolean | string
     // What will be saved, in words.
     summary?: Snippet
+    // Shows what is set, without a way to change it.
+    isReadOnly?: boolean
     // Fills its column.
     isWide?: boolean
     children: Snippet
@@ -32,6 +34,7 @@
     save,
     disabled,
     summary,
+    isReadOnly,
     isWide,
     children,
   }: Props = $props()
@@ -71,9 +74,11 @@
   onkeydown={submitWithKeys}
   bind:this={form}
 >
-  <div class="related">{@render children()}</div>
-  {#if other && isPhone.current}<div class="row">{@render otherButton(other)}</div>{/if}
-  <footer>
+  <svelte:element this={isReadOnly ? 'fieldset' : 'div'} disabled={isReadOnly} class="related">
+    {@render children()}
+  </svelte:element>
+  {#if other && isPhone.current && !isReadOnly}<div class="row">{@render otherButton(other)}</div>{/if}
+  <footer hidden={isReadOnly}>
     {#if summary}<div class="small">{@render summary()}</div>{/if}
     <div class="last-row">
       {#if other && !isPhone.current}<div class="row other">{@render otherButton(other)}</div>{/if}
@@ -101,7 +106,14 @@
     max-width: none;
   }
 
-  footer {
+  fieldset {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  footer:not([hidden]) {
     display: flex;
     flex-direction: column;
     gap: 16px;

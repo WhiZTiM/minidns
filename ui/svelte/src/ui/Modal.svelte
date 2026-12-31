@@ -27,10 +27,12 @@
     first.focus()
   }
 
-  // The opener may be gone, and Safari does not focus a button that is clicked.
+  // The opener may be gone, and Safari does not focus a button that is clicked. After a link in the menu of a phone the
+  // title of the new page has the focus already.
   function returnFocus(event: Event) {
     event.preventDefault()
     setTimeout(() => {
+      if (document.activeElement?.matches('h1')) return
       if (opener instanceof HTMLElement && opener !== document.body && opener.isConnected) opener.focus()
       else if (document.activeElement === document.body) focusPageTitle()
     })

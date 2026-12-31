@@ -1,16 +1,14 @@
 <script lang="ts">
+  import type { Stats } from '../../api/stats'
   import { formatCount, formatPercent } from '../../format'
-  import { getAnswers, type Dashboard } from '../../mockRedesign'
-  import { pages } from '../../pageLinks'
   import Swatch from './Swatch.svelte'
 
-  let { dashboard }: { dashboard: Dashboard } = $props()
+  let { stats }: { stats: Stats } = $props()
 
-  const answers = $derived(getAnswers(dashboard))
   const parts = $derived([
-    { color: 'var(--bar-cache)', text: 'From cache', count: answers.cache },
-    { color: 'var(--bar-upstream)', text: 'Asked upstream', count: answers.upstream },
-    { color: 'var(--mark-blocked)', text: 'Blocked', count: answers.blocked },
+    { color: 'var(--bar-cache)', text: 'From cache', count: stats.answers.cache, result: 'cache' },
+    { color: 'var(--bar-upstream)', text: 'Asked upstream', count: stats.answers.upstream, result: 'upstream' },
+    { color: 'var(--mark-blocked)', text: 'Blocked', count: stats.answers.blocked, result: 'blocked' },
   ])
   const columns = $derived(parts.map((part) => `${part.count}fr`).join(' '))
 </script>
@@ -26,8 +24,8 @@
       <li>
         <span class="swatch"><Swatch color={part.color} /></span>
         <span class="text">{part.text}</span>
-        <a class="quiet" href={pages.queryLog}>{formatCount(part.count)}</a>
-        <span class="share">{formatPercent(part.count / dashboard.queries)}</span>
+        <a class="quiet" href="/query-log?result={part.result}">{formatCount(part.count)}</a>
+        <span class="share">{formatPercent(part.count / stats.queries)}</span>
       </li>
     {/each}
   </ul>

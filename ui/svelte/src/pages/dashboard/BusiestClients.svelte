@@ -1,11 +1,10 @@
 <script lang="ts">
+  import type { Stats } from '../../api/stats'
   import { formatCount } from '../../format'
-  import type { Dashboard } from '../../mockRedesign'
-  import { pages } from '../../pageLinks'
   import Section from '../../ui/Section.svelte'
   import Table, { type Column } from '../../ui/Table.svelte'
 
-  type Client = Dashboard['topClients'][number]
+  type Client = Stats['topClients'][number]
 
   let { clients }: { clients: Client[] } = $props()
 
@@ -16,13 +15,13 @@
   ]
 </script>
 
-{#snippet name(client: Client)}<a class="quiet" href={pages.clientGroups}>{client.name}</a>{/snippet}
+{#snippet name(client: Client)}<a class="quiet" href="/client-groups">{client.name}</a>{/snippet}
 {#snippet address(client: Client)}<code class="secondary">{client.address}</code>{/snippet}
 {#snippet queries(client: Client)}
-  <a class="quiet" href={pages.queryLog}>{formatCount(client.queries)}</a>
+  <a class="quiet" href="/query-log?client={client.address}">{formatCount(client.queries)}</a>
 {/snippet}
 
 <Section title="Busiest clients">
-  {#snippet aside()}<a href={pages.clientGroups}>All clients</a>{/snippet}
+  {#snippet aside()}<a href="/client-groups">All clients</a>{/snippet}
   <Table label="Busiest clients" {columns} rows={clients} getKey={(client) => client.address} />
 </Section>

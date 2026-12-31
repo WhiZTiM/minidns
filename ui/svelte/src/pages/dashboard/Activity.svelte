@@ -1,46 +1,37 @@
 <script lang="ts">
+  import type { NodeName, Range, Stats } from '../../api/stats'
   import { formatCount, formatNames } from '../../format'
-  import type { Dashboard, MockState, NodeName, Range } from '../../mockRedesign'
-  import { pages } from '../../pageLinks'
-  import { getNodeNames } from '../../summary'
   import Select from '../../ui/Select.svelte'
   import Status from '../../ui/Status.svelte'
   import AnswerBar from './AnswerBar.svelte'
+  import { nodeNames, ranges } from './choices'
   import QueriesChart from './QueriesChart.svelte'
 
   interface Props {
-    dashboard: Dashboard
-    state: MockState
+    stats: Stats
     node: NodeName
     range: Range
   }
-  let { dashboard, state, node = $bindable(), range = $bindable() }: Props = $props()
+  let { stats, node = $bindable(), range = $bindable() }: Props = $props()
 
-  const ranges: { value: Range; text: string }[] = [
-    { value: '24h', text: 'Last 24 hours' },
-    { value: '7d', text: 'Last 7 days' },
-  ]
-  // The mock has numbers for these nodes only.
-  const nodes: { value: NodeName; text: string }[] = [
-    { value: 'all', text: 'All nodes' },
-    { value: 'pi-1', text: 'pi-1' },
-    { value: 'pi-2', text: 'pi-2' },
-  ]
+  const isFresh = $derived(stats.queries === 0)
 
-  const isFresh = $derived(state === 'fresh')
-  const nodeNames = $derived(getNodeNames(state))
+  function getOptions<Value extends string>(texts: Record<Value, string>) {
+    return Object.entries<string>(texts).map(([value, text]) => ({ value: value as Value, text }))
+  }
 </script>
 
 <section aria-label="Activity">
   <div class="controls">
     <div class="selects">
-      <Select label="Period" isCompact options={ranges} bind:value={range} />
-      {#if !isFresh}<Select label="Node" isCompact options={nodes} bind:value={node} />{/if}
+      <Select label="Period" isCompact options={getOptions(ranges)} bind:value={range} />
+      {#if !isFresh}<Select label="Node" isCompact options={getOptions(nodeNames)} bind:value={node} />{/if}
     </div>
-    {#if state === 'degraded' && node === 'all'}
+    {#if stats.missing.length > 0 && node === 'all'}
       <p class="small">
         <Status kind="warn">
-          These numbers cover {formatNames(nodeNames.answering)} only. {formatNames(nodeNames.missing)} did not answer.
+          These numbers cover {formatNames(Object.keys(stats.queriesByNode))} only.
+          {formatNames(stats.missing)} did not answer.
         </Status>
       </p>
     {/if}
@@ -49,20 +40,20 @@
   {#if !isFresh}
     <div class="totals">
       <div>
-        <div class="figure"><a class="quiet" href={pages.queryLog}>{formatCount(dashboard.queries)}</a></div>
+        <div class="figure"><a class="quiet" href="/query-log">{formatCount(stats.queries)}</a></div>
         <div class="secondary">
-          queries from <a class="quiet" href={pages.clientGroups}>{dashboard.clients} clients</a>
+          queries from <a class="quiet" href="/client-groups">{stats.clients} clients</a>
         </div>
       </div>
-      <AnswerBar {dashboard} />
+      <AnswerBar {stats} />
     </div>
     <p class="small secondary speed">
-      A typical answer takes {dashboard.answerMs} ms, or {dashboard.upstreamMs} ms when minidns has to ask upstream.
-      The cache holds {dashboard.cacheUsedMB} of {dashboard.cacheSizeMB} MB.
+      A typical answer takes {stats.answerMs} ms, or {stats.upstreamMs} ms when minidns has to ask upstream.
+      The cache holds {stats.cacheUsedMB} of {stats.cacheSizeMB} MB.
     </p>
   {/if}
 
-  <QueriesChart buckets={dashboard.buckets} {range} isEmpty={isFresh} />
+  <QueriesChart buckets={stats.buckets} {range} isEmpty={isFresh} />
 </section>
 
 <style>

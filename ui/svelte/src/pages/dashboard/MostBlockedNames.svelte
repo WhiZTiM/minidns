@@ -1,12 +1,11 @@
 <script lang="ts">
+  import type { Stats } from '../../api/stats'
   import { formatCount } from '../../format'
-  import type { Dashboard } from '../../mockRedesign'
-  import { pages } from '../../pageLinks'
   import Button from '../../ui/Button.svelte'
   import Section from '../../ui/Section.svelte'
   import Table, { type Column } from '../../ui/Table.svelte'
 
-  type BlockedName = Dashboard['topBlocked'][number]
+  type BlockedName = Stats['topBlocked'][number]
 
   let { names, onExplain }: { names: BlockedName[]; onExplain: (name: string) => void } = $props()
 
@@ -22,13 +21,13 @@
   <span class="secondary"><span class="only-phone">{'List: '}</span>{blocked.list}</span>
 {/snippet}
 {#snippet queries(blocked: BlockedName)}
-  <a class="quiet" href={pages.queryLog}>{formatCount(blocked.queries)}</a>
+  <a class="quiet" href="/query-log?name={blocked.name}">{formatCount(blocked.queries)}</a>
 {/snippet}
 {#snippet why(blocked: BlockedName)}
   <Button look="link" aria-label="Why? {blocked.name}" onclick={() => onExplain(blocked.name)}>Why?</Button>
 {/snippet}
 
 <Section title="Most blocked names">
-  {#snippet aside()}<a href={pages.queryLog}>All blocked queries</a>{/snippet}
+  {#snippet aside()}<a href="/query-log?result=blocked">All blocked queries</a>{/snippet}
   <Table label="Most blocked names" {columns} rows={names} getKey={(blocked) => blocked.name} />
 </Section>

@@ -10,7 +10,8 @@
     // In percent. The columns without one share the rest.
     width?: number
   } & ({ kind?: 'name' | 'number'; phone: PhonePlace } | { kind: 'action'; phone?: 'more' }) &
-    ({ text: (row: Row) => string; cell?: never } | { cell: Snippet<[Row]>; text?: never })
+    // A cell also gets the place of its column, for a page with one snippet for several columns.
+    ({ text: (row: Row) => string; cell?: never } | { cell: Snippet<[Row, number]>; text?: never })
 </script>
 
 <script lang="ts" generics="Row, Group extends { title: string; rows: Row[] }">

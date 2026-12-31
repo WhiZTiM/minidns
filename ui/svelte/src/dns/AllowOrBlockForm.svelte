@@ -6,22 +6,26 @@
   import TextField from '../ui/TextField.svelte'
   import type { Save } from '../ui/types'
 
+  type Decision = 'allow' | 'block'
+
   interface Props {
-    decision: 'allow' | 'block'
+    decision: Decision
     // Asked for if left out.
     name?: string
+    typedName?: string
     groups: { id: string; name: string }[]
     save?: Save
+    // Why the typed name was refused.
+    nameError?: string
     disabled?: boolean | string
     // Without a group it is for everyone.
-    onDecide: (choice: { name: string; coversSubdomains: boolean; groupId?: string }) => void
+    onDecide: (choice: { name: string; action: Decision; coversSubdomains: boolean; groupId?: string }) => void
   }
-  let { decision, name, groups, save, disabled, onDecide }: Props = $props()
+  let { decision, name, typedName = $bindable(''), groups, save, nameError, disabled, onDecide }: Props = $props()
 
   const everyone = 'everyone'
   const verb = $derived(decision === 'allow' ? 'Allow' : 'Block')
 
-  let typedName = $state('')
   // A blocked name is usually a whole site, and an allowed name one exception.
   // svelte-ignore state_referenced_locally
   let covers = $state<'only' | 'below' | ''>(decision === 'allow' ? 'only' : 'below')
@@ -36,7 +40,7 @@
     isChecked = true
     if (isWaiting || !decidedName) return
     const groupId = clients === everyone ? undefined : clients.slice('group '.length)
-    onDecide({ name: decidedName, coversSubdomains: covers === 'below', groupId })
+    onDecide({ name: decidedName, action: decision, coversSubdomains: covers === 'below', groupId })
   }
 </script>
 
@@ -52,7 +56,7 @@
       autocomplete="off"
       bind:value={typedName}
       hint="As a device asks for it, without https:// and without a path."
-      error={isChecked && !decidedName ? 'Type a name.' : undefined}
+      error={isChecked && !decidedName ? 'Type a name.' : nameError}
     />
   {/if}
   <RadioGroup

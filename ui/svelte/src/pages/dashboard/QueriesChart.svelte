@@ -1,12 +1,12 @@
 <script lang="ts">
+  import type { Range, Stats } from '../../api/stats'
   import { formatCount } from '../../format'
-  import type { Dashboard, Range } from '../../mockRedesign'
   import Button from '../../ui/Button.svelte'
   import { isPhone } from '../../ui/isPhone'
   import Swatch from './Swatch.svelte'
 
   interface Props {
-    buckets: Dashboard['buckets']
+    buckets: Stats['buckets']
     range: Range
     isEmpty: boolean
   }

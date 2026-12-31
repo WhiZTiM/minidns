@@ -1,0 +1,94 @@
+<!-- The nodes, their health, and what waits for a decision. Each is a tab with its own address. -->
+<script lang="ts">
+  import { getMerge } from '../../api/conflicts'
+  import { getHealth } from '../../api/health'
+  import { load } from '../../api/load.svelte'
+  import { poll } from '../../api/poll.svelte'
+  import { isAtLeast } from '../../api/session'
+  import { getFrame } from '../../frame'
+  import { route } from '../../routing.svelte'
+  import EmptyState from '../../ui/EmptyState.svelte'
+  import LoadingRows from '../../ui/LoadingRows.svelte'
+  import Page from '../../ui/Page.svelte'
+  import Conflicts from './Conflicts.svelte'
+  import Health from './Health.svelte'
+  import MergeReport from './MergeReport.svelte'
+  import Nodes from './Nodes.svelte'
+  import SafeMode from './SafeMode.svelte'
+  import TurnOn from './TurnOn.svelte'
+
+  const frame = getFrame()
+  const health = load(getHealth)
+  const merge = load(getMerge)
+
+  const isRoot = $derived(isAtLeast(frame.me, 'root'))
+  const isAlone = $derived(frame.cluster.nodes.length === 1)
+  const problemCount = $derived(health.data?.checks.filter((check) => check.result !== 'passing').length)
+  const conflictCount = $derived(merge.data?.items.length)
+  const isConflicts = $derived(route.path === '/cluster/conflicts')
+  const tabs = $derived([
+    { text: 'Nodes', href: '/cluster', count: isAlone ? undefined : frame.cluster.nodes.length },
+    { text: 'Health', href: '/cluster/health', count: problemCount || undefined },
+    ...(conflictCount || isConflicts
+      ? [
+          {
+            text: conflictCount ? 'Conflicts' : 'Merge report',
+            href: '/cluster/conflicts',
+            count: conflictCount || undefined,
+          },
+        ]
+      : []),
+  ])
+  const description = $derived.by(() => {
+    if (isRoot) return 'The machines that answer DNS together.'
+    if (isConflicts && conflictCount) return 'Only root can choose which side is kept.'
+    return health.data?.safeMode ? 'Only root can leave safe mode.' : 'Only root can change the cluster.'
+  })
+  const isNodes = $derived(route.path === '/cluster' || route.path === '/cluster/weights')
+  const shown = $derived(isConflicts ? merge : health)
+
+  // Shell reads the cluster itself again.
+  poll(5, () => {
+    health.reload()
+    merge.reload()
+  })
+
+  async function reload() {
+    await Promise.all([health.reload(), merge.reload(), frame.reload()])
+  }
+</script>
+
+<Page
+  title="Cluster"
+  {description}
+  isReadOnly={!isRoot}
+  {tabs}
+  currentHref={isNodes ? '/cluster' : route.path}
+  action={isRoot && isNodes && !frame.cluster.isOff ? { text: 'Add node', href: '/cluster/add-node' } : undefined}
+>
+  {#if isNodes}
+    {#if frame.cluster.isOff}<TurnOn />{:else}<Nodes {isRoot} merge={merge.data} onChanged={reload} />{/if}
+  {:else if shown.error}
+    <EmptyState
+      kind="failed"
+      title={isConflicts ? 'The conflicts could not be loaded.' : 'The health of the nodes could not be loaded.'}
+      action={{ text: 'Retry', onChoose: shown.reload }}
+    >
+      {shown.error.message}
+    </EmptyState>
+  {:else if !health.data || (isConflicts && merge.data === undefined)}
+    <LoadingRows waitingFor="the nodes" />
+  {:else if isConflicts}
+    {#if merge.data?.items.length}
+      <Conflicts merge={merge.data} {isRoot} onChanged={reload} />
+    {:else if merge.data}
+      <MergeReport merge={merge.data} />
+    {:else}
+      <EmptyState title="The nodes have not lost each other yet." />
+    {/if}
+  {:else if health.data.safeMode}
+    <SafeMode safeMode={health.data.safeMode} checks={health.data.checks} {isRoot} onChanged={reload} />
+  {:else}
+    <Health health={health.data} />
+  {/if}
+</Page>

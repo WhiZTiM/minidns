@@ -1,16 +1,23 @@
 <script lang="ts">
-  import { pages } from '../../pageLinks'
+  import type { Blocklist } from '../../api/blocklists'
+  import { formatAge } from '../../format'
   import Section from '../../ui/Section.svelte'
   import Status from '../../ui/Status.svelte'
 
-  const oldList = { name: 'Trackers', days: 9 }
+  // Those that could not be updated.
+  let { lists }: { lists: Blocklist[] } = $props()
 </script>
 
 <Section title="Also needs attention" isQuiet>
-  <div class="problem">
-    <Status kind="warn">The list {oldList.name} was last updated {oldList.days} days ago.</Status>
-    <a href={pages.blocklists}>Open blocklists</a>
-  </div>
+  {#each lists as list (list.id)}
+    <div class="problem">
+      <Status kind="warn">
+        The list {list.name}
+        {list.updatedAt ? `was last updated ${formatAge(list.updatedAt)}.` : 'could not be fetched.'}
+      </Status>
+      <a href="/blocklists">Open blocklists</a>
+    </div>
+  {/each}
 </Section>
 
 <style>

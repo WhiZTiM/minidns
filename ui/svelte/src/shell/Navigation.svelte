@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { pages } from '../pageLinks'
+  import { route } from '../routing.svelte'
 
   // On a phone the menu closes when a page is chosen.
   let { onChoose }: { onChoose?: () => void } = $props()
@@ -8,41 +8,50 @@
     {
       title: 'Activity',
       links: [
-        { text: 'Query log', href: pages.queryLog },
-        { text: 'Lookup', href: pages.lookup },
+        { text: 'Query log', href: '/query-log' },
+        { text: 'Lookup', href: '/lookup' },
       ],
     },
     {
       title: 'DNS',
       links: [
-        { text: 'Local DNS', href: pages.localDNS },
-        { text: 'Client groups', href: pages.clientGroups },
-        { text: 'Upstreams', href: pages.upstreams },
+        { text: 'Local DNS', href: '/local-dns' },
+        { text: 'Client groups', href: '/client-groups' },
+        { text: 'Upstreams', href: '/upstreams' },
       ],
     },
     {
       title: 'Blocking',
       links: [
-        { text: 'Blocklists', href: pages.blocklists },
-        { text: 'Allowed and blocked', href: pages.allowedNames },
+        { text: 'Blocklists', href: '/blocklists' },
+        { text: 'Allowed and blocked', href: '/allowed-names' },
       ],
     },
     {
       title: 'System',
       links: [
-        { text: 'Cluster', href: pages.cluster },
-        { text: 'Settings', href: pages.settings },
+        { text: 'Cluster', href: '/cluster' },
+        { text: 'Settings', href: '/settings' },
       ],
     },
   ]
+
+  // The page itself, or one below it.
+  function isCurrent(href: string) {
+    return route.path === href || route.path.startsWith(`${href}/`)
+  }
 </script>
 
+{#snippet page(text: string, href: string)}
+  <a {href} aria-current={isCurrent(href) ? 'page' : undefined} onclick={onChoose}>{text}</a>
+{/snippet}
+
 <nav aria-label="Main">
-  <a href={pages.dashboard} aria-current="page" onclick={onChoose}>Dashboard</a>
+  {@render page('Dashboard', '/')}
   {#each sections as section (section.title)}
     <div>
       <h3>{section.title}</h3>
-      {#each section.links as link (link.text)}<a href={link.href} onclick={onChoose}>{link.text}</a>{/each}
+      {#each section.links as link (link.href)}{@render page(link.text, link.href)}{/each}
     </div>
   {/each}
 </nav>

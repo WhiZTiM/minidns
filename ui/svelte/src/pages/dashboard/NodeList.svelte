@@ -1,44 +1,46 @@
 <script lang="ts">
+  import type { ClusterNode } from '../../api/cluster'
+  import type { Range, Stats } from '../../api/stats'
   import { formatCount, formatMinutes } from '../../format'
-  import { getDashboard, getNodes, minutesSinceAnswer, type MockState, type Range } from '../../mockRedesign'
-  import { pages } from '../../pageLinks'
   import { isPhone } from '../../ui/isPhone'
   import Mark from '../../ui/Mark.svelte'
   import Section from '../../ui/Section.svelte'
   import Table, { type Column } from '../../ui/Table.svelte'
 
-  type Node = ReturnType<typeof getNodes>[number]
+  interface Props {
+    nodes: ClusterNode[]
+    // Undefined while they load.
+    queries: Stats['queriesByNode'] | undefined
+    range: Range
+  }
+  let { nodes, queries, range }: Props = $props()
 
-  let { state, range }: { state: MockState; range: Range } = $props()
-
-  // The mock has the counts of each node for 24 hours only.
-  const factor = $derived(getDashboard('all', range).queries / getDashboard('all', '24h').queries)
-  const columns = $derived<Column<Node>[]>([
+  const columns = $derived<Column<ClusterNode>[]>([
     { title: 'Node', width: 24, phone: 'title', cell: name },
     { title: 'Role', width: 18, phone: 'second-end', cell: role },
     { title: 'State', width: 38, phone: 'second', cell: answers },
-    { title: `Queries, ${range === '24h' ? '24 h' : '7 d'}`, kind: 'number', phone: 'title-end', cell: queries },
+    { title: `Queries, ${range === '24h' ? '24 h' : '7 d'}`, kind: 'number', phone: 'title-end', cell: count },
   ])
 </script>
 
-{#snippet name(node: Node)}
+{#snippet name(node: ClusterNode)}
   <span class="node">
-    <Mark kind={node.queries === null ? 'bad' : 'ok'} />
-    <a class="quiet" href={pages.cluster}><code>{node.name}</code></a>
+    <Mark kind={node.silentMinutes === undefined ? 'ok' : 'bad'} />
+    <a class="quiet" href="/cluster"><code>{node.name}</code></a>
   </span>
 {/snippet}
-{#snippet role(node: Node)}<span class="secondary">{node.role}</span>{/snippet}
-{#snippet answers(node: Node)}
+{#snippet role(node: ClusterNode)}<span class="secondary">{node.role}</span>{/snippet}
+{#snippet answers(node: ClusterNode)}
   <span class="state">
-    {#if node.queries === null}<strong>No answer for {formatMinutes(minutesSinceAnswer['nas-1'])}</strong>
-    {:else}Answering{/if}
+    {#if node.silentMinutes === undefined}Answering
+    {:else}<strong>No answer for {formatMinutes(node.silentMinutes)}</strong>{/if}
   </span>
 {/snippet}
-{#snippet queries(node: Node)}
-  {#if node.queries === null}<span class="secondary">Not counted</span>
-  {:else}<a class="quiet" href={pages.queryLog}>{formatCount(Math.round(node.queries * factor))}</a>{/if}
+{#snippet count(node: ClusterNode)}
+  {#if node.silentMinutes !== undefined}<span class="secondary">Not counted</span>
+  {:else if queries}<a class="quiet" href="/query-log?node={node.name}">{formatCount(queries[node.name])}</a>{/if}
 {/snippet}
-{#snippet table()}<Table label="Nodes" {columns} rows={getNodes(state)} getKey={(node) => node.name} />{/snippet}
+{#snippet table()}<Table label="Nodes" {columns} rows={nodes} getKey={(node) => node.name} />{/snippet}
 
 {#if isPhone.current}
   <Section title="Nodes" isQuiet>{@render table()}</Section>

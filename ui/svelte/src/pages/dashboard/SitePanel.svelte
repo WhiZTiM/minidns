@@ -1,15 +1,21 @@
 <script lang="ts">
   import { tick } from 'svelte'
-  import { formatTime } from '../../format'
-  import { thisDevice, type MockState } from '../../mockRedesign'
+  import type { BlockedForDevice } from '../../api/querylog'
+  import type { Me } from '../../api/session'
+  import { formatShortAge, formatTime } from '../../format'
   import { blocking, extendPause, pauseBlocking, resumeBlocking } from '../../pause.svelte'
   import Button from '../../ui/Button.svelte'
 
-  let { state, onExplain }: { state: MockState; onExplain: (name: string) => void } = $props()
+  interface Props {
+    device: Me['device']
+    // What was blocked for the device in the last 10 minutes.
+    blocks: BlockedForDevice[]
+    onExplain: (name: string) => void
+  }
+  let { device, blocks, onExplain }: Props = $props()
 
   let buttons: HTMLElement
 
-  const blocks = $derived(state === 'degraded' ? thisDevice.recentlyBlocked : [])
   const isPaused = $derived(blocking.pause !== null)
   const pauseText = $derived.by(() => {
     if (!blocking.pause) return 'Pause blocking for'
@@ -31,10 +37,10 @@
     <h2>Is a site not loading?</h2>
     <p class="small secondary">
       {#if blocks.length > 0}
-        {blocks.length === 1 ? '1 name was' : `${blocks.length} names were`} blocked for this device, {thisDevice.name}
-        at <code>{thisDevice.address}</code>, in the last 10 minutes.
+        {blocks.length === 1 ? '1 name was' : `${blocks.length} names were`} blocked for this device, {device.name}
+        at <code>{device.address}</code>, in the last 10 minutes.
       {:else}
-        Nothing was blocked for this device, {thisDevice.name} at <code>{thisDevice.address}</code>, in
+        Nothing was blocked for this device, {device.name} at <code>{device.address}</code>, in
         the last 10 minutes. minidns is probably not the cause.
       {/if}
     </p>
@@ -45,7 +51,7 @@
       {#each blocks as block (block.name)}
         <li>
           <code>{block.name}</code>
-          <span class="time">{block.minutesAgo < 1 ? 'just now' : `${block.minutesAgo} min ago`}</span>
+          <span class="time">{formatShortAge(block.time)}</span>
           <Button look="link" aria-label="Why? {block.name}" onclick={() => onExplain(block.name)}>Why?</Button>
         </li>
       {/each}

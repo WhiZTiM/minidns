@@ -101,6 +101,7 @@
     groups={known.groups}
     {save}
     onDecide={() => (save = { kind: 'saved' })}
+    onUndo={() => (save = undefined)}
     onClose={closeWhy}
   />
 {/if}

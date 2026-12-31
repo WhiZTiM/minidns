@@ -9,7 +9,7 @@
   type Props = {
     // A detail says what the action costs, such as "for 10 minutes".
     items: (Action & { detail?: string })[]
-    look?: 'plain' | 'borderless'
+    look?: 'plain' | 'borderless' | 'link'
   } & (
     | { children: Snippet; icon?: IconName; 'aria-label'?: undefined }
     | { children?: undefined; icon: IconName; 'aria-label': string }
@@ -33,7 +33,14 @@
       {/if}
     {/snippet}
   </DropdownMenu.Trigger>
-  <DropdownMenu.Content strategy="fixed" sideOffset={6} collisionPadding={8} align={children ? 'start' : 'end'}>
+  <!-- The lock that Bits UI puts on the page would stay after the menu is closed. -->
+  <DropdownMenu.Content
+    strategy="fixed"
+    sideOffset={6}
+    collisionPadding={8}
+    align={children ? 'start' : 'end'}
+    preventScroll={false}
+  >
     {#snippet child({ props, wrapperProps, open })}
       {#if open}
         <div {...wrapperProps}>

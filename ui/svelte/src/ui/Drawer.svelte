@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
+  import { askBeforeLeaving, leave } from '../routing.svelte'
   import Button from './Button.svelte'
-  import Dialog from './Dialog.svelte'
   import Modal from './Modal.svelte'
 
   interface Props {
@@ -17,10 +17,12 @@
   let { title, isName, kicker, hasChanges, onClose, children }: Props = $props()
 
   const id = $props.id()
-  let isAsking = $state(false)
+
+  // LeaveDialog asks, also when the drawer is left with Back or a link.
+  askBeforeLeaving(() => hasChanges && title)
 
   function close() {
-    if (hasChanges) isAsking = true
+    if (hasChanges) leave(onClose)
     else onClose()
   }
 </script>
@@ -35,16 +37,6 @@
   </header>
   {@render children()}
 </Modal>
-
-{#if isAsking}
-  <Dialog
-    title="Discard your changes to {title}?"
-    cancelText="Keep editing"
-    onCancel={() => (isAsking = false)}
-    action={{ text: 'Discard changes', onChoose: onClose }}
-    actionLook="plain"
-  />
-{/if}
 
 <style>
   header {

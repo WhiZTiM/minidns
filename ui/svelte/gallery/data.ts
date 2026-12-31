@@ -138,13 +138,15 @@ export const resolverGroups: ResolverGroup[] = [
   },
 ]
 
-const tv = { address: '192.0.2.70', name: 'Living room TV', groups: ['Kids', 'TVs'] }
+const kids = { id: 'kids', name: 'Kids' }
+const tvs = { id: 'tvs', name: 'TVs' }
+const tv = { address: '192.0.2.70', name: 'Living room TV', groups: [kids, tvs] }
 
 export const blockedQuery: ExplainedQuery = {
   name: 'ads.example.com',
   client: tv,
   decidedBy: 'blocklist',
-  lists: [{ name: 'Ads', entry: 'ads.example.com', coversSubdomains: true }],
+  lists: [{ id: 'ads', name: 'Ads', entry: 'ads.example.com', coversSubdomains: true }],
 }
 
 export const allowedQuery: ExplainedQuery = {
@@ -152,20 +154,24 @@ export const allowedQuery: ExplainedQuery = {
   decidedBy: 'decision by hand',
   byHand: { decision: 'allow', clients: 'everyone', decidedBy: 'ada just now' },
   lists: [],
-  upstream: 'Answered by Resolver A in 19 ms',
+  upstream: {
+    group: 'Default',
+    resolvers: ['Resolver A', 'Resolver B'],
+    answer: { resolver: 'Resolver A', tookMs: 19, values: ['198.51.100.7'] },
+  },
 }
 
 export const localQuery: ExplainedQuery = {
   name: 'nas.home.example.com',
-  client: { address: '192.0.2.140', groups: ['Guests'] },
+  client: { address: '192.0.2.140', groups: [{ id: 'guests', name: 'Guests' }] },
   decidedBy: 'local name',
   localName: {
     zone: 'home.example.com',
     answers: [
-      { clients: 'VPN', answer: '192.0.2.200' },
-      { clients: 'TVs', answer: '192.0.2.11' },
-      { clients: 'Guests', answer: 'the name does not exist' },
-      { clients: 'Everyone else', answer: '192.0.2.10' },
+      { clients: 'VPN', values: ['192.0.2.200'] },
+      { clients: 'TVs', values: ['192.0.2.11'] },
+      { clients: 'Guests', values: [] },
+      { clients: 'Everyone else', values: ['192.0.2.10'] },
     ],
     used: 2,
   },

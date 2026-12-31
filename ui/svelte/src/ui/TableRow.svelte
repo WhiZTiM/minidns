@@ -36,9 +36,9 @@
   }
 </script>
 
-{#snippet content(column: Column<Row>)}
+{#snippet content(column: Column<Row>, index: number)}
   {#if !column.text}
-    {@render column.cell(row)}
+    {@render column.cell(row, index)}
   {:else if column.kind === 'name'}
     <code>{column.text(row)}</code>
   {:else}
@@ -69,9 +69,9 @@
         {#if isStacked && column.phone === 'more'}<span class="more-title">{column.title}</span>{/if}
         <div class="content">
           {#if isTitle && detailHref}
-            <a class="quiet" href={detailHref} data-opens-row>{@render content(column)}</a>
+            <a class="quiet" href={detailHref} data-opens-row>{@render content(column, index)}</a>
           {:else}
-            {@render content(column)}
+            {@render content(column, index)}
           {/if}
         </div>
       </svelte:element>
@@ -229,6 +229,11 @@
   }
 
   .stacked :global(.only-wide) {
+    display: none;
+  }
+
+  /* Nothing stands above the words to line up with. */
+  .stacked :global(.no-mark) {
     display: none;
   }
 

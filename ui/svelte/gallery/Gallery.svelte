@@ -1,4 +1,5 @@
 <script lang="ts">
+  import LeaveDialog from '../src/shell/LeaveDialog.svelte'
   import { switchTheme, theme } from '../src/theme.svelte'
   import Button from '../src/ui/Button.svelte'
   import Toasts from '../src/ui/Toasts.svelte'
@@ -8,7 +9,6 @@
   import Forms from './Forms.svelte'
   import Overlays from './Overlays.svelte'
   import Reading from './Reading.svelte'
-  import Specimen from './Specimen.svelte'
   import Tables from './Tables.svelte'
 </script>
 
@@ -31,16 +31,9 @@
     <Reading />
   </div>
   <Tables />
-  <Specimen title="Page">
-    <ul class="lines">
-      <li><a href="?page=blocklists">Blocklists, a whole page made of the components</a></li>
-      <li><a href="?page=zone">Zone: a path, a name as the title, and tabs</a></li>
-      <li><a href="?page=query-log">Query log: a choice about the whole page</a></li>
-      <li><a href="?page=record-answers">Record: a form that fills its column, with a summary</a></li>
-    </ul>
-  </Specimen>
 </main>
 <Toasts />
+<LeaveDialog />
 
 <style>
   main {

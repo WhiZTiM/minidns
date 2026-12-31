@@ -1,8 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
-  import { pages } from '../pageLinks'
   import Table, { type Column } from '../ui/Table.svelte'
-  import { getDecidingStep, stepTitles, type ExplainedQuery } from './queries'
+  import { describeValues, getDecidingStep, stepTitles, type ExplainedQuery } from './queries'
 
   let { query }: { query: ExplainedQuery } = $props()
 
@@ -16,7 +15,7 @@
   const decidingStep = $derived(getDecidingStep(query))
 </script>
 
-{#snippet listLink(list: List)}<a href={pages.blocklists}>{list.name}</a>{/snippet}
+{#snippet listLink(list: List)}<a href="/blocklists/{list.id}">{list.name}</a>{/snippet}
 {#snippet entry(list: List)}
   <code>{list.entry}</code>{#if list.coversSubdomains}<span class="secondary">, and its subdomains</span>{/if}
 {/snippet}
@@ -24,9 +23,9 @@
 {#snippet client()}
   {const { address, name, groups } = $derived(query.client)}
   <code>{address}</code> is {name ? `${name}, in` : 'in'}
-  {#each groups as group, index (group)}
-    {index === 0 ? '' : index === groups.length - 1 ? ' and ' : ', '}<a class="quiet" href={pages.clientGroups}
-      >{group}</a
+  {#each groups as group, index (group.id)}
+    {index === 0 ? '' : index === groups.length - 1 ? ' and ' : ', '}<a class="quiet" href="/client-groups/{group.id}"
+      >{group.name}</a
     >
   {:else}no group{/each}
 {/snippet}
@@ -35,12 +34,12 @@
   {#if query.localName}
     The zone <code>{query.localName.zone}</code> has this name
     <ol class="answers">
-      {#each query.localName.answers as { clients, answer }, index (index)}
+      {#each query.localName.answers as { clients, values }, index (index)}
         {const { used } = $derived(query.localName!)}
         <li class={{ used: index === used, caption: index > used }}>
           <span>{index + 1}</span>
           <span>{clients}</span>
-          <span>{index < used ? 'no match' : index === used ? `fits: ${answer}` : 'not reached'}</span>
+          <span>{index < used ? 'no match' : index === used ? `fits: ${describeValues(values)}` : 'not reached'}</span>
         </li>
       {/each}
     </ol>
@@ -57,12 +56,28 @@
   {#if query.lists.length > 0}
     On {query.lists.length} {query.lists.length === 1 ? 'list' : 'lists'}
     <div class="lists">
-      <Table label="Lists with this name" columns={listColumns} rows={query.lists} getKey={(list) => list.name} />
+      <Table label="Lists with this name" columns={listColumns} rows={query.lists} getKey={(list) => list.id} />
     </div>
   {:else}On no list{/if}
 {/snippet}
 
-{#snippet upstream()}{query.upstream}{/snippet}
+{#snippet upstream()}
+  {#if query.upstream?.isFromCache}
+    Not asked, because the answer was in the cache
+  {:else if query.upstream?.failedAfterMs}
+    No answer from {query.upstream.resolvers.join(' or ')}
+  {:else if query.upstream?.answer}
+    Answered by {query.upstream.answer.resolver} in {query.upstream.answer.tookMs} ms
+  {:else if query.upstream}
+    Group <a class="quiet" href="/upstreams">{query.upstream.group}</a>: {query.upstream.resolvers.join(', then ')}
+  {/if}
+  {#if query.upstream?.rule && !query.upstream.isFromCache}
+    <div>
+      Chosen by the rule
+      <a class="quiet" href="/upstreams/rules/{query.upstream.rule.id}">{query.upstream.rule.name}</a>
+    </div>
+  {/if}
+{/snippet}
 
 {#snippet step(number: number, detail: Snippet)}
   {const isReached = $derived(number <= decidingStep || (number === 5 && query.upstream !== undefined))}
