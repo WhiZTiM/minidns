@@ -10,6 +10,7 @@ import (
 	"github.com/VictoriaMetrics/metrics"
 	"github.com/spf13/cobra"
 
+	"github.com/WhiZTiM/minidns/app/internal/cluster"
 	"github.com/WhiZTiM/minidns/app/internal/dnsserver"
 	"github.com/WhiZTiM/minidns/app/internal/resolver"
 	"github.com/WhiZTiM/minidns/app/internal/router"
@@ -29,10 +30,10 @@ type service interface {
 
 func newServeCmd() *cobra.Command {
 	var (
-		config      server.HTTPConfig
-		dnsAddr     string
-		dev         bool
-		clusterAddr string
+		config        server.HTTPConfig
+		dnsAddr       string
+		dev           bool
+		clusterConfig cluster.Config
 	)
 	cmd := &cobra.Command{
 		Use:     "serve",
@@ -48,8 +49,8 @@ func newServeCmd() *cobra.Command {
 			if dev && dnsAddr == "" {
 				dnsAddr = devDNSAddr
 			}
-			if cmd.Flags().Changed("cluster-listener") {
-				logger.Warn("clustering is not implemented, so --cluster-listener is ignored", "address", clusterAddr)
+			if len(clusterConfig.Peers) == 0 && cmd.Flags().Changed("cluster-listener") {
+				logger.Warn("there is no --cluster-peer, so --cluster-listener is ignored", "address", clusterConfig.Addr)
 			}
 
 			ctx, stop := signal.NotifyContext(cmd.Context(), syscall.SIGINT, syscall.SIGTERM)
@@ -73,6 +74,12 @@ func newServeCmd() *cobra.Command {
 					resolver.NewUpstream(resolver.WithMetrics(metricsSet)),
 					dnsserver.WithLogger(logger),
 					dnsserver.WithMetrics(metricsSet),
+				))
+			}
+			if len(clusterConfig.Peers) > 0 {
+				services = append(services, cluster.NewClusterService(
+					clusterConfig,
+					cluster.WithLogger(logger),
 				))
 			}
 			if len(services) == 0 {
@@ -103,6 +110,11 @@ func newServeCmd() *cobra.Command {
 	cmd.Flags().StringVar(&config.HTTPSAddr, "https-listener", "", "address to serve HTTPS on, such as 0.0.0.0:443")
 	cmd.Flags().StringVar(&dnsAddr, "dns-listener", "", "address to serve DNS on, over UDP and TCP, such as 0.0.0.0:53")
 	cmd.Flags().BoolVar(&dev, "dev", false, "development mode: use "+devHTTPAddr+" for HTTP and "+devDNSAddr+" for DNS unless given")
-	cmd.Flags().StringVar(&clusterAddr, "cluster-listener", "0.0.0.0:8768", "address for clustering, not used yet")
+	cmd.Flags().StringVar(&clusterConfig.Addr, "cluster-listener", "0.0.0.0:8768", "address for the other nodes of the cluster, used if there is a --cluster-peer")
+	cmd.Flags().StringToStringVar(&clusterConfig.Peers, "cluster-peer", nil, "another node of the cluster, as name=host:port. Repeat it for each node")
+	cmd.Flags().StringVar(&clusterConfig.NodeName, "cluster-node-name", "", "name of this node in the cluster")
+	cmd.Flags().StringVar(&clusterConfig.CertFile, "cluster-cert-file", "", "certificate of this node, with its name as the only DNS name")
+	cmd.Flags().StringVar(&clusterConfig.KeyFile, "cluster-cert-key-file", "", "private key of the certificate")
+	cmd.Flags().StringVar(&clusterConfig.CAFile, "cluster-ca-file", "", "certificate of the CA that signs the certificates of all nodes")
 	return cmd
 }

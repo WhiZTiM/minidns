@@ -38,7 +38,12 @@ go run ./cmd/minidns lookup --dot example.com
 
 With `--dev`, DNS defaults to `127.0.0.1:8753`, and HTTP to `127.0.0.1:8778` if neither HTTP flag is given.
 On macOS, use `0.0.0.0` rather than `[::]` for DNS, or IPv4 clients get no replies over UDP.
-`--cluster-listener` is a placeholder and does nothing yet.
+
+With at least one `--cluster-peer name=host:port`, the node connects to the other nodes of a cluster and exchanges
+heartbeats with them. Nothing is replicated yet, and no node becomes primary. Each node needs `--cluster-node-name`,
+and three PEM files: `--cluster-cert-file`, `--cluster-cert-key-file` and `--cluster-ca-file`. The certificate must
+have the node's name as its only DNS name. Use a CA that signs for this cluster only. The nodes connect to each other's
+`--cluster-listener`, `0.0.0.0:8768` by default.
 
 ```sh
 go run ./cmd/minidns serve --dev

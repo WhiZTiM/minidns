@@ -32,6 +32,7 @@ func TestServeErrors(t *testing.T) {
 	}{
 		"no listeners":        {[]string{"serve"}, "--http-listener"},
 		"only cluster":        {[]string{"serve", "--cluster-listener", busyAddr}, "--http-listener"},
+		"peer without name":   {[]string{"serve", "--cluster-peer", "b=192.0.2.2:8768"}, "no name"},
 		"dev default":         {[]string{"serve", "--dev"}, devHTTPAddr},
 		"dev with http":       {[]string{"serve", "--dev", "--http-listener", busyAddr}, busyAddr},
 		"dev with https":      {[]string{"serve", "--dev", "--https-listener", busyAddr}, busyAddr},
