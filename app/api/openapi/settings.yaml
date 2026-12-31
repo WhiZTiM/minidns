@@ -1,0 +1,627 @@
+# The settings that can be changed while the server runs. See CONVENTIONS.md.
+paths:
+  settings:
+    get:
+      operationId: listSettings
+      tags: [Settings]
+      x-status: planned
+      summary: List the settings
+      description: |-
+        Every setting that this version knows, in order of its key, with what a form needs to change it and with its
+        values. The static ones from `config.yaml` are there too, to be read only, but never the cluster key.
+
+        It has one page. It needs the role admin.
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/XHost'
+      responses:
+        '200':
+          description: The settings.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/ListEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        maxItems: 500
+                        items:
+                          $ref: '#/schemas/Setting'
+              examples:
+                settings:
+                  summary: Settings of different types
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      - key: dns.block.response
+                        label: Answer for a blocked name
+                        description: What a device gets when it asks for a name that is blocked.
+                        type: enum
+                        options:
+                          - { value: zero_ip, label: 'The addresses 0.0.0.0 and ::' }
+                          - { value: nxdomain, label: The name does not exist }
+                        scope: cluster
+                        role: admin
+                        is_static: false
+                        is_restart_needed: false
+                        default: zero_ip
+                        effective: { node-a: zero_ip, node-b: zero_ip }
+                      - key: dns.cache.size
+                        label: Memory for remembered answers
+                        description: How much memory minidns may use to remember answers.
+                        type: size
+                        options:
+                          - { value: auto, label: Automatic }
+                        minimum: 8MB
+                        maximum: 4GB
+                        scope: node
+                        role: admin
+                        is_static: false
+                        is_restart_needed: true
+                        default: auto
+                        cluster: 64MB
+                        overrides: { node-b: 16MB }
+                        effective: { node-a: 64MB, node-b: 16MB }
+                      - key: dns.listen
+                        label: Where DNS queries are accepted
+                        description: The addresses and ports on which minidns answers DNS.
+                        type: text
+                        scope: node
+                        role: root
+                        is_static: true
+                        is_restart_needed: true
+                        default: 0.0.0.0:53, [::]:53
+                        effective: { node-a: '0.0.0.0:53, [::]:53' }
+                      - key: querylog.disk.enabled
+                        label: Keep the query log on disk
+                        description: On the disk it is still there after a restart.
+                        type: bool
+                        scope: node
+                        role: admin
+                        is_static: false
+                        is_restart_needed: false
+                        default: false
+                        cluster: true
+                        effective: { node-a: true, node-b: true }
+                    page: { next: '' }
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+  setting:
+    parameters:
+      - $ref: '#/parameters/SettingKey'
+    get:
+      operationId: getSetting
+      tags: [Settings]
+      x-status: planned
+      summary: Read a setting
+      description: |-
+        One setting, with its value for the cluster, those of single nodes, and the one that each node uses. It needs
+        the role admin.
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/XHost'
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag:
+              $ref: 'openapi.yaml#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/schemas/Setting'
+              examples:
+                size:
+                  summary: A size, with another value on one node
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      key: sys.download.buffer_size
+                      label: Buffer for downloads
+                      description: How much of a blocklist is held in memory while it is downloaded.
+                      type: size
+                      minimum: 4KB
+                      maximum: 64MB
+                      scope: node
+                      role: admin
+                      is_static: false
+                      is_restart_needed: false
+                      default: 64KB
+                      cluster: 8MB
+                      overrides: { node-b: 1MB }
+                      effective: { node-a: 8MB, node-b: 1MB }
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+    put:
+      operationId: replaceSetting
+      tags: [Settings]
+      x-status: planned
+      summary: Set the value for the cluster
+      description: |-
+        Sets the value that every node uses, except those that have a value of their own.
+
+        A value of the wrong type or out of bounds is `validation_failed`, and so is any change of a static setting. It
+        needs the role that the setting names, which is admin for most and root for a few that can cut off access. If
+        DNS stops working soon after, the change is undone.
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/XHost'
+        - $ref: 'openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: 'openapi.yaml#/components/parameters/CSRFToken'
+        - $ref: 'openapi.yaml#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/schemas/SettingWrite'
+            examples:
+              size:
+                summary: A size
+                value:
+                  value: 8MB
+              bool:
+                summary: Yes or no
+                value:
+                  value: true
+              number:
+                summary: A number
+                value:
+                  value: 200
+      responses:
+        '200':
+          description: The setting as it is now.
+          headers:
+            ETag:
+              $ref: 'openapi.yaml#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/WriteEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/schemas/Setting'
+              examples:
+                changed:
+                  summary: One node keeps its own value
+                  value:
+                    c: { p: node-a, s: node-b }
+                    data:
+                      key: sys.download.buffer_size
+                      label: Buffer for downloads
+                      description: How much of a blocklist is held in memory while it is downloaded.
+                      type: size
+                      minimum: 4KB
+                      maximum: 64MB
+                      scope: node
+                      role: admin
+                      is_static: false
+                      is_restart_needed: false
+                      default: 64KB
+                      cluster: 8MB
+                      overrides: { node-b: 1MB }
+                      effective: { node-a: 8MB, node-b: 1MB }
+                    changeset: cs-50
+                    warnings: []
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '409':
+          $ref: 'openapi.yaml#/components/responses/Conflict'
+        '412':
+          $ref: 'openapi.yaml#/components/responses/VersionMismatch'
+        '413':
+          $ref: 'openapi.yaml#/components/responses/TooLarge'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+    delete:
+      operationId: deleteSetting
+      tags: [Settings]
+      x-status: planned
+      summary: Go back to the default
+      description: |-
+        Removes the value for the cluster, so that the default is used again. Nodes that have a value of their own keep
+        it. It needs the role that the setting names.
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/XHost'
+        - $ref: 'openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: 'openapi.yaml#/components/parameters/CSRFToken'
+        - $ref: 'openapi.yaml#/components/parameters/IfMatch'
+      responses:
+        '200':
+          description: The default is used again.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/WriteEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: 'openapi.yaml#/components/schemas/Empty'
+              examples:
+                deleted:
+                  summary: Back to the default
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data: {}
+                    changeset: cs-51
+                    warnings: []
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '409':
+          $ref: 'openapi.yaml#/components/responses/Conflict'
+        '412':
+          $ref: 'openapi.yaml#/components/responses/VersionMismatch'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+  settingOfNode:
+    parameters:
+      - $ref: '#/parameters/SettingKey'
+      - name: node
+        in: path
+        required: true
+        description: The name of the node that the value is for. It does not choose who answers, as `X-Host` does.
+        schema:
+          $ref: 'openapi.yaml#/components/schemas/NodeName'
+    get:
+      operationId: getSettingOverride
+      tags: [Settings]
+      x-status: planned
+      summary: Read the value for one node
+      description: |-
+        The value that one node uses, and where it comes from. A node without a value of its own is not an error:
+        `override` is left out then. It needs the role admin.
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/XHost'
+      responses:
+        '200':
+          description: The value.
+          headers:
+            ETag:
+              $ref: 'openapi.yaml#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/schemas/SettingOverride'
+              examples:
+                override:
+                  summary: A node with a value of its own
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      key: sys.download.buffer_size
+                      node: node-b
+                      override: 1MB
+                      effective: 1MB
+                      source: override
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+    put:
+      operationId: replaceSettingOverride
+      tags: [Settings]
+      x-status: planned
+      summary: Set the value for one node
+      description: |-
+        Gives one node a value of its own, which it uses instead of the one for the cluster. The primary stores it, so
+        the node need not be reachable: it uses the value as soon as it has synced.
+
+        A setting with the scope `cluster` has no values for single nodes, and is `validation_failed`. It needs the role
+        that the setting names.
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/XHost'
+        - $ref: 'openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: 'openapi.yaml#/components/parameters/CSRFToken'
+        - $ref: 'openapi.yaml#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/schemas/SettingWrite'
+            examples:
+              size:
+                summary: A smaller buffer for a small machine
+                value:
+                  value: 1MB
+      responses:
+        '200':
+          description: The value of the node as it is now.
+          headers:
+            ETag:
+              $ref: 'openapi.yaml#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/WriteEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/schemas/SettingOverride'
+              examples:
+                override:
+                  summary: The node has a value of its own
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      key: sys.download.buffer_size
+                      node: node-b
+                      override: 1MB
+                      effective: 1MB
+                      source: override
+                    changeset: cs-52
+                    warnings: []
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '409':
+          $ref: 'openapi.yaml#/components/responses/Conflict'
+        '412':
+          $ref: 'openapi.yaml#/components/responses/VersionMismatch'
+        '413':
+          $ref: 'openapi.yaml#/components/responses/TooLarge'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+    delete:
+      operationId: deleteSettingOverride
+      tags: [Settings]
+      x-status: planned
+      summary: Remove the value for one node
+      description: |-
+        The node uses the value for the cluster again, or the default if there is none. It needs the role that the
+        setting names.
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/XHost'
+        - $ref: 'openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: 'openapi.yaml#/components/parameters/CSRFToken'
+        - $ref: 'openapi.yaml#/components/parameters/IfMatch'
+      responses:
+        '200':
+          description: The node has no value of its own any more.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/WriteEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: 'openapi.yaml#/components/schemas/Empty'
+              examples:
+                deleted:
+                  summary: Removed
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data: {}
+                    changeset: cs-53
+                    warnings: []
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '409':
+          $ref: 'openapi.yaml#/components/responses/Conflict'
+        '412':
+          $ref: 'openapi.yaml#/components/responses/VersionMismatch'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+parameters:
+  SettingKey:
+    name: key
+    in: path
+    required: true
+    description: The key of the setting.
+    schema:
+      $ref: '#/schemas/SettingKey'
+schemas:
+  SettingKey:
+    type: string
+    description: The key of a setting, in parts with dots between them.
+    minLength: 3
+    maxLength: 100
+    pattern: '^[a-z0-9_]+(\.[a-z0-9_]+)+$'
+    examples: [dns.cache.size]
+  SettingValue:
+    type: [string, integer, boolean]
+    description: |-
+      A value, in the form that the `type` of its setting says: true or false for `bool`, a whole number for `number`,
+      and text for all others.
+    maxLength: 1000
+    examples: [64MB, 30s, 200, true]
+  SettingType:
+    type: string
+    description: |-
+      What the values of a setting are.
+
+      - `size`: text with a unit, such as `64MB`
+      - `duration`: text with a unit, such as `30s`
+      - `number`: a whole number
+      - `bool`: true or false
+      - `enum`: the `value` of one of the `options`
+      - `key`: the key of another item, such as an upstream group
+      - `text`: any other text
+
+      PROPOSED: RFC 0004 names all but `number`, which the limits for queries need, and `text`, which the static
+      addresses need.
+    enum: [size, duration, number, bool, enum, key, text]
+  SettingOption:
+    type: object
+    description: One value to choose.
+    required: [value, label]
+    properties:
+      value:
+        type: string
+        maxLength: 100
+        description: What to send.
+        examples: [nxdomain]
+      label:
+        type: string
+        maxLength: 200
+        description: What it means, for people.
+        examples: [The name does not exist]
+  SettingWrite:
+    type: object
+    description: A new value.
+    required: [value]
+    properties:
+      value:
+        $ref: '#/schemas/SettingValue'
+  Setting:
+    type: object
+    description: |-
+      A setting: what it is, and its values. A node uses the first of these that exists: its entry in `overrides`,
+      `cluster`, and `default`.
+    required:
+      - key
+      - label
+      - description
+      - type
+      - scope
+      - role
+      - is_static
+      - is_restart_needed
+      - default
+      - effective
+    properties:
+      key:
+        $ref: '#/schemas/SettingKey'
+      label:
+        type: string
+        maxLength: 200
+        description: What it is called, for people.
+        examples: [Memory for remembered answers]
+      description:
+        type: string
+        maxLength: 1000
+        description: What it does, for people.
+      type:
+        $ref: '#/schemas/SettingType'
+      options:
+        type: array
+        description: |-
+          For `enum`, every value that can be chosen. For other types, the words that are accepted besides, such as
+          `auto`. Left out if there are none.
+        maxItems: 50
+        items:
+          $ref: '#/schemas/SettingOption'
+      minimum:
+        $ref: '#/schemas/SettingValue'
+        description: The lowest value, for a size, a duration or a number. Left out if there is no such bound.
+      maximum:
+        $ref: '#/schemas/SettingValue'
+        description: The highest value, for a size, a duration or a number. Left out if there is no such bound.
+      scope:
+        type: string
+        description: |-
+          - `cluster`: every node uses the same value, because the cluster would not work otherwise
+          - `node`: a node may have a value of its own
+        enum: [cluster, node]
+      role:
+        $ref: 'openapi.yaml#/components/schemas/Role'
+        description: The lowest role that may change it.
+      is_static:
+        type: boolean
+        description: Whether it is set in `config.yaml`, so that the API can only show it.
+      is_restart_needed:
+        type: boolean
+        description: Whether a change is only used after a restart.
+      default:
+        $ref: '#/schemas/SettingValue'
+        description: The value that this version uses if nobody has set one. A later version may have another.
+      cluster:
+        $ref: '#/schemas/SettingValue'
+        description: The value for all nodes. Left out if nobody has set one.
+      overrides:
+        type: object
+        description: |-
+          The values of single nodes, by the name of the node. Left out if there are none. A cluster has at most 8
+          nodes.
+        additionalProperties:
+          $ref: '#/schemas/SettingValue'
+      effective:
+        type: object
+        description: |-
+          The value that each node uses, by the name of the node. For a static setting, only that of the node that
+          answers.
+        additionalProperties:
+          $ref: '#/schemas/SettingValue'
+  SettingOverride:
+    type: object
+    description: |-
+      The value of a setting for one node. PROPOSED: RFC 0004 shows how the value is set but not what the path returns,
+      so it is the part of the setting that is about this node.
+    required: [key, node, effective, source]
+    properties:
+      key:
+        $ref: '#/schemas/SettingKey'
+      node:
+        $ref: 'openapi.yaml#/components/schemas/NodeName'
+      override:
+        $ref: '#/schemas/SettingValue'
+        description: The node's own value. Left out if it has none.
+      effective:
+        $ref: '#/schemas/SettingValue'
+        description: The value that the node uses.
+      source:
+        type: string
+        description: |-
+          Where the value in `effective` comes from.
+
+          - `override`: the node has its own
+          - `cluster`: it is the one for all nodes
+          - `default`: nobody has set one
+        enum: [override, cluster, default]

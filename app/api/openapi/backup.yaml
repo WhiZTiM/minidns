@@ -1,0 +1,265 @@
+# Taking the configuration out, and putting it back. See CONVENTIONS.md.
+paths:
+  export:
+    get:
+      operationId: exportConfiguration
+      tags: [Backup]
+      x-status: planned
+      summary: Export the configuration
+      description: |-
+        The whole configuration, to keep as a backup or to import into a fresh node. Save `data` as a file. It is what
+        `POST /import` takes. It can be large, so the server streams it.
+
+        Statistics, the query log and the content of the blocklists are not in it, and neither is `config.yaml`.
+
+        It leaves out password hashes, token hashes, session signing keys and the members of the cluster. Root can ask
+        for them with `has_secrets`. The addresses of blocklists and upstreams are always in it and may hold a token, so
+        keep every export safe. It needs the role admin, and root with `has_secrets`.
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/XHost'
+        - name: has_secrets
+          in: query
+          description: |-
+            Whether to include password hashes, token hashes, session signing keys and the members of the cluster. Only
+            root may ask for them. Without them, nobody can sign in with the users of the export.
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: The export.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/schemas/Export'
+              examples:
+                export:
+                  summary: A small export without secrets
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      format: minidns-export
+                      version: 1
+                      exported_at: 1798675200000
+                      has_secrets: false
+                      items:
+                        - type: zone
+                          id: home.example.com
+                          schema: 1
+                          value: { unlisted: not_found }
+                        - type: record
+                          id: 1/nas.home.example.com
+                          schema: 1
+                          value: { ttl: 300, answers: [{ action: values, values: [192.0.2.10] }] }
+                        - type: setting
+                          id: dns.cache.size
+                          schema: 1
+                          value: { value: 64MB }
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+  import:
+    post:
+      operationId: importConfiguration
+      tags: [Backup]
+      x-status: planned
+      summary: Import a configuration
+      description: |-
+        Puts the items of an export into the configuration. The body is the `data` of `GET /export`, as it is.
+
+        The whole import is one changeset. If any item is not valid, or the result would not fit together, it is
+        `validation_failed` and nothing changes.
+
+        The body may be larger than the 512 KiB of other requests, up to a higher limit of its own. It is streamed: the
+        server reads it item by item, checks and applies it in batches, and never holds all of it in memory. The changes
+        also reach the other nodes in batches, and each node uses them only once it has them all.
+
+        It needs the role admin. An import that holds users, tokens, session signing keys or members of the cluster
+        needs root, because an admin could otherwise become root by importing a user.
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/XHost'
+        - $ref: 'openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: 'openapi.yaml#/components/parameters/CSRFToken'
+        - name: mode
+          in: query
+          required: true
+          description: |-
+            What happens to items that are not in the import. PROPOSED: RFC 0009 speaks of an import that replaces data,
+            but no RFC defines the ways to import.
+
+            - `add`: they stay. An item that is there already is replaced by the one in the import
+            - `replace`: they are deleted, if they are of a type that the import has items of
+          schema:
+            type: string
+            enum: [add, replace]
+      requestBody:
+        required: true
+        description: An export. It may be larger than 512 KiB, up to a higher limit of its own.
+        content:
+          application/json:
+            schema:
+              $ref: '#/schemas/Export'
+            examples:
+              import:
+                summary: A zone and a record
+                value:
+                  format: minidns-export
+                  version: 1
+                  exported_at: 1798675200000
+                  has_secrets: false
+                  items:
+                    - type: zone
+                      id: home.example.com
+                      schema: 1
+                      value: { unlisted: not_found }
+                    - type: record
+                      id: 1/nas.home.example.com
+                      schema: 1
+                      value: { ttl: 300, answers: [{ action: values, values: [192.0.2.10] }] }
+      responses:
+        '200':
+          description: The configuration is imported.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/WriteEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/schemas/ImportResult'
+              examples:
+                imported:
+                  summary: One item was new and one was the same already
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data: { created: 1, replaced: 0, deleted: 0, unchanged: 1 }
+                    changeset: cs-60
+                    warnings: []
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '409':
+          $ref: 'openapi.yaml#/components/responses/Conflict'
+        '413':
+          $ref: 'openapi.yaml#/components/responses/TooLarge'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+schemas:
+  Export:
+    type: object
+    description: |-
+      A configuration as one JSON document. PROPOSED: RFC 0002 asks for one JSON file but no RFC gives its form, so it
+      is the items as the database stores them, which needs no second format for each kind of item.
+    required: [format, version, exported_at, has_secrets, items]
+    properties:
+      format:
+        const: minidns-export
+        description: Tells an export from other files.
+      version:
+        type: integer
+        description: The version of this document. The items have their own.
+        minimum: 1
+        maximum: 1000
+        examples: [1]
+      exported_at:
+        $ref: 'openapi.yaml#/components/schemas/Time'
+        description: When it was made.
+      has_secrets:
+        type: boolean
+        description: Whether it holds password and token hashes, session signing keys and the members of the cluster.
+      items:
+        type: array
+        description: Everything that is configured. The order makes no difference.
+        maxItems: 100000
+        items:
+          $ref: '#/schemas/ExportItem'
+  ExportItem:
+    type: object
+    description: One thing that is configured.
+    required: [type, id, schema, value]
+    properties:
+      type:
+        type: string
+        description: |-
+          What it is. With `has_secrets` as false there is no `session_signing_key`, `cluster` or `cluster_member`.
+        enum:
+          - zone
+          - record
+          - filter_entry
+          - client_group
+          - client_label
+          - upstream
+          - upstream_group
+          - routing_rule
+          - list_subscription
+          - setting
+          - setting_override
+          - cluster
+          - cluster_member
+          - user
+          - api_token
+          - session_signing_key
+      id:
+        type: string
+        description: The natural key of the item, such as the name of a zone. Parts are joined with a slash.
+        minLength: 1
+        maxLength: 2048
+        examples: [1/nas.home.example.com]
+      schema:
+        type: integer
+        description: The version of the form of `value`, for this type. The server refuses one that it does not know.
+        minimum: 1
+        maximum: 1000
+        examples: [1]
+      value:
+        type: object
+        description: |-
+          The content of the item, at most 64 KiB. Its fields depend on `type` and `schema`, and are those that the
+          database stores. Treat it as a whole: to change one item, use the operations of its area. With `has_secrets`
+          as false, a user has no `password_hash` and a token no `token_hash`.
+        additionalProperties: true
+  ImportResult:
+    type: object
+    description: |-
+      What an import changed. PROPOSED: no RFC says what it answers, and these numbers are enough to see whether it did
+      what was meant.
+    required: [created, replaced, deleted, unchanged]
+    properties:
+      created:
+        type: integer
+        description: How many items are new.
+        minimum: 0
+        maximum: 100000
+      replaced:
+        type: integer
+        description: How many were there with another content.
+        minimum: 0
+        maximum: 100000
+      deleted:
+        type: integer
+        description: How many were deleted, which only the mode `replace` does.
+        minimum: 0
+        maximum: 100000
+      unchanged:
+        type: integer
+        description: How many were the same already.
+        minimum: 0
+        maximum: 100000

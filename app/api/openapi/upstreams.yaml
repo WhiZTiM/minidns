@@ -1,0 +1,1211 @@
+# Upstreams, their groups, and the rules that choose a group.
+paths:
+  upstreams:
+    parameters:
+      - $ref: 'openapi.yaml#/components/parameters/XHost'
+    get:
+      operationId: listUpstreams
+      tags: [Upstreams]
+      summary: List the upstreams
+      description: |-
+        The upstreams in order of key, each with how it is doing for the node that answers. To see whether another node
+        reaches them, ask that node with `X-Host`. Every role can read them.
+      x-status: planned
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/Cursor'
+        - $ref: 'openapi.yaml#/components/parameters/Limit'
+      responses:
+        '200':
+          description: The upstreams.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/ListEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        maxItems: 500
+                        items:
+                          $ref: '#/schemas/Upstream'
+              examples:
+                upstreams:
+                  summary: One that works and one that is down
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      - key: resolver-a
+                        protocol: dot
+                        host: dns.example.net
+                        port: 853
+                        bootstrap: [198.51.100.53]
+                        groups: [default]
+                        state: { status: working, response_ms: 14 }
+                      - key: resolver-b
+                        protocol: plain
+                        host: '2001:db8::53'
+                        port: 53
+                        groups: [default]
+                        state: { status: down, down_since_at: 1798675200000 }
+                    page: { next: '' }
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+    post:
+      operationId: createUpstream
+      tags: [Upstreams]
+      summary: Add an upstream
+      description: |-
+        It is not asked before an upstream group has it. A key that exists already is refused with `validation_failed`.
+        Needs the role `admin`.
+      x-status: planned
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: 'openapi.yaml#/components/parameters/CSRFToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/schemas/UpstreamCreate'
+            examples:
+              dot:
+                summary: DNS over TLS
+                value:
+                  key: resolver-a
+                  protocol: dot
+                  host: dns.example.net
+                  bootstrap: [198.51.100.53]
+      responses:
+        '200':
+          description: The new upstream.
+          headers:
+            ETag:
+              $ref: 'openapi.yaml#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/WriteEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/schemas/Upstream'
+              examples:
+                dot:
+                  summary: The upstream was added
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      key: resolver-a
+                      protocol: dot
+                      host: dns.example.net
+                      port: 853
+                      bootstrap: [198.51.100.53]
+                      groups: []
+                      state: { status: untested }
+                    changeset: cs-50
+                    warnings: []
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '409':
+          $ref: 'openapi.yaml#/components/responses/Conflict'
+        '413':
+          $ref: 'openapi.yaml#/components/responses/TooLarge'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+
+  upstream:
+    parameters:
+      - $ref: '#/parameters/UpstreamPath'
+      - $ref: 'openapi.yaml#/components/parameters/XHost'
+    get:
+      operationId: getUpstream
+      tags: [Upstreams]
+      summary: Read an upstream
+      description: Its settings, and how it is doing for the node that answers. Every role can read it.
+      x-status: planned
+      responses:
+        '200':
+          description: The upstream.
+          headers:
+            ETag:
+              $ref: 'openapi.yaml#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/schemas/Upstream'
+              examples:
+                doh:
+                  summary: DNS over HTTPS
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      key: filtering
+                      protocol: doh
+                      host: family.example.com
+                      port: 443
+                      path: /dns-query
+                      bootstrap: [198.51.100.80]
+                      groups: [family]
+                      state: { status: working, response_ms: 48 }
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+    put:
+      operationId: replaceUpstream
+      tags: [Upstreams]
+      summary: Change or add an upstream
+      description: |-
+        Replaces the settings, and adds the upstream if there is none with this key. What was cached for its groups is
+        forgotten. If DNS stops working soon after the change, minidns undoes it. Needs the role `admin`.
+      x-status: planned
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: 'openapi.yaml#/components/parameters/IfMatch'
+        - $ref: 'openapi.yaml#/components/parameters/CSRFToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/schemas/UpstreamWrite'
+            examples:
+              plain:
+                summary: Plain DNS to a router
+                value: { protocol: plain, host: 192.0.2.1 }
+      responses:
+        '200':
+          description: The upstream as it is now.
+          headers:
+            ETag:
+              $ref: 'openapi.yaml#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/WriteEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/schemas/Upstream'
+              examples:
+                plain:
+                  summary: The upstream was changed
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      key: router
+                      protocol: plain
+                      host: 192.0.2.1
+                      port: 53
+                      groups: [default]
+                      state: { status: untested }
+                    changeset: cs-51
+                    warnings: []
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '409':
+          $ref: 'openapi.yaml#/components/responses/Conflict'
+        '412':
+          $ref: 'openapi.yaml#/components/responses/VersionMismatch'
+        '413':
+          $ref: 'openapi.yaml#/components/responses/TooLarge'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+    delete:
+      operationId: deleteUpstream
+      tags: [Upstreams]
+      summary: Delete an upstream
+      description: |-
+        Refused with `in_use` while an upstream group has it. Take it out of the group first. Needs the role `admin`.
+      x-status: planned
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: 'openapi.yaml#/components/parameters/IfMatch'
+        - $ref: 'openapi.yaml#/components/parameters/CSRFToken'
+      responses:
+        '200':
+          description: The upstream was deleted.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/WriteEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: 'openapi.yaml#/components/schemas/Empty'
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '409':
+          $ref: 'openapi.yaml#/components/responses/Conflict'
+        '412':
+          $ref: 'openapi.yaml#/components/responses/VersionMismatch'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+
+  upstream-groups:
+    parameters:
+      - $ref: 'openapi.yaml#/components/parameters/XHost'
+    get:
+      operationId: listUpstreamGroups
+      tags: [Upstreams]
+      summary: List the upstream groups
+      description: The groups in order of name. Every role can read them.
+      x-status: planned
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/Cursor'
+        - $ref: 'openapi.yaml#/components/parameters/Limit'
+      responses:
+        '200':
+          description: The groups.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/ListEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        maxItems: 500
+                        items:
+                          $ref: '#/schemas/UpstreamGroup'
+              examples:
+                groups:
+                  summary: The default, and a group for filtered DNS
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      - key: default
+                        name: Default
+                        strategy: failover
+                        upstreams: [resolver-a, resolver-b]
+                        is_default: true
+                      - key: family
+                        name: Family filter
+                        strategy: fastest
+                        upstreams: [filtering]
+                        is_default: false
+                    page: { next: '' }
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+    post:
+      operationId: createUpstreamGroup
+      tags: [Upstreams]
+      summary: Add an upstream group
+      description: |-
+        It is not used before a routing rule names it, or the setting `dns.upstream.default` does. A key or a name that
+        another group has is refused with `validation_failed`. Needs the role `admin`.
+      x-status: planned
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: 'openapi.yaml#/components/parameters/CSRFToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/schemas/UpstreamGroupCreate'
+            examples:
+              family:
+                summary: A group for filtered DNS
+                value: { key: family, name: Family filter, strategy: fastest, upstreams: [filtering] }
+      responses:
+        '200':
+          description: The new group.
+          headers:
+            ETag:
+              $ref: 'openapi.yaml#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/WriteEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/schemas/UpstreamGroup'
+              examples:
+                family:
+                  summary: The group was added
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      key: family
+                      name: Family filter
+                      strategy: fastest
+                      upstreams: [filtering]
+                      is_default: false
+                    changeset: cs-52
+                    warnings: []
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '409':
+          $ref: 'openapi.yaml#/components/responses/Conflict'
+        '413':
+          $ref: 'openapi.yaml#/components/responses/TooLarge'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+
+  upstream-group:
+    parameters:
+      - $ref: '#/parameters/UpstreamGroupPath'
+      - $ref: 'openapi.yaml#/components/parameters/XHost'
+    get:
+      operationId: getUpstreamGroup
+      tags: [Upstreams]
+      summary: Read an upstream group
+      description: Every role can read it.
+      x-status: planned
+      responses:
+        '200':
+          description: The group.
+          headers:
+            ETag:
+              $ref: 'openapi.yaml#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/schemas/UpstreamGroup'
+              examples:
+                default:
+                  summary: The default group
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      key: default
+                      name: Default
+                      strategy: failover
+                      upstreams: [resolver-a, resolver-b]
+                      is_default: true
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+    put:
+      operationId: replaceUpstreamGroup
+      tags: [Upstreams]
+      summary: Change or add an upstream group
+      description: |-
+        Replaces the name, the strategy and the upstreams with their order, and adds the group if there is none with
+        this key. What was cached for the group is forgotten. If DNS stops working soon after the change, minidns undoes
+        it. Needs the role `admin`.
+      x-status: planned
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: 'openapi.yaml#/components/parameters/IfMatch'
+        - $ref: 'openapi.yaml#/components/parameters/CSRFToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/schemas/UpstreamGroupWrite'
+            examples:
+              default:
+                summary: Ask the second one only if the first fails
+                value: { name: Default, strategy: failover, upstreams: [resolver-a, resolver-b] }
+      responses:
+        '200':
+          description: The group as it is now.
+          headers:
+            ETag:
+              $ref: 'openapi.yaml#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/WriteEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/schemas/UpstreamGroup'
+              examples:
+                default:
+                  summary: The group was changed
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      key: default
+                      name: Default
+                      strategy: failover
+                      upstreams: [resolver-a, resolver-b]
+                      is_default: true
+                    changeset: cs-53
+                    warnings: []
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '409':
+          $ref: 'openapi.yaml#/components/responses/Conflict'
+        '412':
+          $ref: 'openapi.yaml#/components/responses/VersionMismatch'
+        '413':
+          $ref: 'openapi.yaml#/components/responses/TooLarge'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+    delete:
+      operationId: deleteUpstreamGroup
+      tags: [Upstreams]
+      summary: Delete an upstream group
+      description: |-
+        Its upstreams stay. Refused with `in_use` while a routing rule or the setting `dns.upstream.default` names the
+        group. Needs the role `admin`.
+      x-status: planned
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: 'openapi.yaml#/components/parameters/IfMatch'
+        - $ref: 'openapi.yaml#/components/parameters/CSRFToken'
+      responses:
+        '200':
+          description: The group was deleted.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/WriteEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: 'openapi.yaml#/components/schemas/Empty'
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '409':
+          $ref: 'openapi.yaml#/components/responses/Conflict'
+        '412':
+          $ref: 'openapi.yaml#/components/responses/VersionMismatch'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+
+  upstream-test:
+    parameters:
+      - $ref: 'openapi.yaml#/components/parameters/XHost'
+    post:
+      operationId: testUpstream
+      tags: [Upstreams]
+      summary: Try an upstream
+      description: |-
+        Sends one query to an upstream that does not have to be saved, and returns what it answered and how fast. An
+        upstream that does not answer is a result and not an error. It changes nothing.
+
+        The query is sent by the node that answers this request, and another node may not reach the same upstream. Needs
+        the role `admin`, because it makes minidns connect to any address.
+      x-status: planned
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/schemas/UpstreamWrite'
+            examples:
+              dot:
+                summary: DNS over TLS
+                value: { protocol: dot, host: dns.example.net, bootstrap: [198.51.100.53] }
+      responses:
+        '200':
+          description: What came of it.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/schemas/UpstreamTestResult'
+              examples:
+                answered:
+                  summary: It answered
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      is_answering: true
+                      response_ms: 14
+                      name: example.com
+                      type: A
+                      rcode: NOERROR
+                      values: [198.51.100.7]
+                silent:
+                  summary: It did not answer
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      is_answering: false
+                      name: example.com
+                      type: A
+                      problem: 198.51.100.53 did not answer within 2 seconds.
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '413':
+          $ref: 'openapi.yaml#/components/responses/TooLarge'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+
+  routing-rules:
+    parameters:
+      - $ref: 'openapi.yaml#/components/parameters/XHost'
+    get:
+      operationId: listRoutingRules
+      tags: [Routing]
+      summary: List the routing rules
+      description: |-
+        The rules in the order in which they are considered: the most specific domain first, and for the same domain
+        those for a client group before the one for everyone. Nobody chooses the order. Queries that no rule matches go
+        to the group that the setting `dns.upstream.default` names. Every role can read them.
+      x-status: planned
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/Cursor'
+        - $ref: 'openapi.yaml#/components/parameters/Limit'
+      responses:
+        '200':
+          description: The rules.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/ListEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        maxItems: 500
+                        items:
+                          $ref: '#/schemas/RoutingRule'
+              examples:
+                rules:
+                  summary: A work domain, and filtered DNS for the children
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      - id: r-corp
+                        domain: corp.example.com
+                        upstream_group: office
+                        upstream_group_name: Office VPN
+                        overrides:
+                          - { id: r-kids, client_group: kids, upstream_group: family }
+                      - id: r-kids
+                        client_group: kids
+                        client_group_name: Kids
+                        upstream_group: family
+                        upstream_group_name: Family filter
+                        overrides: []
+                    page: { next: '' }
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+    post:
+      operationId: createRoutingRule
+      tags: [Routing]
+      summary: Add a routing rule
+      description: |-
+        A rule for the same domain and client group as another is refused with `validation_failed`. A rule for a name
+        that is otherwise answered locally, such as `home.arpa` or a reverse zone of private addresses, makes minidns
+        forward it. If DNS stops working soon after the change, minidns undoes it. Needs the role `admin`.
+      x-status: planned
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: 'openapi.yaml#/components/parameters/CSRFToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/schemas/RoutingRuleWrite'
+            examples:
+              corp:
+                summary: A work domain goes to the resolver of the office
+                value: { domain: corp.example.com, upstream_group: office }
+              kids:
+                summary: Filtered DNS for the children
+                value: { client_group: kids, upstream_group: family }
+      responses:
+        '200':
+          description: The new rule.
+          headers:
+            ETag:
+              $ref: 'openapi.yaml#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/WriteEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/schemas/RoutingRule'
+              examples:
+                corp:
+                  summary: The rule was added
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      id: r-corp
+                      domain: corp.example.com
+                      upstream_group: office
+                      upstream_group_name: Office VPN
+                      overrides: []
+                    changeset: cs-54
+                    warnings: []
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '409':
+          $ref: 'openapi.yaml#/components/responses/Conflict'
+        '413':
+          $ref: 'openapi.yaml#/components/responses/TooLarge'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+
+  routing-rule:
+    parameters:
+      - $ref: '#/parameters/RoutingRulePath'
+      - $ref: 'openapi.yaml#/components/parameters/XHost'
+    get:
+      operationId: getRoutingRule
+      tags: [Routing]
+      summary: Read a routing rule
+      description: Every role can read it.
+      x-status: planned
+      responses:
+        '200':
+          description: The rule.
+          headers:
+            ETag:
+              $ref: 'openapi.yaml#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/schemas/RoutingRule'
+              examples:
+                kids:
+                  summary: Filtered DNS for the children
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      id: r-kids
+                      client_group: kids
+                      client_group_name: Kids
+                      upstream_group: family
+                      upstream_group_name: Family filter
+                      overrides: []
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+    put:
+      operationId: replaceRoutingRule
+      tags: [Routing]
+      summary: Change a routing rule
+      description: |-
+        Replaces the rule. The ID stands for the domain and the client group, so if either changes, the answer has a new
+        ID and the old one is gone. If DNS stops working soon after the change, minidns undoes it. Needs the role
+        `admin`.
+      x-status: planned
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: 'openapi.yaml#/components/parameters/IfMatch'
+        - $ref: 'openapi.yaml#/components/parameters/CSRFToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/schemas/RoutingRuleWrite'
+            examples:
+              corp:
+                summary: Another upstream group for the work domain
+                value: { domain: corp.example.com, upstream_group: default }
+      responses:
+        '200':
+          description: The rule as it is now.
+          headers:
+            ETag:
+              $ref: 'openapi.yaml#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/WriteEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/schemas/RoutingRule'
+              examples:
+                corp:
+                  summary: The rule was changed
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      id: r-corp
+                      domain: corp.example.com
+                      upstream_group: default
+                      upstream_group_name: Default
+                      overrides: []
+                    changeset: cs-55
+                    warnings: []
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '409':
+          $ref: 'openapi.yaml#/components/responses/Conflict'
+        '412':
+          $ref: 'openapi.yaml#/components/responses/VersionMismatch'
+        '413':
+          $ref: 'openapi.yaml#/components/responses/TooLarge'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+    delete:
+      operationId: deleteRoutingRule
+      tags: [Routing]
+      summary: Delete a routing rule
+      description: |-
+        Its queries go where the next rule that matches sends them, or to the default group. Needs the role `admin`.
+      x-status: planned
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: 'openapi.yaml#/components/parameters/IfMatch'
+        - $ref: 'openapi.yaml#/components/parameters/CSRFToken'
+      responses:
+        '200':
+          description: The rule was deleted.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/WriteEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: 'openapi.yaml#/components/schemas/Empty'
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '409':
+          $ref: 'openapi.yaml#/components/responses/Conflict'
+        '412':
+          $ref: 'openapi.yaml#/components/responses/VersionMismatch'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+
+parameters:
+  UpstreamPath:
+    name: key
+    in: path
+    required: true
+    description: The key of the upstream.
+    schema:
+      $ref: '#/schemas/UpstreamKey'
+  UpstreamGroupPath:
+    name: key
+    in: path
+    required: true
+    description: The key of the upstream group.
+    schema:
+      $ref: '#/schemas/UpstreamGroupKey'
+  RoutingRulePath:
+    name: id
+    in: path
+    required: true
+    description: The ID of the rule, from the list.
+    schema:
+      $ref: '#/schemas/RoutingRuleID'
+
+schemas:
+  UpstreamKey:
+    type: string
+    description: The key of an upstream. It is chosen once and never changes.
+    minLength: 1
+    maxLength: 64
+    pattern: '^[a-z0-9]([a-z0-9-]*[a-z0-9])?$'
+    examples: [resolver-a]
+
+  UpstreamGroupKey:
+    type: string
+    description: The key of an upstream group. It is chosen once and never changes.
+    minLength: 1
+    maxLength: 64
+    pattern: '^[a-z0-9]([a-z0-9-]*[a-z0-9])?$'
+    examples: [default]
+
+  UpstreamWrite:
+    type: object
+    description: How to reach a resolver.
+    required: [protocol, host]
+    properties:
+      protocol:
+        type: string
+        description: |-
+          `plain` is DNS over UDP, and over TCP if an answer does not fit. `dot` is DNS over TLS, and `doh` is DNS over
+          HTTPS.
+        enum: [plain, dot, doh]
+      host:
+        type: string
+        description: An address or a host name. A host name needs `bootstrap`.
+        minLength: 1
+        maxLength: 253
+        examples: [dns.example.net, 198.51.100.53]
+      port:
+        type: integer
+        description: Without it, 53 for `plain`, 853 for `dot` and 443 for `doh`. The answers of the API always have it.
+        minimum: 1
+        maximum: 65535
+      path:
+        type: string
+        description: |-
+          The path of the web address, for `doh` only. Without it, `/dns-query`. It may identify a customer, so only
+          those who may change upstreams get it back.
+        minLength: 1
+        maxLength: 1024
+        pattern: '^/'
+        examples: [/dns-query]
+      server_name:
+        type: string
+        description: The name that the certificate must have, for `dot` and `doh`. Without it, `host`.
+        minLength: 1
+        maxLength: 253
+      root_ca_pem:
+        type: string
+        description: |-
+          Certificates in PEM form that are trusted instead of those of the system, for `dot` and `doh`. For a resolver
+          with a certificate authority of its own.
+        maxLength: 32768
+      bootstrap:
+        type: array
+        description: |-
+          Where the host name is found, because minidns cannot ask itself for it. Needed if `host` is a name.
+        maxItems: 8
+        items:
+          $ref: 'openapi.yaml#/components/schemas/IPAddress'
+
+  UpstreamCreate:
+    description: A new upstream.
+    allOf:
+      - $ref: '#/schemas/UpstreamWrite'
+      - type: object
+        required: [key]
+        properties:
+          key:
+            $ref: '#/schemas/UpstreamKey'
+
+  Upstream:
+    description: A resolver that minidns can ask.
+    allOf:
+      - $ref: '#/schemas/UpstreamWrite'
+      - type: object
+        required: [key, groups, state]
+        properties:
+          key:
+            $ref: '#/schemas/UpstreamKey'
+          groups:
+            type: array
+            description: The keys of the upstream groups that have it.
+            maxItems: 100
+            items:
+              $ref: '#/schemas/UpstreamGroupKey'
+          state:
+            $ref: '#/schemas/UpstreamState'
+
+  UpstreamState:
+    type: object
+    description: |-
+      How an upstream is doing for the node that answers. It is kept in memory, and starts anew when the node does.
+
+      PROPOSED: RFC 0010 says that an upstream has a state, but not what the API shows of it.
+    required: [status]
+    properties:
+      status:
+        type: string
+        description: |-
+          `untested` if the node has not asked it yet, `working` if it answers, and `down` after repeated failures. One
+          that is down is tried again from time to time.
+        enum: [untested, working, down]
+      response_ms:
+        type: integer
+        description: How long it took to answer lately, in milliseconds. Only if it is working.
+        minimum: 0
+        maximum: 60000
+      down_since_at:
+        $ref: 'openapi.yaml#/components/schemas/Time'
+        description: Since when it has not answered. Only if it is down.
+
+  UpstreamTestResult:
+    type: object
+    description: |-
+      What came of trying an upstream.
+
+      PROPOSED: RFC 0008 only says that it is what the upstream answered and how fast.
+    required: [is_answering, name, type]
+    properties:
+      is_answering:
+        type: boolean
+        description: Whether a DNS answer came back, whatever it said.
+      response_ms:
+        type: integer
+        description: How long the answer took, in milliseconds, with the time to connect. Left out if there was none.
+        minimum: 0
+        maximum: 60000
+      name:
+        $ref: 'openapi.yaml#/components/schemas/DomainName'
+        description: The name that was asked for. The server chooses it.
+      type:
+        $ref: 'openapi.yaml#/components/schemas/RecordType'
+        description: The type that was asked for.
+      rcode:
+        type: string
+        description: The DNS response code. Left out if there was no answer.
+        maxLength: 16
+        examples: [NOERROR, REFUSED]
+      values:
+        type: array
+        description: The values in the answer. Left out if there was no answer.
+        maxItems: 64
+        items:
+          type: string
+          maxLength: 4096
+      problem:
+        type: string
+        description: For people. Why there was no answer, such as a certificate that is not valid.
+        maxLength: 1000
+
+  UpstreamGroupWrite:
+    type: object
+    description: What can be changed about an upstream group.
+    required: [name, upstreams]
+    properties:
+      name:
+        type: string
+        description: What people see. No other group may have the same name.
+        minLength: 1
+        maxLength: 100
+        examples: [Family filter]
+      strategy:
+        $ref: '#/schemas/UpstreamGroupStrategy'
+        default: fastest
+      upstreams:
+        type: array
+        description: The keys of its upstreams, in the order that `failover` follows. Each can be there once.
+        minItems: 1
+        maxItems: 32
+        items:
+          $ref: '#/schemas/UpstreamKey'
+
+  UpstreamGroupStrategy:
+    type: string
+    description: |-
+      How a group chooses between its upstreams.
+
+      - `fastest` prefers the one that answered fastest lately, and tries the others now and then.
+      - `failover` asks the first one that is working.
+      - `race` asks two at once and uses the first answer.
+      - `rotate` spreads the queries evenly.
+    enum: [fastest, failover, race, rotate]
+
+  UpstreamGroupCreate:
+    description: A new upstream group.
+    allOf:
+      - $ref: '#/schemas/UpstreamGroupWrite'
+      - type: object
+        required: [key]
+        properties:
+          key:
+            $ref: '#/schemas/UpstreamGroupKey'
+
+  UpstreamGroup:
+    description: Upstreams that are used together.
+    allOf:
+      - $ref: '#/schemas/UpstreamGroupWrite'
+      - type: object
+        required: [key, strategy, is_default]
+        properties:
+          key:
+            $ref: '#/schemas/UpstreamGroupKey'
+          is_default:
+            type: boolean
+            description: |-
+              Whether queries that no routing rule matches go here. The setting `dns.upstream.default` says so.
+
+  RoutingRuleID:
+    type: string
+    description: |-
+      The server makes it from the domain and the client group. Do not take it apart.
+
+      PROPOSED: RFC 0008 lists no path for one rule, and its natural key has two parts that can each be empty.
+    minLength: 1
+    maxLength: 512
+    pattern: '^[A-Za-z0-9_.-]+$'
+    examples: [r-corp]
+
+  RoutingRuleWrite:
+    type: object
+    description: Which queries go to which upstream group. It needs a domain, a client group or both.
+    required: [upstream_group]
+    properties:
+      domain:
+        $ref: 'openapi.yaml#/components/schemas/DomainName'
+        description: |-
+          The domain, with every name below it. It cannot be a wildcard. Without it, the rule is about every name.
+      client_group:
+        $ref: 'openapi.yaml#/components/schemas/ClientGroupKey'
+        description: The client group whose queries it is about. Without it, the rule is for everyone.
+      upstream_group:
+        $ref: '#/schemas/UpstreamGroupKey'
+        description: Where the queries go.
+
+  RoutingRule:
+    description: Sends some queries to an upstream group.
+    allOf:
+      - $ref: '#/schemas/RoutingRuleWrite'
+      - type: object
+        required: [id, upstream_group_name, overrides]
+        properties:
+          id:
+            $ref: '#/schemas/RoutingRuleID'
+          client_group_name:
+            type: string
+            description: The name of the client group, if the rule has one.
+            maxLength: 100
+          upstream_group_name:
+            type: string
+            description: The name of the upstream group.
+            maxLength: 100
+          overrides:
+            type: array
+            description: |-
+              The rules for a client group that would apply to some of these queries if this one, for everyone, did not
+              have a more specific domain. They send the queries to another upstream group.
+            maxItems: 100
+            items:
+              $ref: '#/schemas/RoutingRuleOverride'
+
+  RoutingRuleOverride:
+    type: object
+    description: |-
+      A rule that loses to another for some queries.
+
+      PROPOSED: the page of the rules warns about these, and no RFC mentions them.
+    required: [id, client_group, upstream_group]
+    properties:
+      id:
+        $ref: '#/schemas/RoutingRuleID'
+        description: The ID of the rule that loses.
+      client_group:
+        $ref: 'openapi.yaml#/components/schemas/ClientGroupKey'
+        description: Its client group.
+      upstream_group:
+        $ref: '#/schemas/UpstreamGroupKey'
+        description: Where it would send the queries.

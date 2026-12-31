@@ -1,0 +1,1169 @@
+# Blocklists, and the names that are allowed and blocked by hand. See CONVENTIONS.md.
+paths:
+  blocklists:
+    get:
+      operationId: listBlocklists
+      tags: [Blocking]
+      x-status: planned
+      summary: List the blocklists and allowlists
+      description: |-
+        Every subscribed list, with its settings and the state of its copy on the node that answers. Read it again every
+        few seconds to follow a download.
+
+        Every role may read it.
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/XHost'
+        - $ref: 'openapi.yaml#/components/parameters/Cursor'
+        - $ref: 'openapi.yaml#/components/parameters/Limit'
+      responses:
+        '200':
+          description: The lists.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/ListEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        maxItems: 500
+                        items:
+                          $ref: '#/schemas/Blocklist'
+              examples:
+                lists:
+                  summary: One list in use, and one whose new version was refused
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      - id: 5b1f0c6d2e8a49b7903c4d5e6f708192
+                        name: Ads
+                        address: https://lists.example.com/ads.txt
+                        kind: block
+                        applies_to: { kind: everyone }
+                        refresh_interval: 86400
+                        is_enabled: true
+                        status: ready
+                        downloaded_at: 1798664400000
+                        checked_at: 1798664400000
+                        next_attempt_at: 1798750800000
+                        failures: 0
+                        counts:
+                          names: 182350
+                          duplicates: 310
+                          skipped: { unsupported: 12, wrong_kind: 0, invalid: 3, too_long: 0 }
+                        shared_names: 21460
+                        blocked_queries: 5480
+                      - id: c0a8d3e4f5061728394a5b6c7d8e9f10
+                        name: TV telemetry
+                        address: https://lists.example.org/tv.txt
+                        kind: block
+                        applies_to:
+                          kind: groups
+                          groups:
+                            - { kind: group, group: tvs, name: TVs }
+                        refresh_interval: 86400
+                        is_enabled: true
+                        status: failed
+                        downloaded_at: 1797897600000
+                        checked_at: 1797897600000
+                        next_attempt_at: 1798678800000
+                        failures: 9
+                        last_error:
+                          code: shrunk
+                          message: The new version has 312 names instead of 4120, so it was not used.
+                          refused_names: 312
+                        counts:
+                          names: 4120
+                          duplicates: 0
+                          skipped: { unsupported: 0, wrong_kind: 0, invalid: 0, too_long: 0 }
+                    page: { next: '' }
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+    post:
+      operationId: createBlocklist
+      tags: [Blocking]
+      x-status: planned
+      summary: Subscribe to a list
+      description: |-
+        Adds a list and starts to download it. The answer does not wait for the download: read the list again to see how
+        it goes. Until its first copy is there, the list blocks nothing.
+
+        An address or a name that another list has already is `validation_failed`, and so is a client group that does
+        not exist. It needs the role editor.
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/XHost'
+        - $ref: 'openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: 'openapi.yaml#/components/parameters/CSRFToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/schemas/BlocklistWrite'
+            examples:
+              everyone:
+                summary: A list for everyone
+                value:
+                  name: Ads
+                  address: https://lists.example.com/ads.txt
+                  kind: block
+                  applies_to: { kind: everyone }
+              except:
+                summary: A list for everyone but some client groups
+                value:
+                  name: Social media
+                  address: https://lists.example.net/social.txt
+                  kind: block
+                  applies_to:
+                    kind: everyone
+                    except:
+                      - { kind: group, group: parents }
+                  refresh_interval: 86400
+                  is_enabled: true
+      responses:
+        '200':
+          description: The new list.
+          headers:
+            ETag:
+              $ref: 'openapi.yaml#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/WriteEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/schemas/Blocklist'
+              examples:
+                created:
+                  summary: Added, and not downloaded yet
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      id: 5b1f0c6d2e8a49b7903c4d5e6f708192
+                      name: Ads
+                      address: https://lists.example.com/ads.txt
+                      kind: block
+                      applies_to: { kind: everyone }
+                      refresh_interval: 86400
+                      is_enabled: true
+                      status: waiting
+                      failures: 0
+                    changeset: cs-42
+                    warnings: []
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '409':
+          $ref: 'openapi.yaml#/components/responses/Conflict'
+        '413':
+          $ref: 'openapi.yaml#/components/responses/TooLarge'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+  blocklist:
+    parameters:
+      - $ref: '#/parameters/BlocklistID'
+    get:
+      operationId: getBlocklist
+      tags: [Blocking]
+      x-status: planned
+      summary: Read a list
+      description: |-
+        One list, with its settings and the state of its copy on the node that answers. The `ETag` stands for the
+        settings only, so it does not change with a download. Every role may read it.
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/XHost'
+      responses:
+        '200':
+          description: The list.
+          headers:
+            ETag:
+              $ref: 'openapi.yaml#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/schemas/Blocklist'
+              examples:
+                downloading:
+                  summary: A list during its first download
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      id: 5b1f0c6d2e8a49b7903c4d5e6f708192
+                      name: Ads
+                      address: https://lists.example.com/ads.txt
+                      kind: block
+                      applies_to: { kind: everyone }
+                      refresh_interval: 86400
+                      is_enabled: true
+                      status: downloading
+                      progress: { step: downloading, bytes: 1258291, lines: 28000 }
+                      failures: 0
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+    put:
+      operationId: replaceBlocklist
+      tags: [Blocking]
+      x-status: planned
+      summary: Change a list
+      description: |-
+        Replaces all settings of the list. A setting that is left out goes back to its default.
+
+        The ID comes from the address, so **a list with a new address has a new ID**, which the answer gives. It is
+        downloaded at once, and the old ID is `not_found` from then on.
+
+        The groups of a list that is only for some cannot be empty, because that must never come to mean everyone. Apply
+        it to everyone, turn it off or delete it instead. It needs the role editor.
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/XHost'
+        - $ref: 'openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: 'openapi.yaml#/components/parameters/CSRFToken'
+        - $ref: 'openapi.yaml#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/schemas/BlocklistWrite'
+            examples:
+              off:
+                summary: Turn a list off
+                value:
+                  name: Ads
+                  address: https://lists.example.com/ads.txt
+                  kind: block
+                  applies_to: { kind: everyone }
+                  refresh_interval: 86400
+                  is_enabled: false
+      responses:
+        '200':
+          description: The list as it is now.
+          headers:
+            ETag:
+              $ref: 'openapi.yaml#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/WriteEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/schemas/Blocklist'
+              examples:
+                off:
+                  summary: Turned off
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      id: 5b1f0c6d2e8a49b7903c4d5e6f708192
+                      name: Ads
+                      address: https://lists.example.com/ads.txt
+                      kind: block
+                      applies_to: { kind: everyone }
+                      refresh_interval: 86400
+                      is_enabled: false
+                      status: ready
+                      downloaded_at: 1798664400000
+                      checked_at: 1798664400000
+                      failures: 0
+                      counts:
+                        names: 182350
+                        duplicates: 310
+                        skipped: { unsupported: 12, wrong_kind: 0, invalid: 3, too_long: 0 }
+                    changeset: cs-44
+                    warnings: []
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '409':
+          $ref: 'openapi.yaml#/components/responses/Conflict'
+        '412':
+          $ref: 'openapi.yaml#/components/responses/VersionMismatch'
+        '413':
+          $ref: 'openapi.yaml#/components/responses/TooLarge'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+    delete:
+      operationId: deleteBlocklist
+      tags: [Blocking]
+      x-status: planned
+      summary: Remove a list
+      description: |-
+        Removes the subscription. The names that only this list had are no longer blocked, or no longer allowed, once
+        each node has compiled its lists again. It needs the role editor.
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/XHost'
+        - $ref: 'openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: 'openapi.yaml#/components/parameters/CSRFToken'
+        - $ref: 'openapi.yaml#/components/parameters/IfMatch'
+      responses:
+        '200':
+          description: The list is removed.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/WriteEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: 'openapi.yaml#/components/schemas/Empty'
+              examples:
+                deleted:
+                  summary: Removed
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data: {}
+                    changeset: cs-45
+                    warnings: []
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '409':
+          $ref: 'openapi.yaml#/components/responses/Conflict'
+        '412':
+          $ref: 'openapi.yaml#/components/responses/VersionMismatch'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+  refreshBlocklist:
+    parameters:
+      - $ref: '#/parameters/BlocklistID'
+    post:
+      operationId: refreshBlocklist
+      tags: [Blocking]
+      x-status: planned
+      summary: Download a list now
+      description: |-
+        Asks the host of the list for a new version now, and does not wait for it. The copy in use stays until a new one
+        is ready, and also if the download fails.
+
+        A version that is much smaller than the one before is refused, with `last_error.code` as `shrunk`. Send
+        `accept_shrink` to use it anyway.
+
+        The primary downloads for the whole cluster. This changes no configuration, so there is no changeset. It needs
+        the role editor.
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/XHost'
+        - $ref: 'openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: 'openapi.yaml#/components/parameters/CSRFToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/schemas/BlocklistRefresh'
+            examples:
+              refresh:
+                summary: Look for a new version
+                value: {}
+              accept:
+                summary: Use the version that was refused
+                value:
+                  accept_shrink: true
+      responses:
+        '200':
+          description: The list, with the download as it is now.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/schemas/Blocklist'
+              examples:
+                started:
+                  summary: The download has started
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      id: 5b1f0c6d2e8a49b7903c4d5e6f708192
+                      name: Ads
+                      address: https://lists.example.com/ads.txt
+                      kind: block
+                      applies_to: { kind: everyone }
+                      refresh_interval: 86400
+                      is_enabled: true
+                      status: downloading
+                      progress: { step: checking, bytes: 0, lines: 0 }
+                      downloaded_at: 1798664400000
+                      checked_at: 1798664400000
+                      failures: 0
+                      counts:
+                        names: 182350
+                        duplicates: 310
+                        skipped: { unsupported: 12, wrong_kind: 0, invalid: 3, too_long: 0 }
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '409':
+          $ref: 'openapi.yaml#/components/responses/Conflict'
+        '413':
+          $ref: 'openapi.yaml#/components/responses/TooLarge'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+  suggestedBlocklists:
+    get:
+      operationId: listSuggestedBlocklists
+      tags: [Blocking]
+      x-status: planned
+      summary: List the suggested blocklists
+      description: |-
+        Lists that minidns knows of, to choose from instead of finding an address. They come with the program, so
+        nothing is fetched. To use one, send its fields to `POST /dns/blocklists`.
+
+        It is always short and has one page. Every role may read it.
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/XHost'
+      responses:
+        '200':
+          description: The suggestions.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/ListEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        maxItems: 100
+                        items:
+                          $ref: '#/schemas/BlocklistSuggestion'
+              examples:
+                suggestions:
+                  summary: One suggestion
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      - name: Ads
+                        address: https://lists.example.com/ads.txt
+                        kind: block
+                        description: Advertising and tracking. A good first list.
+                    page: { next: '' }
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+  filters:
+    get:
+      operationId: listFilters
+      tags: [Blocking]
+      x-status: planned
+      summary: List the names allowed and blocked by hand
+      description: |-
+        The names that people allowed or blocked themselves. They come before every subscribed list. The newest is
+        first.
+
+        Every role may read it.
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/XHost'
+        - name: kind
+          in: query
+          description: Only the names that are allowed, or only those that are blocked.
+          schema:
+            $ref: '#/schemas/FilterKind'
+        - $ref: 'openapi.yaml#/components/parameters/Cursor'
+        - $ref: 'openapi.yaml#/components/parameters/Limit'
+      responses:
+        '200':
+          description: The names.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/ListEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        maxItems: 500
+                        items:
+                          $ref: '#/schemas/Filter'
+              examples:
+                filters:
+                  summary: A name for everyone, and one for a client group
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      - id: Z2FtZXMuZXhhbXBsZS5jb20vMS9raWRz
+                        name: games.example.com
+                        kind: block
+                        has_subdomains: true
+                        client: { kind: group, group: kids, name: Kids }
+                        added_at: 1798588800000
+                        added_by: alex
+                        queries: 260
+                      - id: c2hvcC5leGFtcGxlLmNvbS8wLw
+                        name: shop.example.com
+                        kind: allow
+                        has_subdomains: false
+                        added_at: 1797465600000
+                        added_by: alex
+                        queries: 38
+                    page: { next: '' }
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+    post:
+      operationId: createFilter
+      tags: [Blocking]
+      x-status: planned
+      summary: Allow or block a name
+      description: |-
+        Allows or blocks a name for everyone, or for one client group. Where several fit a query, one for a client group
+        comes before one for everyone, then the more exact name wins, and then allowing wins.
+
+        A device may remember the old answer for a short time. If there is an entry for the same name, subdomains and
+        clients already, it is `validation_failed`. It needs the role editor.
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/XHost'
+        - $ref: 'openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: 'openapi.yaml#/components/parameters/CSRFToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/schemas/FilterWrite'
+            examples:
+              allow:
+                summary: Allow a name for everyone
+                value:
+                  name: shop.example.com
+                  kind: allow
+              block:
+                summary: Block a name and all below it for a group
+                value:
+                  name: games.example.com
+                  kind: block
+                  has_subdomains: true
+                  client: { kind: group, group: kids }
+      responses:
+        '200':
+          description: The new entry.
+          headers:
+            ETag:
+              $ref: 'openapi.yaml#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/WriteEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/schemas/Filter'
+              examples:
+                created:
+                  summary: The name is allowed
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      id: c2hvcC5leGFtcGxlLmNvbS8wLw
+                      name: shop.example.com
+                      kind: allow
+                      has_subdomains: false
+                      added_at: 1798675200000
+                      added_by: alex
+                    changeset: cs-46
+                    warnings: []
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '409':
+          $ref: 'openapi.yaml#/components/responses/Conflict'
+        '413':
+          $ref: 'openapi.yaml#/components/responses/TooLarge'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+  filter:
+    parameters:
+      - $ref: '#/parameters/FilterID'
+    get:
+      operationId: getFilter
+      tags: [Blocking]
+      x-status: planned
+      summary: Read a name allowed or blocked by hand
+      description: One entry, with the `ETag` that a change of it needs. Every role may read it.
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/XHost'
+      responses:
+        '200':
+          description: The entry.
+          headers:
+            ETag:
+              $ref: 'openapi.yaml#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/schemas/Filter'
+              examples:
+                filter:
+                  summary: A name that is allowed for everyone
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      id: c2hvcC5leGFtcGxlLmNvbS8wLw
+                      name: shop.example.com
+                      kind: allow
+                      has_subdomains: false
+                      added_at: 1797465600000
+                      added_by: alex
+                      queries: 38
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+    put:
+      operationId: replaceFilter
+      tags: [Blocking]
+      x-status: planned
+      summary: Change a name allowed or blocked by hand
+      description: |-
+        Replaces the entry. The ID comes from the name, the subdomains and the clients, so **a change of one of them
+        gives the entry a new ID**, which is in the answer. It needs the role editor.
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/XHost'
+        - $ref: 'openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: 'openapi.yaml#/components/parameters/CSRFToken'
+        - $ref: 'openapi.yaml#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/schemas/FilterWrite'
+            examples:
+              subdomains:
+                summary: Allow all names below it too
+                value:
+                  name: shop.example.com
+                  kind: allow
+                  has_subdomains: true
+      responses:
+        '200':
+          description: The entry as it is now.
+          headers:
+            ETag:
+              $ref: 'openapi.yaml#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/WriteEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/schemas/Filter'
+              examples:
+                replaced:
+                  summary: Changed, with a new ID
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      id: c2hvcC5leGFtcGxlLmNvbS8xLw
+                      name: shop.example.com
+                      kind: allow
+                      has_subdomains: true
+                      added_at: 1798675200000
+                      added_by: alex
+                    changeset: cs-47
+                    warnings: []
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '409':
+          $ref: 'openapi.yaml#/components/responses/Conflict'
+        '412':
+          $ref: 'openapi.yaml#/components/responses/VersionMismatch'
+        '413':
+          $ref: 'openapi.yaml#/components/responses/TooLarge'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+    delete:
+      operationId: deleteFilter
+      tags: [Blocking]
+      x-status: planned
+      summary: Remove a name allowed or blocked by hand
+      description: The subscribed lists decide about the name again. It needs the role editor.
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/XHost'
+        - $ref: 'openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: 'openapi.yaml#/components/parameters/CSRFToken'
+        - $ref: 'openapi.yaml#/components/parameters/IfMatch'
+      responses:
+        '200':
+          description: The entry is removed.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/WriteEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: 'openapi.yaml#/components/schemas/Empty'
+              examples:
+                deleted:
+                  summary: Removed
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data: {}
+                    changeset: cs-48
+                    warnings: []
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '409':
+          $ref: 'openapi.yaml#/components/responses/Conflict'
+        '412':
+          $ref: 'openapi.yaml#/components/responses/VersionMismatch'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+parameters:
+  BlocklistID:
+    name: id
+    in: path
+    required: true
+    description: The ID of the list.
+    schema:
+      $ref: '#/schemas/BlocklistID'
+  FilterID:
+    name: id
+    in: path
+    required: true
+    description: The ID of the entry.
+    schema:
+      $ref: '#/schemas/FilterID'
+schemas:
+  BlocklistID:
+    type: string
+    description: |-
+      The ID of a list, which the server works out from its address. Unlike the address it holds no secret, so it can be
+      logged.
+    minLength: 32
+    maxLength: 32
+    pattern: '^[0-9a-f]{32}$'
+    examples: [5b1f0c6d2e8a49b7903c4d5e6f708192]
+  BlocklistName:
+    type: string
+    description: The name of the list, for people. No two lists have the same one.
+    minLength: 1
+    maxLength: 100
+    examples: [Ads]
+  BlocklistAddress:
+    type: string
+    format: uri
+    description: |-
+      Where the list is downloaded from, with `https://` or `http://`. It may hold a token, so it is never logged and
+      never part of an error. Only those who may change a list see it.
+    minLength: 8
+    maxLength: 2048
+    pattern: '^https?://[^\s/]+'
+    examples: [https://lists.example.com/ads.txt]
+  BlocklistKind:
+    type: string
+    description: |-
+      What the list does with its names.
+
+      - `block`: they are blocked
+      - `allow`: they are answered even when a list of kind `block` has them
+    enum: [block, allow]
+  BlocklistRefreshInterval:
+    $ref: 'openapi.yaml#/components/schemas/Seconds'
+    description: |-
+      How often a new version is looked for. 0 means only on request, and any other value is at least 3600. PROPOSED:
+      RFC 0011 gives the default of a day but no bounds, and the web UI offers daily or never.
+    default: 86400
+  BlocklistWrite:
+    type: object
+    description: The settings of a subscription.
+    required: [name, address, kind, applies_to]
+    properties:
+      name:
+        $ref: '#/schemas/BlocklistName'
+      address:
+        $ref: '#/schemas/BlocklistAddress'
+      kind:
+        $ref: '#/schemas/BlocklistKind'
+      applies_to:
+        $ref: '#/schemas/BlocklistScope'
+      refresh_interval:
+        $ref: '#/schemas/BlocklistRefreshInterval'
+      is_enabled:
+        type: boolean
+        default: true
+        description: Whether the list is in use. One that is off keeps its settings.
+  Blocklist:
+    type: object
+    description: A subscribed list, with its settings and the state of its copy on the node that answers.
+    required: [id, name, kind, applies_to, refresh_interval, is_enabled, status, failures]
+    properties:
+      id:
+        $ref: '#/schemas/BlocklistID'
+      name:
+        $ref: '#/schemas/BlocklistName'
+      address:
+        $ref: '#/schemas/BlocklistAddress'
+        description: |-
+          Where the list is downloaded from. It may hold a token, so it is never logged, and it is left out for a
+          viewer.
+      kind:
+        $ref: '#/schemas/BlocklistKind'
+      applies_to:
+        $ref: '#/schemas/BlocklistScope'
+      refresh_interval:
+        $ref: '#/schemas/BlocklistRefreshInterval'
+      is_enabled:
+        type: boolean
+        description: Whether the list is in use.
+      status:
+        type: string
+        description: |-
+          The state of the last download.
+
+          - `waiting`: it has not started yet
+          - `downloading`: it is going on, and `progress` says how far it is
+          - `ready`: it worked, and the copy is in use if the list is enabled
+          - `failed`: it did not, and `last_error` says why. An older copy stays in use
+        enum: [waiting, downloading, ready, failed]
+      progress:
+        $ref: '#/schemas/BlocklistProgress'
+        description: How far the download is. Only while `status` is `downloading`.
+      downloaded_at:
+        $ref: 'openapi.yaml#/components/schemas/Time'
+        description: When the copy in use was downloaded. Left out until there is one.
+      checked_at:
+        $ref: 'openapi.yaml#/components/schemas/Time'
+        description: When the host of the list last said that the copy is still current. Left out until there is one.
+      next_attempt_at:
+        $ref: 'openapi.yaml#/components/schemas/Time'
+        description: When a new version is looked for next. Left out if none is planned.
+      failures:
+        type: integer
+        description: How many downloads in a row have failed. The wait for the next one grows with it.
+        minimum: 0
+        maximum: 1000000
+      last_error:
+        $ref: '#/schemas/BlocklistError'
+        description: Why the last download failed. Left out if it worked.
+      counts:
+        $ref: '#/schemas/BlocklistCounts'
+        description: What the copy in use holds. Left out until there is one.
+      shared_names:
+        type: integer
+        description: |-
+          How many of its names are on another list too. Left out if it has not been counted. PROPOSED: the web UI shows
+          it, and no RFC asks for it.
+        minimum: 0
+        maximum: 1000000000
+      blocked_queries:
+        type: integer
+        description: |-
+          How many queries it blocked in the last 24 hours, on the node that answers. Left out if it is not counted.
+          PROPOSED: the web UI shows it, and the statistics do not count by list yet.
+        minimum: 0
+        maximum: 1000000000000
+  BlocklistScope:
+    description: Whose queries a list applies to.
+    oneOf:
+      - $ref: '#/schemas/BlocklistScopeEveryone'
+      - $ref: '#/schemas/BlocklistScopeGroups'
+    discriminator:
+      propertyName: kind
+      mapping:
+        everyone: '#/schemas/BlocklistScopeEveryone'
+        groups: '#/schemas/BlocklistScopeGroups'
+  BlocklistScopeEveryone:
+    type: object
+    description: Everyone, or everyone except some client groups.
+    required: [kind]
+    properties:
+      kind:
+        const: everyone
+      except:
+        type: array
+        description: The client groups that it does not apply to. A client in any of them is left out.
+        maxItems: 100
+        items:
+          $ref: 'openapi.yaml#/components/schemas/ClientOfGroup'
+  BlocklistScopeGroups:
+    type: object
+    description: Only some client groups.
+    required: [kind, groups]
+    properties:
+      kind:
+        const: groups
+      groups:
+        type: array
+        description: The client groups that it applies to. A client in any of them is included. There is at least one.
+        minItems: 1
+        maxItems: 100
+        items:
+          $ref: 'openapi.yaml#/components/schemas/ClientOfGroup'
+  BlocklistProgress:
+    type: object
+    description: |-
+      How far a download is. PROPOSED: RFC 0008 asks for the progress but not its form, and these are the steps and
+      numbers that the web UI shows.
+    required: [step, bytes, lines]
+    properties:
+      step:
+        type: string
+        description: |-
+          - `checking`: asking the host whether there is a new version
+          - `downloading`: reading it
+          - `compiling`: putting its names into use
+        enum: [checking, downloading, compiling]
+      bytes:
+        type: integer
+        format: int64
+        description: How many bytes have been downloaded.
+        minimum: 0
+        maximum: 1099511627776
+      lines:
+        type: integer
+        description: How many lines have been read.
+        minimum: 0
+        maximum: 1000000000
+  BlocklistError:
+    type: object
+    description: |-
+      Why a download failed. PROPOSED: the schema stores only a text, but the web UI offers something else for each
+      cause, so there is a code too.
+    required: [code, message]
+    properties:
+      code:
+        type: string
+        description: |-
+          - `unreachable`: the host does not answer, or not in time
+          - `not_found`: there is nothing at the address
+          - `web_page`: the address has a web page and not a list
+          - `too_large`: the list is larger than the limits allow
+          - `shrunk`: the new version is much smaller than the one in use, so it was refused
+          - `other`: something else, which the message describes
+        enum: [unreachable, not_found, web_page, too_large, shrunk, other]
+      message:
+        type: string
+        maxLength: 1000
+        description: For people. It never holds the address of the list.
+      refused_names:
+        type: integer
+        description: For `shrunk`, how many names the refused version has.
+        minimum: 0
+        maximum: 1000000000
+  BlocklistCounts:
+    type: object
+    description: What the parser found in the copy of a list.
+    required: [names, duplicates, skipped]
+    properties:
+      names:
+        type: integer
+        description: How many names were accepted, repeated ones included.
+        minimum: 0
+        maximum: 1000000000
+      duplicates:
+        type: integer
+        description: How many of them repeat a name that is in the list already.
+        minimum: 0
+        maximum: 1000000000
+      skipped:
+        $ref: '#/schemas/BlocklistSkipped'
+  BlocklistSkipped:
+    type: object
+    description: How much was skipped, by reason.
+    required: [unsupported, wrong_kind, invalid, too_long]
+    properties:
+      unsupported:
+        type: integer
+        description: Rules for browsers, which DNS cannot express.
+        minimum: 0
+        maximum: 1000000000
+      wrong_kind:
+        type: integer
+        description: Rules that allow in a list of kind `block`, or that block in one of kind `allow`.
+        minimum: 0
+        maximum: 1000000000
+      invalid:
+        type: integer
+        description: What is not a valid name.
+        minimum: 0
+        maximum: 1000000000
+      too_long:
+        type: integer
+        description: Lines over the limit of length.
+        minimum: 0
+        maximum: 1000000000
+  BlocklistRefresh:
+    type: object
+    description: How to refresh a list.
+    properties:
+      accept_shrink:
+        type: boolean
+        default: false
+        description: Whether to use a new version that was refused because it had shrunk too much.
+  BlocklistSuggestion:
+    type: object
+    description: |-
+      A list to choose from. PROPOSED: RFC 0008 names the endpoint but not its fields, so it has what adding a list
+      needs and a sentence to choose by.
+    required: [name, address, kind, description]
+    properties:
+      name:
+        $ref: '#/schemas/BlocklistName'
+      address:
+        $ref: '#/schemas/BlocklistAddress'
+        description: Where the list is downloaded from. A suggested address holds no token.
+      kind:
+        $ref: '#/schemas/BlocklistKind'
+      description:
+        type: string
+        maxLength: 500
+        description: What is on the list, in a sentence or two.
+  FilterID:
+    type: string
+    description: |-
+      The ID of a name that was allowed or blocked by hand. The server chooses it, so do not take it apart. PROPOSED:
+      RFC 0008 has no path for one entry, but removing one needs it.
+    minLength: 1
+    maxLength: 512
+    pattern: '^[A-Za-z0-9_-]+$'
+    examples: [c2hvcC5leGFtcGxlLmNvbS8wLw]
+  FilterKind:
+    type: string
+    description: Whether the name is allowed or blocked.
+    enum: [allow, block]
+  FilterWrite:
+    type: object
+    description: A name to allow or to block.
+    required: [name, kind]
+    properties:
+      name:
+        $ref: 'openapi.yaml#/components/schemas/DomainName'
+      kind:
+        $ref: '#/schemas/FilterKind'
+      has_subdomains:
+        type: boolean
+        default: false
+        description: |-
+          Whether it covers all names below this one too. A name that starts with `*.` covers only those below it.
+      client:
+        $ref: 'openapi.yaml#/components/schemas/ClientOfGroup'
+        description: The client group that it is for. Without it, it is for everyone.
+  Filter:
+    type: object
+    description: A name that was allowed or blocked by hand.
+    required: [id, name, kind, has_subdomains]
+    properties:
+      id:
+        $ref: '#/schemas/FilterID'
+      name:
+        $ref: 'openapi.yaml#/components/schemas/DomainName'
+      kind:
+        $ref: '#/schemas/FilterKind'
+      has_subdomains:
+        type: boolean
+        description: Whether it covers all names below this one too.
+      client:
+        $ref: 'openapi.yaml#/components/schemas/ClientOfGroup'
+        description: The client group that it is for. Left out if it is for everyone.
+      added_at:
+        $ref: 'openapi.yaml#/components/schemas/Time'
+        description: |-
+          When it was added. Left out if the journal does not go back that far. PROPOSED: the web UI shows it, and only
+          the journal of changes knows it.
+      added_by:
+        $ref: 'openapi.yaml#/components/schemas/UserName'
+        description: |-
+          Who added it. Left out if the journal does not go back that far. PROPOSED for the same reason as `added_at`.
+      queries:
+        type: integer
+        description: |-
+          How often it decided a query in the last 24 hours, on the node that answers. Left out if it is not counted,
+          and for those who may not read the query log. PROPOSED: the web UI shows it, and the statistics do not count
+          it yet.
+        minimum: 0
+        maximum: 1000000000000

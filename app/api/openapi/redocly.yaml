@@ -2,7 +2,5 @@
 extends:
   - recommended-strict
 rules:
-  # The shared parts are written down before the first operation that uses them.
-  no-unused-components: off
-  # No operation can be refused yet.
+  # The description itself is never refused.
   operation-4xx-response: off

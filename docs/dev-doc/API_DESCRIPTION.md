@@ -1,21 +1,26 @@
 # The description of the API
 
-`app/api/openapi/openapi.yaml` describes the HTTP API in OpenAPI 3.1. It is written by hand. The server answers
-`GET /api/v1/openapi.json` with it, and the web UI shows it at `/api-reference`.
+The files in `app/api/openapi/` describe the HTTP API in OpenAPI 3.1. They are written by hand. `openapi.yaml` has what
+every operation shares and lists every path, and each area has a file of its own, such as `blocking.yaml`.
+[`CONVENTIONS.md`](../../app/api/openapi/CONVENTIONS.md) in that folder says how they are written. The server answers
+`GET /api/v1/openapi.json` with the result, and the web UI shows it at `/api-docs`.
+
+The description covers the whole of [RFC 0008](../rfc/0008-api-design.md), although the server has only one operation
+so far. The others have `x-status: planned`.
 
 ```mermaid
 flowchart LR
-    yaml["openapi/openapi.yaml<br/>written by hand"] -- "make api" --> json["openapi.gen.json"]
+    yaml["openapi/*.yaml<br/>written by hand"] -- "make api" --> json["openapi.gen.json"]
     json -- "make api" --> packed["openapi.gen.json.gz"]
     packed -- "go:embed" --> server["GET /api/v1/openapi.json"]
-    server --> page["/api-reference"]
+    server --> page["/api-docs"]
     json -- "npm run dev, tests" --> page
 ```
 
 ## Change it
 
 1. Run `npm ci --ignore-scripts` in `ui/svelte/` once. It installs Redocly CLI, which checks and bundles the file.
-2. Edit `openapi.yaml`.
+2. Edit the file of the area, or `openapi.yaml` for a new path or a shared part.
 3. Run `make api` in the root of the repository, and commit the two generated files with the YAML. The server is built
    from them, so `go build` needs neither Node.js nor Redocly.
 4. Run `npm test` in `ui/svelte/`. It fails if the description uses something that the page does not show.
@@ -23,9 +28,12 @@ flowchart LR
 `make api-check` changes nothing and fails if step 3 was forgotten. So does `go test ./api` in `app/`, if only the
 packed file is old.
 
-Describe only what the server answers. An operation that is described before it exists has `x-status: planned`: the page
-says so and does not offer to send it. The schemas for the envelope and the errors are those that
-[RFC 0008](../rfc/0008-api-design.md) proposes, and may change with it.
+An operation that is described before the server has it has `x-status: planned`: the page says so and does not offer
+to send it. Remove the mark when the route is added. A test in `app/router` fails if a route has no operation, if an
+operation without the mark has no route, or if a route still has the mark.
+
+A schema whose description has the word PROPOSED is a shape that no RFC fixes yet. The envelope and the errors are those
+that RFC 0008 proposes, and may change with it.
 
 ## What the page shows
 

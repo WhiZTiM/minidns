@@ -1,0 +1,1047 @@
+# Users, tokens, and the history of changes. RFC 0013.
+paths:
+  users:
+    get:
+      operationId: listUsers
+      tags: [Administration]
+      summary: List the users
+      description: Everyone who can sign in, by name. The list has one page. Needs the role admin.
+      x-status: planned
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/XHost'
+      responses:
+        '200':
+          description: The users.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/ListEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        maxItems: 500
+                        items:
+                          $ref: '#/schemas/User'
+              examples:
+                two:
+                  summary: A root user and an editor
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      - { name: alex, role: root, last_sign_in_at: 1798673400000 }
+                      - { name: sam, role: editor }
+                    page: { next: '' }
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+    post:
+      operationId: createUser
+      tags: [Administration]
+      summary: Add a user
+      description: |-
+        The user can sign in on every node as soon as the node has the change. Needs the role admin, and root to add an
+        admin or another root user.
+      x-status: planned
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/XHost'
+        - $ref: 'openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: 'openapi.yaml#/components/parameters/CSRFToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/schemas/UserWrite'
+            examples:
+              editor:
+                summary: Someone who manages names
+                value: { name: sam, role: editor, password: an example password }
+      responses:
+        '200':
+          description: The new user.
+          headers:
+            ETag:
+              $ref: 'openapi.yaml#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/WriteEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/schemas/User'
+              examples:
+                added:
+                  summary: The new user
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data: { name: sam, role: editor }
+                    changeset: cs-61
+                    warnings: []
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '409':
+          $ref: 'openapi.yaml#/components/responses/Conflict'
+        '413':
+          $ref: 'openapi.yaml#/components/responses/TooLarge'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+
+  user:
+    parameters:
+      - name: name
+        in: path
+        required: true
+        description: The name of the user.
+        schema:
+          $ref: 'openapi.yaml#/components/schemas/UserName'
+    get:
+      operationId: getUser
+      tags: [Administration]
+      summary: Read one user
+      description: The user, with the `ETag` that a change needs. A password is never shown. Needs the role admin.
+      x-status: planned
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/XHost'
+      responses:
+        '200':
+          description: The user.
+          headers:
+            ETag:
+              $ref: 'openapi.yaml#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/schemas/User'
+              examples:
+                one:
+                  summary: An editor
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data: { name: sam, role: editor, last_sign_in_at: 1798581600000 }
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+    patch:
+      operationId: updateUser
+      tags: [Administration]
+      summary: Change the role or the password of a user
+      description: |-
+        A new role applies to the next request of the user, and of the user's tokens. The last root user cannot get a
+        lower role. The name cannot be changed.
+
+        Needs the role admin, and root to change an admin or a root user or to give one of these roles. To change their
+        own password, every user has `PUT /auth/password`.
+
+        If a merge left no root user and this one was kept as root, any change by root to the user confirms or ends
+        that, also one that sets the role root again.
+      x-status: planned
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/XHost'
+        - $ref: 'openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: 'openapi.yaml#/components/parameters/IfMatch'
+        - $ref: 'openapi.yaml#/components/parameters/CSRFToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/schemas/UserUpdate'
+            examples:
+              role:
+                summary: Make the user a viewer
+                value: { role: viewer }
+              password:
+                summary: Set a new password
+                value: { password: another example password }
+      responses:
+        '200':
+          description: The user as it is now.
+          headers:
+            ETag:
+              $ref: 'openapi.yaml#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/WriteEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/schemas/User'
+              examples:
+                changed:
+                  summary: The user is a viewer now
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data: { name: sam, role: viewer, last_sign_in_at: 1798581600000 }
+                    changeset: cs-62
+                    warnings: []
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '409':
+          $ref: 'openapi.yaml#/components/responses/Conflict'
+        '412':
+          $ref: 'openapi.yaml#/components/responses/VersionMismatch'
+        '413':
+          $ref: 'openapi.yaml#/components/responses/TooLarge'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+    delete:
+      operationId: deleteUser
+      tags: [Administration]
+      summary: Delete a user
+      description: |-
+        The user is signed out everywhere, and the user's tokens are revoked in the same changeset. The last root user
+        cannot be deleted. The name stays in the history of changes.
+
+        Needs the role admin, and root to delete an admin or a root user.
+      x-status: planned
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/XHost'
+        - $ref: 'openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: 'openapi.yaml#/components/parameters/IfMatch'
+        - $ref: 'openapi.yaml#/components/parameters/CSRFToken'
+      responses:
+        '200':
+          description: The user was deleted.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/WriteEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: 'openapi.yaml#/components/schemas/Empty'
+              examples:
+                deleted:
+                  summary: The user is gone
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data: {}
+                    changeset: cs-63
+                    warnings: []
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '409':
+          $ref: 'openapi.yaml#/components/responses/Conflict'
+        '412':
+          $ref: 'openapi.yaml#/components/responses/VersionMismatch'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+
+  tokens:
+    get:
+      operationId: listTokens
+      tags: [Administration]
+      summary: List the API tokens
+      description: |-
+        The tokens of all users, the newest first, without their secrets, which nobody can read again. Needs the role
+        admin.
+      x-status: planned
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/XHost'
+        - $ref: 'openapi.yaml#/components/parameters/Cursor'
+        - $ref: 'openapi.yaml#/components/parameters/Limit'
+      responses:
+        '200':
+          description: One page of the tokens.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/ListEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        maxItems: 500
+                        items:
+                          $ref: '#/schemas/Token'
+              examples:
+                one:
+                  summary: One token
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      - id: token-4
+                        name: home automation
+                        user: sam
+                        role: editor
+                        expires_at: 1806451200000
+                        last_used_at: 1798416000000
+                    page: { next: '' }
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+    post:
+      operationId: createToken
+      tags: [Administration]
+      summary: Add an API token
+      description: |-
+        Makes a token that belongs to the user who asks for it. It acts with its own role or the user's, whichever is
+        lower, so its role cannot be above the user's. A token cannot be changed later, only revoked.
+
+        This answer is the only one that ever shows `secret`. minidns keeps only a hash of it. Needs the role admin.
+      x-status: planned
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/XHost'
+        - $ref: 'openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: 'openapi.yaml#/components/parameters/CSRFToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/schemas/TokenWrite'
+            examples:
+              expiring:
+                summary: A token that ends after a while
+                value: { name: backup script, role: viewer, expires_at: 1830211200000 }
+      responses:
+        '200':
+          description: The new token, with its secret.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/WriteEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/schemas/TokenCreated'
+              examples:
+                added:
+                  summary: The token and its secret
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      id: token-5
+                      name: backup script
+                      user: alex
+                      role: viewer
+                      expires_at: 1830211200000
+                      secret: mdns_EXAMPLE_not_a_real_token
+                    changeset: cs-64
+                    warnings: []
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '409':
+          $ref: 'openapi.yaml#/components/responses/Conflict'
+        '413':
+          $ref: 'openapi.yaml#/components/responses/TooLarge'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+
+  token:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: The ID of the token, from the list. It is not the secret.
+        schema:
+          $ref: '#/schemas/TokenID'
+    delete:
+      operationId: deleteToken
+      tags: [Administration]
+      summary: Revoke an API token
+      description: |-
+        What uses the token can no longer reach the API. It stays revoked, also after a merge with a side that still had
+        it. Needs the role admin, and root for a token of an admin or a root user other than oneself.
+      x-status: planned
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/XHost'
+        - $ref: 'openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: 'openapi.yaml#/components/parameters/CSRFToken'
+      responses:
+        '200':
+          description: The token was revoked.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/WriteEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: 'openapi.yaml#/components/schemas/Empty'
+              examples:
+                revoked:
+                  summary: The token is gone
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data: {}
+                    changeset: cs-65
+                    warnings: []
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '409':
+          $ref: 'openapi.yaml#/components/responses/Conflict'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+
+  audit:
+    get:
+      operationId: listAuditEntries
+      tags: [Administration]
+      summary: Read the audit log
+      description: |-
+        Who changed what, from which address and through which node, the newest first. What minidns did by itself is
+        there too, such as a revert or a new version of a blocklist. What exactly a change did is in its changeset.
+        Needs the role admin.
+      x-status: planned
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/XHost'
+        - $ref: 'openapi.yaml#/components/parameters/Cursor'
+        - $ref: 'openapi.yaml#/components/parameters/Limit'
+      responses:
+        '200':
+          description: One page of the log.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/ListEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        maxItems: 500
+                        items:
+                          $ref: '#/schemas/AuditEntry'
+              examples:
+                two:
+                  summary: A change, and its revert by minidns
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      - id: audit-118
+                        created_at: 1798675200000
+                        kind: revert
+                        primary: node-a
+                        summary: Revert 1 change, because dns.upstream.any failed on node-a
+                        changeset: cs-43
+                      - id: audit-117
+                        created_at: 1798675170000
+                        kind: user
+                        author: alex
+                        author_address: 192.0.2.70
+                        via_node: node-b
+                        primary: node-a
+                        summary: Change the upstreams of the group Default
+                        changeset: cs-42
+                    page: { next: '' }
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+
+  changesets:
+    get:
+      operationId: listChangesets
+      tags: [Administration]
+      summary: List the changesets
+      description: |-
+        The changes to the configuration, the newest first, each with what it changed and whether it can be reverted.
+        Old ones are removed after a while. Needs the role admin.
+      x-status: planned
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/XHost'
+        - $ref: 'openapi.yaml#/components/parameters/Cursor'
+        - $ref: 'openapi.yaml#/components/parameters/Limit'
+      responses:
+        '200':
+          description: One page of the changesets.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/ListEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        maxItems: 500
+                        items:
+                          $ref: '#/schemas/Changeset'
+              examples:
+                one:
+                  summary: A new address for a name
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      - id: cs-57
+                        created_at: 1798675200000
+                        kind: user
+                        author: alex
+                        via_node: node-b
+                        primary: node-a
+                        term: 14
+                        summary: Change nas.home.example.com
+                        state: good
+                        is_revertible: true
+                        change_count: 1
+                        changes:
+                          - item:
+                              kind: record
+                              id: nas.home.example.com/A
+                              title: Local name
+                              name: nas.home.example.com
+                            before: 192.0.2.10
+                            after: 192.0.2.11
+                            is_literal: true
+                    page: { next: '' }
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+
+  changesetRevert:
+    parameters:
+      - $ref: '#/parameters/ChangesetPathID'
+    post:
+      operationId: revertChangeset
+      tags: [Administration]
+      summary: Revert a changeset
+      description: |-
+        Puts back the values from before the changeset, as a new changeset. An item that something has changed since is
+        left as it is and listed in `skipped`. The result is validated like any other change.
+
+        Users, tokens, session keys, and the nodes and their weights are never reverted, because that could give back
+        access that somebody removed on purpose. They are in `skipped` too.
+
+        Needs the role that making the change needs, and at least admin. In safe mode, and for the changeset that put a
+        node in quarantine, it needs root.
+      x-status: planned
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/XHost'
+        - $ref: 'openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: 'openapi.yaml#/components/parameters/CSRFToken'
+      responses:
+        '200':
+          description: The new changeset, and what was left as it is.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/WriteEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/schemas/ChangesetRevert'
+              examples:
+                partly:
+                  summary: One of two items was changed since
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      changeset:
+                        id: cs-58
+                        created_at: 1798675260000
+                        kind: revert
+                        author: alex
+                        via_node: node-a
+                        primary: node-a
+                        term: 14
+                        summary: Revert cs-57
+                        state: probation
+                        reverts: [cs-57]
+                        is_revertible: true
+                        change_count: 1
+                        changes:
+                          - item: { kind: setting, id: dns.cache.size, title: Memory for remembered answers }
+                            before: 96MB
+                            after: 64MB
+                            is_literal: true
+                      skipped:
+                        - item: { kind: setting, id: dns.block.ttl, title: How long a blocked answer is kept }
+                          reason: changed_since
+                    changeset: cs-58
+                    warnings: []
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '409':
+          $ref: 'openapi.yaml#/components/responses/Conflict'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+
+  changesetReapply:
+    parameters:
+      - $ref: '#/parameters/ChangesetPathID'
+    post:
+      operationId: reapplyChangeset
+      tags: [Administration]
+      summary: Apply a reverted changeset again
+      description: |-
+        Makes the change of one changeset again that an automatic revert undid, as a new changeset on probation.
+        Reverting the revert would bring back all changes that it undid, the faulty one included.
+
+        It is validated like any other change, and refused for a changeset that no automatic revert undid. Needs the
+        role root while the cluster is in safe mode. Otherwise it needs the role that making the change needs, and at
+        least admin.
+      x-status: planned
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/XHost'
+        - $ref: 'openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: 'openapi.yaml#/components/parameters/CSRFToken'
+      responses:
+        '200':
+          description: The new changeset.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/WriteEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/schemas/Changeset'
+              examples:
+                again:
+                  summary: The change is on probation again
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      id: cs-45
+                      created_at: 1798675500000
+                      kind: user
+                      author: alex
+                      via_node: node-a
+                      primary: node-a
+                      term: 14
+                      summary: Apply cs-41 again
+                      state: probation
+                      reapplies: cs-41
+                      is_revertible: true
+                      change_count: 1
+                      changes:
+                        - item: { kind: setting, id: dns.cache.size, title: Memory for remembered answers }
+                          before: 64MB
+                          after: 96MB
+                          is_literal: true
+                    changeset: cs-45
+                    warnings: []
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '409':
+          $ref: 'openapi.yaml#/components/responses/Conflict'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+
+parameters:
+  ChangesetPathID:
+    name: id
+    in: path
+    required: true
+    description: The ID of the changeset.
+    schema:
+      $ref: 'openapi.yaml#/components/schemas/ChangesetID'
+
+schemas:
+  UserPassword:
+    type: string
+    format: password
+    description: |-
+      A password to set. It is stored as a slow hash and never shown.
+
+      PROPOSED: the web UI asks for at least 12 characters. No RFC gives a limit.
+    minLength: 12
+    maxLength: 256
+
+  User:
+    type: object
+    description: Someone who can sign in.
+    required: [name, role]
+    properties:
+      name:
+        $ref: 'openapi.yaml#/components/schemas/UserName'
+      role:
+        $ref: 'openapi.yaml#/components/schemas/Role'
+      last_sign_in_at:
+        $ref: 'openapi.yaml#/components/schemas/Time'
+        description: |-
+          When the user signed in last. Left out if that is not known.
+
+          PROPOSED: the page shows it, but signing in writes nothing to the shared data, so the answering node knows
+          only of those who signed in on it since it started.
+
+  UserWrite:
+    type: object
+    description: A user to add.
+    required: [name, role, password]
+    properties:
+      name:
+        $ref: 'openapi.yaml#/components/schemas/UserName'
+        description: It is part of the path of the user, so it has no `/`, and it cannot be changed later.
+      role:
+        $ref: 'openapi.yaml#/components/schemas/Role'
+      password:
+        $ref: '#/schemas/UserPassword'
+
+  UserUpdate:
+    type: object
+    description: What to change about a user. What is left out stays as it is.
+    properties:
+      role:
+        $ref: 'openapi.yaml#/components/schemas/Role'
+      password:
+        $ref: '#/schemas/UserPassword'
+
+  TokenID:
+    type: string
+    description: The ID of a token. It is not a secret.
+    minLength: 1
+    maxLength: 64
+    examples: [token-4]
+
+  TokenWrite:
+    type: object
+    description: A token to add.
+    required: [name, role]
+    properties:
+      name:
+        type: string
+        description: What the token is for.
+        minLength: 1
+        maxLength: 100
+        examples: [backup script]
+      role:
+        $ref: 'openapi.yaml#/components/schemas/Role'
+        description: The most that the token may do.
+      expires_at:
+        $ref: 'openapi.yaml#/components/schemas/Time'
+        description: |-
+          When it stops working, which must be in the future. Without it, the token works until it is revoked.
+
+  Token:
+    type: object
+    description: An API token, without its secret.
+    required: [id, name, user, role]
+    properties:
+      id:
+        $ref: '#/schemas/TokenID'
+      name:
+        type: string
+        description: What the token is for.
+        minLength: 1
+        maxLength: 100
+      user:
+        $ref: 'openapi.yaml#/components/schemas/UserName'
+        description: Whom it belongs to. It can never do more than this user can.
+      role:
+        $ref: 'openapi.yaml#/components/schemas/Role'
+        description: The most that the token may do.
+      expires_at:
+        $ref: 'openapi.yaml#/components/schemas/Time'
+        description: When it stops working. Left out if it does not expire.
+      last_used_at:
+        $ref: 'openapi.yaml#/components/schemas/Time'
+        description: |-
+          When it was used last. Left out if that is not known.
+
+          PROPOSED: the page shows it, but nothing stores it, so the answering node knows only of its own requests since
+          it started.
+
+  TokenCreated:
+    description: |-
+      A new token, with the secret that scripts send in `Authorization`.
+
+      PROPOSED: the secret is beside the fields of the token, so that a client reads one object.
+    allOf:
+      - $ref: '#/schemas/Token'
+      - type: object
+        properties:
+          secret:
+            type: string
+            maxLength: 256
+            description: |-
+              The token itself. Keep it now, because it is never shown again. It is left out in the answer to a retry
+              with the same `Idempotency-Key`, because minidns no longer has it. Revoke the token then, and make
+              another.
+            examples: [mdns_EXAMPLE_not_a_real_token]
+
+  AuditEntryKind:
+    type: string
+    description: |-
+      - `user`: a user or a token changed something
+      - `system`: minidns changed something by itself, such as a new version of a blocklist
+      - `revert`: a changeset was undone, by a user or by safe mode
+    enum: [user, system, revert]
+
+  AuditEntry:
+    type: object
+    description: |-
+      One line of the audit log.
+
+      PROPOSED: RFC 0013 says what is recorded, and the web UI has no page for it yet.
+    required: [id, created_at, kind, primary, summary]
+    properties:
+      id:
+        type: string
+        maxLength: 64
+        description: The ID of the entry.
+        examples: [audit-117]
+      created_at:
+        $ref: 'openapi.yaml#/components/schemas/Time'
+        description: When it happened, by the clock of the primary.
+      kind:
+        $ref: '#/schemas/AuditEntryKind'
+      author:
+        $ref: 'openapi.yaml#/components/schemas/UserName'
+        description: Who did it, also if the user was deleted since. Left out if it was minidns itself.
+      author_address:
+        $ref: 'openapi.yaml#/components/schemas/IPAddress'
+        description: The address that the request came from. Left out if it was minidns itself.
+      via_node:
+        $ref: 'openapi.yaml#/components/schemas/NodeName'
+        description: The node that the user was connected to. Left out if it was minidns itself.
+      primary:
+        $ref: 'openapi.yaml#/components/schemas/NodeName'
+        description: The node that made the change.
+      summary:
+        type: string
+        maxLength: 1000
+        description: What was done, in one line. It never has a secret.
+      changeset:
+        $ref: 'openapi.yaml#/components/schemas/ChangesetID'
+        description: The changeset that it produced. Left out if there is none, as for a new version of a blocklist.
+
+  Changeset:
+    type: object
+    description: |-
+      One change to the configuration, which may be of several items.
+
+      PROPOSED: RFC 0006 says what the journal holds. The values are short texts, as the page shows them elsewhere.
+    required: [id, created_at, kind, primary, term, summary, state, is_revertible, change_count, changes]
+    properties:
+      id:
+        $ref: 'openapi.yaml#/components/schemas/ChangesetID'
+      created_at:
+        $ref: 'openapi.yaml#/components/schemas/Time'
+        description: When it was made, by the clock of the primary.
+      kind:
+        $ref: '#/schemas/AuditEntryKind'
+      author:
+        $ref: 'openapi.yaml#/components/schemas/UserName'
+        description: Who made it, also if the user was deleted since. Left out if it was minidns itself.
+      via_node:
+        $ref: 'openapi.yaml#/components/schemas/NodeName'
+        description: The node that the user was connected to. Left out if it was minidns itself.
+      primary:
+        $ref: 'openapi.yaml#/components/schemas/NodeName'
+        description: The node that accepted it.
+      term:
+        type: integer
+        format: int64
+        description: The number of the election that had made that node the primary.
+        minimum: 1
+      summary:
+        type: string
+        maxLength: 1000
+        description: What it changed, in one line.
+      state:
+        type: string
+        description: |-
+          - `probation`: DNS is being watched, and the change is reverted if it stops
+          - `good`: the time has passed, or the change needs no watching
+          - `reverted`: it was undone
+        enum: [probation, good, reverted]
+      reverts:
+        type: array
+        description: |-
+          The changesets that this one undid. Left out if it is not a revert. Safe mode can undo several together.
+        maxItems: 100
+        items:
+          $ref: 'openapi.yaml#/components/schemas/ChangesetID'
+      reverted_by:
+        $ref: 'openapi.yaml#/components/schemas/ChangesetID'
+        description: The changeset that undid this one. Left out if there is none.
+      reapplies:
+        $ref: 'openapi.yaml#/components/schemas/ChangesetID'
+        description: The reverted changeset that this one made again. Left out if there is none.
+      is_revertible:
+        type: boolean
+        description: |-
+          Whether it can be reverted. An old one cannot, because the values from before are no longer kept, and neither
+          can one that was reverted or that changed only users, tokens or nodes.
+      change_count:
+        type: integer
+        description: How many items it changed.
+        minimum: 0
+        maximum: 1000000
+      changes:
+        type: array
+        description: Each item that it changed. Of a large changeset, such as an import, the first 100.
+        maxItems: 100
+        items:
+          $ref: '#/schemas/ChangesetChange'
+
+  ChangesetItem:
+    type: object
+    description: |-
+      One item of the configuration, named so that a page can show it and link to it.
+
+      PROPOSED: it is the same as `ClusterItem`, because the page shows both alike.
+    required: [kind, id, title]
+    properties:
+      kind:
+        type: string
+        description: |-
+          What kind of item it is. `node-override` is the value of a setting for one node, and `filter` a name that is
+          allowed or blocked by hand.
+        enum:
+          - zone
+          - record
+          - client-group
+          - upstream
+          - upstream-group
+          - routing-rule
+          - blocklist
+          - filter
+          - setting
+          - node-override
+          - user
+          - token
+          - cluster-node
+      id:
+        type: string
+        maxLength: 1024
+        description: As in the path of the item.
+      title:
+        type: string
+        maxLength: 200
+        description: What it is, for people, such as "Local name" or the label of a setting.
+      name:
+        type: string
+        maxLength: 253
+        description: Its own name, if it has one that the title does not say.
+
+  ChangesetChange:
+    type: object
+    description: One item with what it was before the changeset and after it, as short texts for people.
+    required: [item, is_literal]
+    properties:
+      item:
+        $ref: '#/schemas/ChangesetItem'
+      before:
+        type: string
+        maxLength: 1000
+        description: Left out if there was no such item, or if the value is a secret.
+      after:
+        type: string
+        maxLength: 1000
+        description: Left out if the item was deleted, or if the value is a secret.
+      is_literal:
+        type: boolean
+        description: Whether the texts are names or values as they are typed, and not words.
+
+  ChangesetRevert:
+    type: object
+    description: |-
+      The result of a revert.
+
+      PROPOSED: RFC 0007 says that the rest is listed, and not how.
+    required: [changeset, skipped]
+    properties:
+      changeset:
+        $ref: '#/schemas/Changeset'
+      skipped:
+        type: array
+        description: The items that were left as they are. Of a large changeset, the first 100.
+        maxItems: 100
+        items:
+          type: object
+          required: [item, reason]
+          properties:
+            item:
+              $ref: '#/schemas/ChangesetItem'
+            reason:
+              type: string
+              description: |-
+                - `changed_since`: a later change is built on it
+                - `never_reverted`: it is a user, a token or a node
+              enum: [changed_since, never_reverted]

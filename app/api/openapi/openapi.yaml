@@ -1,4 +1,7 @@
 # The contract of the HTTP API. After a change, run `make api`. docs/dev-doc/API_DESCRIPTION.md says more.
+#
+# This file has what every operation shares. The operations and the types of each area are in the files beside it, and
+# CONVENTIONS.md says how they are written.
 openapi: 3.1.0
 info:
   title: minidns API
@@ -7,26 +10,200 @@ info:
     name: Apache-2.0
     identifier: Apache-2.0
   description: |-
-    This describes only what the server answers today, so it is short.
+    The API of minidns, as RFC 0008 designs it. The web UI uses it and nothing else.
 
-    The operations to come are designed in RFC 0008. They will put every answer in the same **envelope**,
-    in which `c` says which nodes took part.
+    Most operations are **planned**: they are described before the server has them, and are marked so.
+
+    **Envelope.** Every answer is an object in which `c` says which nodes took part, and `data` holds what was asked
+    for. A write adds `changeset` and `warnings`, a list adds `page`, and an answer put together from several nodes
+    adds `missing`. A request that failed has `error` instead of `data`.
+
+    **Nodes.** `X-Host` chooses the node that answers: `primary`, which is the default, `self` or the name of a node.
+    Writes are only ever served by the primary.
+
+    **Writes.** A write needs an `Idempotency-Key`, so that a retry is not applied twice. Where an item has an `ETag`,
+    send it back as `If-Match`, and the write is refused if the item has changed since.
+
+    **Times** are Unix milliseconds in UTC, in fields that end in `_at`. Durations are seconds.
+
+    Every answer has `X-Request-Id`, which is also in the logs of every node that handled the request.
 
 servers:
   - url: /api/v1
 
-# There is no signing in yet.
-security: []
+# An operation that needs no signing in says so itself.
+security:
+  - session: []
+  - token: []
 
 tags:
   - name: Description
     description: The contract of the API.
+  - name: Setup
+    description: Setting up a fresh node, as a new installation or as part of a cluster.
+  - name: Session
+    description: Signing in and out, who is signed in, and changing your own password.
+  - name: Zones
+    description: The domains for which minidns holds records.
+  - name: Names
+    description: Every record of one name at once, with different answers for some clients. This is what the web UI uses.
+  - name: Records
+    description: Single records, one for each name and type, for scripts.
+  - name: Clients
+    description: Named groups of client addresses, and the clients seen lately.
+  - name: Upstreams
+    description: The resolvers that minidns asks, and the groups that they are in.
+  - name: Routing
+    description: Rules that send some queries to another upstream group.
+  - name: Blocking
+    description: Subscribed blocklists and allowlists, and the names allowed and blocked by hand.
+  - name: Diagnosis
+    description: What a client gets for a name, and why.
+  - name: Settings
+    description: How minidns behaves, for the whole cluster and for single nodes.
+  - name: Cluster
+    description: |-
+      The nodes, how they join and merge, and the conflicts that are left when two nodes accepted changes while they were
+      disconnected. A single node is a cluster of one.
+  - name: Health
+    description: |-
+      What each node checks about itself, and safe mode, which reverts a change that stops DNS.
+
+      `GET /healthz` is not described here, because it is outside `/api/v1`. It needs no signing in, always answers for the
+      node that received it, and fails if that node is unhealthy.
+  - name: Observation
+    description: Statistics and the query log, of one node or of all of them together.
+  - name: Administration
+    description: Users, API tokens, the audit log, and the changesets with a way to undo them.
+  - name: Backup
+    description: Exporting the configuration, and importing it.
 
 paths:
+  /setup:
+    $ref: 'setup.yaml#/paths/setup'
+  /setup/join:
+    $ref: 'setup.yaml#/paths/join'
+  /auth/login:
+    $ref: 'setup.yaml#/paths/login'
+  /auth/logout:
+    $ref: 'setup.yaml#/paths/logout'
+  /auth/me:
+    $ref: 'setup.yaml#/paths/me'
+  /auth/password:
+    $ref: 'setup.yaml#/paths/password'
+  /dns/zones:
+    $ref: 'zones.yaml#/paths/zones'
+  /dns/zones/{zone}:
+    $ref: 'zones.yaml#/paths/zone'
+  /dns/zones/{zone}/names:
+    $ref: 'zones.yaml#/paths/names'
+  /dns/zones/{zone}/names/{name}:
+    $ref: 'zones.yaml#/paths/name'
+  /dns/records:
+    $ref: 'zones.yaml#/paths/records'
+  /dns/records/{name}/{type}:
+    $ref: 'zones.yaml#/paths/record'
+  /dns/client-groups:
+    $ref: 'clients.yaml#/paths/client-groups'
+  /dns/client-groups/{key}:
+    $ref: 'clients.yaml#/paths/client-group'
+  /dns/clients/recent:
+    $ref: 'clients.yaml#/paths/clients-recent'
+  /dns/upstreams:
+    $ref: 'upstreams.yaml#/paths/upstreams'
+  /dns/upstreams/{key}:
+    $ref: 'upstreams.yaml#/paths/upstream'
+  /dns/upstream-groups:
+    $ref: 'upstreams.yaml#/paths/upstream-groups'
+  /dns/upstream-groups/{key}:
+    $ref: 'upstreams.yaml#/paths/upstream-group'
+  /dns/upstreams/test:
+    $ref: 'upstreams.yaml#/paths/upstream-test'
+  /dns/routing-rules:
+    $ref: 'upstreams.yaml#/paths/routing-rules'
+  /dns/routing-rules/{id}:
+    $ref: 'upstreams.yaml#/paths/routing-rule'
+  /dns/blocklists:
+    $ref: 'blocking.yaml#/paths/blocklists'
+  /dns/blocklists/{id}:
+    $ref: 'blocking.yaml#/paths/blocklist'
+  /dns/blocklists/{id}/refresh:
+    $ref: 'blocking.yaml#/paths/refreshBlocklist'
+  /dns/blocklists/suggested:
+    $ref: 'blocking.yaml#/paths/suggestedBlocklists'
+  /dns/filters:
+    $ref: 'blocking.yaml#/paths/filters'
+  /dns/filters/{id}:
+    $ref: 'blocking.yaml#/paths/filter'
+  /dns/lookup:
+    $ref: 'lookup.yaml#/paths/lookup'
+  /config:
+    $ref: 'settings.yaml#/paths/settings'
+  /config/{key}:
+    $ref: 'settings.yaml#/paths/setting'
+  /config/{key}/nodes/{node}:
+    $ref: 'settings.yaml#/paths/settingOfNode'
+  /cluster:
+    $ref: 'cluster.yaml#/paths/cluster'
+  /cluster/nodes:
+    $ref: 'cluster.yaml#/paths/nodes'
+  /cluster/nodes/{id}:
+    $ref: 'cluster.yaml#/paths/node'
+  /cluster/joinable:
+    $ref: 'cluster.yaml#/paths/joinable'
+  /cluster/joins/{id}:
+    $ref: 'cluster.yaml#/paths/join'
+  /cluster/merge:
+    $ref: 'cluster.yaml#/paths/merge'
+  /cluster/conflicts:
+    $ref: 'cluster.yaml#/paths/conflicts'
+  /cluster/conflicts/preview:
+    $ref: 'cluster.yaml#/paths/conflictPreview'
+  /cluster/conflicts/resolve:
+    $ref: 'cluster.yaml#/paths/conflictResolve'
+  /cluster/conflicts/export:
+    $ref: 'cluster.yaml#/paths/conflictExport'
+  /cluster/merge-reports:
+    $ref: 'cluster.yaml#/paths/mergeReports'
+  /health:
+    $ref: 'health.yaml#/paths/health'
+  /cluster/health:
+    $ref: 'health.yaml#/paths/clusterHealth'
+  /safe-mode:
+    $ref: 'health.yaml#/paths/safeMode'
+  /stats:
+    $ref: 'observation.yaml#/paths/stats'
+  /querylog:
+    $ref: 'observation.yaml#/paths/queryLog'
+  /cluster/stats:
+    $ref: 'observation.yaml#/paths/clusterStats'
+  /cluster/querylog:
+    $ref: 'observation.yaml#/paths/clusterQueryLog'
+  /users:
+    $ref: 'administration.yaml#/paths/users'
+  /users/{name}:
+    $ref: 'administration.yaml#/paths/user'
+  /tokens:
+    $ref: 'administration.yaml#/paths/tokens'
+  /tokens/{id}:
+    $ref: 'administration.yaml#/paths/token'
+  /audit:
+    $ref: 'administration.yaml#/paths/audit'
+  /changesets:
+    $ref: 'administration.yaml#/paths/changesets'
+  /changesets/{id}/revert:
+    $ref: 'administration.yaml#/paths/changesetRevert'
+  /changesets/{id}/reapply:
+    $ref: 'administration.yaml#/paths/changesetReapply'
+  /export:
+    $ref: 'backup.yaml#/paths/export'
+  /import:
+    $ref: 'backup.yaml#/paths/import'
   /openapi.json:
     get:
       operationId: getDescription
       tags: [Description]
+      security: []
       summary: Read this description
       description: |-
         The OpenAPI 3.1 description of the API, for tools and for the reference in the web UI.
@@ -55,13 +232,195 @@ paths:
             ETag:
               $ref: '#/components/headers/ETag'
 
-# The parts that every operation will share, as RFC 0008 proposes them. No operation uses the schemas yet.
 components:
-  headers:
-    ETag:
-      description: The version of what was read.
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: minidns_session
+      description: |-
+        The session of a browser, from `POST /auth/login`. A write also needs `X-CSRF-Token`.
+    token:
+      type: http
+      scheme: bearer
+      description: An API token, for scripts. It acts with its own role or its user's, whichever is lower.
+
+  parameters:
+    XHost:
+      name: X-Host
+      in: header
+      description: Which node answers. Without it, the primary does.
       schema:
         type: string
+        minLength: 1
+        maxLength: 253
+        pattern: '^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?$'
+        default: primary
+        examples: [primary, self, node-b]
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: An ID that the client makes up for this change. A retry sends the same one.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 128
+        pattern: '^[A-Za-z0-9_.:-]+$'
+        examples: [0f6c1d1e-7f43-4d5c-9a55-2b1c8e0a9f10]
+    IfMatch:
+      name: If-Match
+      in: header
+      description: The `ETag` that the item had when it was read. The write is refused if it has changed since.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 256
+        examples: ['"7"']
+    CSRFToken:
+      name: X-CSRF-Token
+      in: header
+      description: Needed for a write that is made with a session cookie. `GET /auth/me` returns it.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 512
+    Cursor:
+      name: cursor
+      in: query
+      description: Where to go on, from `page.next` of the page before. Without it, the list starts at its beginning.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 512
+    Limit:
+      name: limit
+      in: query
+      description: How many entries a page has at most.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 500
+        default: 100
+
+  headers:
+    ETag:
+      description: The version of what was read or written.
+      schema:
+        type: string
+        maxLength: 256
+        examples: ['"7"']
+    RetryAfter:
+      description: After how many seconds the request may be tried again.
+      schema:
+        type: integer
+        minimum: 0
+        examples: [5]
+
+  responses:
+    BadRequest:
+      description: |-
+        The request is wrong. `invalid_request` is for one that cannot be read, and `validation_failed` for values
+        that are not valid, with each problem and the path of its field in `details`.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            validation_failed:
+              summary: A value is not valid
+              value:
+                c: { p: node-a, s: node-a }
+                error:
+                  code: validation_failed
+                  message: One value is not valid.
+                  retryable: false
+                  details:
+                    problems:
+                      - field: answers[0].ttl
+                        message: The TTL must not be negative.
+    Unauthenticated:
+      description: Nobody is signed in, or the token is not valid. The code is `unauthenticated`.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: |-
+        The role is too low (`forbidden`), or the node is in safe mode and changes nothing (`safe_mode`).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: There is no such item (`not_found`), or `X-Host` names a node that is not a member (`unknown_node`).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Conflict:
+      description: |-
+        The state of the cluster or of the item does not allow it: `conflict_unresolved`, `write_requires_primary`, or
+        `in_use` with what depends on the item in `details`.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            in_use:
+              summary: Something depends on the item
+              value:
+                c: { p: node-a, s: node-a }
+                error:
+                  code: in_use
+                  message: One routing rule uses this group.
+                  retryable: false
+                  details:
+                    used_by:
+                      - kind: routing-rule
+                        id: rule-7
+    VersionMismatch:
+      description: The item has changed since the `ETag` in `If-Match` was read. The code is `version_mismatch`.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    TooLarge:
+      description: The body is larger than the limit, which is 512 KiB unless the operation says otherwise.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    RateLimited:
+      description: Too many requests. The code is `rate_limited`.
+      headers:
+        Retry-After:
+          $ref: '#/components/headers/RetryAfter'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unavailable:
+      description: |-
+        The cluster cannot serve the request now: `no_primary`, `node_unreachable` or `halted`. The message says which
+        condition holds and what clears it.
+      headers:
+        Retry-After:
+          $ref: '#/components/headers/RetryAfter'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            no_primary:
+              summary: The cluster is choosing a primary
+              value:
+                c: { p: node-b, s: node-b }
+                error:
+                  code: no_primary
+                  message: The cluster is choosing a primary. Try again in a few seconds.
+                  retryable: true
+                  details: {}
 
   schemas:
     ClusterInfo:
@@ -70,17 +429,15 @@ components:
       required: [p, s]
       properties:
         p:
-          type: string
+          $ref: '#/components/schemas/NodeName'
           description: "Processed by: the node that handled the request."
-          examples: [node-a]
         s:
-          type: string
+          $ref: '#/components/schemas/NodeName'
           description: "Self: the node that the client is connected to."
-          examples: [node-b]
 
     Envelope:
       type: object
-      description: What every answer has.
+      description: What every answer has. Each operation says what `data` holds.
       required: [c, data]
       properties:
         c:
@@ -96,31 +453,49 @@ components:
           required: [changeset, warnings]
           properties:
             changeset:
-              type: string
+              $ref: '#/components/schemas/ChangesetID'
               description: The changeset that the write produced.
-              examples: [cs-42]
             warnings:
               type: array
-              description: |-
-                What was accepted but is probably not what was meant. The shape of a warning is not decided yet.
+              description: What was accepted but is probably not what was meant.
+              maxItems: 100
+              items:
+                $ref: '#/components/schemas/Warning'
+
+    Warning:
+      type: object
+      description: Something that was accepted, but is probably not what was meant, such as an answer that can never be used.
+      required: [message]
+      properties:
+        message:
+          type: string
+          maxLength: 1000
+          description: For people. It may change.
+        field:
+          type: string
+          maxLength: 256
+          description: The path of the field that it is about, if it is about one.
+          examples: ['answers[1]']
+
+    Page:
+      type: object
+      description: How to go on with a list.
+      required: [next]
+      properties:
+        next:
+          type: string
+          maxLength: 512
+          description: The cursor of the next page. Empty on the last one.
 
     ListEnvelope:
-      description: One page of a list.
+      description: One page of a list. Each operation says what the entries of `data` are.
       allOf:
         - $ref: '#/components/schemas/Envelope'
         - type: object
           required: [page]
           properties:
-            data:
-              type: array
-              description: The entries.
             page:
-              type: object
-              required: [next]
-              properties:
-                next:
-                  type: string
-                  description: The cursor of the next page.
+              $ref: '#/components/schemas/Page'
 
     FanOutEnvelope:
       description: An answer that was put together from several nodes.
@@ -132,8 +507,14 @@ components:
             missing:
               type: array
               description: The nodes that did not answer. If there are any, `data` is not complete.
+              maxItems: 64
               items:
-                type: string
+                $ref: '#/components/schemas/NodeName'
+
+    Empty:
+      type: object
+      description: Nothing. It is the `data` of an answer that has nothing to say but that it worked.
+      additionalProperties: false
 
     Error:
       type: object
@@ -144,6 +525,7 @@ components:
           $ref: '#/components/schemas/ClusterInfo'
         error:
           type: object
+          description: What went wrong.
           required: [code, message, retryable, details]
           properties:
             code:
@@ -157,23 +539,188 @@ components:
                 - safe_mode
                 - not_found
                 - unknown_node
+                - method_not_allowed
                 - conflict_unresolved
                 - write_requires_primary
                 - in_use
                 - version_mismatch
                 - too_large
+                - unsupported_media_type
                 - rate_limited
+                - internal_error
                 - no_primary
                 - node_unreachable
                 - halted
             message:
               type: string
+              maxLength: 1000
               description: For people. It may change.
             retryable:
               type: boolean
               description: Whether the same request may succeed later without any change.
             details:
-              type: object
-              description: |-
-                What it holds depends on the code. For `validation_failed` it lists each problem with the path of
-                its field, and for `in_use` what depends on the item.
+              $ref: '#/components/schemas/ErrorDetails'
+
+    ErrorDetails:
+      type: object
+      description: What it holds depends on the code. For most codes it is empty.
+      properties:
+        problems:
+          type: array
+          description: For `validation_failed`, each value that is not valid.
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/Problem'
+        used_by:
+          type: array
+          description: For `in_use`, what depends on the item.
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/Dependent'
+
+    Problem:
+      type: object
+      description: One value that is not valid.
+      required: [field, message]
+      properties:
+        field:
+          type: string
+          maxLength: 256
+          description: Its path in the body.
+          examples: ['answers[0].ttl']
+        message:
+          type: string
+          maxLength: 1000
+          description: What is wrong with it, for people.
+
+    Dependent:
+      type: object
+      description: An item that depends on another.
+      required: [kind, id]
+      properties:
+        kind:
+          type: string
+          maxLength: 64
+          description: What it is.
+          examples: [zone]
+        id:
+          type: string
+          maxLength: 256
+          description: As in the path of the item.
+
+    # Values that several areas use.
+
+    NodeName:
+      type: string
+      description: The name of a node.
+      minLength: 1
+      maxLength: 253
+      pattern: '^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?$'
+      examples: [node-a]
+
+    ChangesetID:
+      type: string
+      description: The ID of a changeset, which is one change to the configuration.
+      minLength: 1
+      maxLength: 64
+      examples: [cs-42]
+
+    Time:
+      type: integer
+      format: int64
+      description: A moment, in Unix milliseconds in UTC.
+      minimum: 0
+      maximum: 253402300799999
+      examples: [1798675200000]
+
+    Seconds:
+      type: integer
+      description: A length of time in seconds.
+      minimum: 0
+      maximum: 31536000
+      examples: [300]
+
+    DomainName:
+      type: string
+      description: A full DNS name in lower case, without the dot at the end. It may start with `*.`.
+      minLength: 1
+      maxLength: 253
+      examples: [nas.home.example.com]
+
+    IPAddress:
+      type: string
+      description: An IPv4 or IPv6 address.
+      minLength: 2
+      maxLength: 45
+      examples: [192.0.2.10, '2001:db8::10']
+
+    Prefix:
+      type: string
+      description: An address or a range of addresses, as a prefix. A single address may leave out the length.
+      minLength: 2
+      maxLength: 49
+      examples: [192.0.2.0/24, '2001:db8:1::/64', 192.0.2.10]
+
+    RecordType:
+      type: string
+      description: The type of a DNS record.
+      enum: [A, AAAA, CNAME, MX, TXT, SRV, PTR, NS, CAA, HTTPS, SVCB]
+
+    Role:
+      type: string
+      description: What a user may do. Each role includes those before it.
+      enum: [viewer, editor, admin, root]
+
+    UserName:
+      type: string
+      description: The name that a user signs in with.
+      minLength: 1
+      maxLength: 64
+      examples: [alex]
+
+    ClientGroupKey:
+      type: string
+      description: The key of a client group, which its path has too.
+      minLength: 1
+      maxLength: 64
+      pattern: '^[a-z0-9]([a-z0-9-]*[a-z0-9])?$'
+      examples: [tvs]
+
+    Client:
+      description: Whose queries something applies to, as a client group or as addresses.
+      oneOf:
+        - $ref: '#/components/schemas/ClientOfGroup'
+        - $ref: '#/components/schemas/ClientOfPrefix'
+      discriminator:
+        propertyName: kind
+        mapping:
+          group: '#/components/schemas/ClientOfGroup'
+          prefix: '#/components/schemas/ClientOfPrefix'
+
+    ClientOfGroup:
+      type: object
+      description: The clients of a group.
+      required: [kind, group]
+      properties:
+        kind:
+          const: group
+        group:
+          $ref: '#/components/schemas/ClientGroupKey'
+        name:
+          type: string
+          maxLength: 100
+          description: The name of the group, in answers. It is ignored in a request.
+
+    ClientOfPrefix:
+      type: object
+      description: One address or a range.
+      required: [kind, prefix]
+      properties:
+        kind:
+          const: prefix
+        prefix:
+          $ref: '#/components/schemas/Prefix'
+        name:
+          type: string
+          maxLength: 100
+          description: The name of the device with this address, in answers, if it is known. It is ignored in a request.

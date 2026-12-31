@@ -1,0 +1,856 @@
+# What the nodes have done: statistics and the query log. See CONVENTIONS.md.
+paths:
+  stats:
+    get:
+      operationId: getStats
+      tags: [Observation]
+      x-status: planned
+      summary: Read the statistics of one node
+      description: |-
+        What one node counted. Each node keeps its own numbers, so choose the node with `X-Host`. Without it, they are
+        those of the primary. `/cluster/stats` adds up all nodes.
+
+        Every role may read it, but the names and clients in it are left out for those who may not read the query log.
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/XHost'
+        - $ref: '#/parameters/StatsRange'
+        - $ref: '#/parameters/StatsTop'
+      responses:
+        '200':
+          description: The statistics of the node.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/schemas/Stats'
+              examples:
+                day:
+                  summary: The last 24 hours of a node, with one of the intervals
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      from_at: 1798588800000
+                      to_at: 1798675200000
+                      queries: 31020
+                      clients: 21
+                      answers: { cache: 18922, upstream: 5874, blocked: 5864, local: 340, failed: 20 }
+                      cache: { used_bytes: 48000000, size_bytes: 48000000 }
+                      answer_ms: 0.4
+                      upstream_ms: 14
+                      interval: 1800
+                      intervals:
+                        - { start_at: 1798588800000, answered: 523, blocked: 122 }
+                      top_asked:
+                        entries:
+                          - { name: www.example.com, queries: 1410, overcount: 0 }
+                        other: 29610
+                      top_blocked:
+                        entries:
+                          - name: ads.example.com
+                            queries: 775
+                            overcount: 0
+                            lists:
+                              - { id: 5b1f0c6d2e8a49b7903c4d5e6f708192, name: Ads }
+                        other: 5089
+                      top_clients:
+                        entries:
+                          - { address: 192.0.2.70, name: Living room TV, queries: 8281, overcount: 0 }
+                        other: 22739
+                      blocklists: { unique_names: 247890, memory_bytes: 6000000 }
+                      query_log_from_at: 1798672920000
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+  queryLog:
+    get:
+      operationId: listQueries
+      tags: [Observation]
+      x-status: planned
+      summary: Read the query log of one node
+      description: |-
+        The queries that one node still remembers and that fit all filters, the newest first. Each node has its own log,
+        so choose the node with `X-Host`. Without it, it is that of the primary.
+
+        To follow the log, ask again with `after_at` as the time of the newest entry.
+
+        It shows what everyone in the house looks at, so it needs the role editor. A setting lets viewers read it too.
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/XHost'
+        - $ref: '#/parameters/QueryResult'
+        - $ref: '#/parameters/QueryIsAllowed'
+        - $ref: '#/parameters/QueryClient'
+        - $ref: '#/parameters/QueryName'
+        - $ref: '#/parameters/QueryList'
+        - $ref: '#/parameters/QueryAfter'
+        - $ref: '#/parameters/QueryBefore'
+        - $ref: 'openapi.yaml#/components/parameters/Cursor'
+        - $ref: 'openapi.yaml#/components/parameters/Limit'
+      responses:
+        '200':
+          description: The queries.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/ListEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        maxItems: 500
+                        items:
+                          $ref: '#/schemas/QueryLogEntry'
+              examples:
+                queries:
+                  summary: A blocked query, and one that an upstream answered
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      - id: q-84211
+                        node: node-a
+                        asked_at: 1798675200000
+                        client: { address: 192.0.2.70, name: Living room TV }
+                        name: ads.example.com
+                        type: A
+                        result: blocked
+                        is_allowed: false
+                        rcode: NOERROR
+                        reason:
+                          decided_by: blocklist
+                          client_groups:
+                            - { kind: group, group: tvs, name: TVs }
+                          lists:
+                            - { id: 5b1f0c6d2e8a49b7903c4d5e6f708192, name: Ads }
+                      - id: q-84210
+                        node: node-a
+                        asked_at: 1798675199000
+                        client: { address: 192.0.2.22, name: Office laptop }
+                        name: mail.example.org
+                        type: A
+                        result: upstream
+                        is_allowed: false
+                        rcode: NOERROR
+                        took_ms: 18
+                        reason:
+                          decided_by: upstream
+                          upstream:
+                            group: default
+                            answered_by: resolver-a
+                            values: [198.51.100.7]
+                    page: { next: eyJiZWZvcmUiOjg0MjEwfQ }
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+  clusterStats:
+    get:
+      operationId: getClusterStats
+      tags: [Observation]
+      x-status: planned
+      summary: Read the statistics of all nodes together
+      description: |-
+        Asks every node for its statistics, for a short time only, and adds them up. The nodes that did not answer are
+        in `missing`, and the numbers do not cover them.
+
+        Every role may read it, but the names and clients in it are left out for those who may not read the query log.
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/XHost'
+        - $ref: '#/parameters/StatsRange'
+        - $ref: '#/parameters/StatsTop'
+      responses:
+        '200':
+          description: The statistics of the nodes that answered.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/FanOutEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/schemas/ClusterStats'
+              examples:
+                day:
+                  summary: Two of three nodes answered
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      from_at: 1798588800000
+                      to_at: 1798675200000
+                      queries: 48210
+                      clients: 21
+                      answers: { cache: 29408, upstream: 9128, blocked: 9114, local: 530, failed: 30 }
+                      cache: { used_bytes: 96000000, size_bytes: 96000000 }
+                      answer_ms: 0.4
+                      upstream_ms: 14
+                      interval: 1800
+                      intervals:
+                        - { start_at: 1798588800000, answered: 813, blocked: 191 }
+                      top_blocked:
+                        entries:
+                          - name: ads.example.com
+                            queries: 1204
+                            overcount: 0
+                            lists:
+                              - { id: 5b1f0c6d2e8a49b7903c4d5e6f708192, name: Ads }
+                        other: 7910
+                      top_clients:
+                        entries:
+                          - { address: 192.0.2.70, name: Living room TV, queries: 12870, overcount: 0 }
+                        other: 35340
+                      nodes:
+                        - { node: node-a, queries: 31020 }
+                        - { node: node-b, queries: 17190 }
+                    missing: [node-c]
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+  clusterQueryLog:
+    get:
+      operationId: listClusterQueries
+      tags: [Observation]
+      x-status: planned
+      summary: Read the query logs of all nodes together
+      description: |-
+        Asks every node for its query log, for a short time only, and merges the answers, the newest first. The nodes
+        that did not answer are in `missing`, and their queries are not in the list. The order is that of the clocks of
+        the nodes, which may differ a little.
+
+        It has pages like the log of one node. It needs the role editor. A setting lets viewers read it too.
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/XHost'
+        - $ref: '#/parameters/QueryResult'
+        - $ref: '#/parameters/QueryIsAllowed'
+        - $ref: '#/parameters/QueryClient'
+        - $ref: '#/parameters/QueryName'
+        - $ref: '#/parameters/QueryList'
+        - $ref: '#/parameters/QueryAfter'
+        - $ref: '#/parameters/QueryBefore'
+        - $ref: 'openapi.yaml#/components/parameters/Cursor'
+        - $ref: 'openapi.yaml#/components/parameters/Limit'
+      responses:
+        '200':
+          description: The queries of the nodes that answered.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/FanOutEnvelope'
+                  - type: object
+                    required: [page]
+                    properties:
+                      data:
+                        type: array
+                        maxItems: 500
+                        items:
+                          $ref: '#/schemas/QueryLogEntry'
+                      page:
+                        $ref: 'openapi.yaml#/components/schemas/Page'
+              examples:
+                queries:
+                  summary: Queries from two nodes, and a node that did not answer
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      - id: q-51377
+                        node: node-b
+                        asked_at: 1798675201000
+                        client: { address: 192.0.2.40, name: Phone }
+                        name: nas.home.example.com
+                        type: A
+                        result: local
+                        is_allowed: false
+                        rcode: NOERROR
+                        took_ms: 0.1
+                        reason:
+                          decided_by: local_name
+                          local_name:
+                            zone: home.example.com
+                            answer: 2
+                            answer_count: 2
+                            values: [192.0.2.10]
+                      - id: q-84211
+                        node: node-a
+                        asked_at: 1798675200000
+                        client: { address: 192.0.2.31 }
+                        name: shop.example.com
+                        type: AAAA
+                        result: cache
+                        is_allowed: true
+                        rcode: NOERROR
+                        took_ms: 0.2
+                        reason:
+                          decided_by: by_hand
+                          by_hand: { kind: allow, name: shop.example.com }
+                          upstream:
+                            group: default
+                            values: ['2001:db8::50']
+                    page: { next: '' }
+                    missing: [node-c]
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+parameters:
+  StatsRange:
+    name: range
+    in: query
+    description: |-
+      How far back the numbers go from now. PROPOSED: no RFC lists the ranges, and these are the two that the web UI
+      offers.
+    schema:
+      type: string
+      enum: [24h, 7d]
+      default: 24h
+  StatsTop:
+    name: top
+    in: query
+    description: |-
+      How many entries each list of the most frequent has at most. PROPOSED: the default and the bounds are those of the
+      setting `stats.top.size` in the schema.
+    schema:
+      type: integer
+      minimum: 1
+      maximum: 255
+      default: 25
+  QueryResult:
+    name: result
+    in: query
+    description: Only the queries that were answered in this way.
+    schema:
+      $ref: '#/schemas/QueryResult'
+  QueryIsAllowed:
+    name: is_allowed
+    in: query
+    description: Only the queries for a name that was allowed by hand, or with `false` only the others.
+    schema:
+      type: boolean
+  QueryClient:
+    name: client
+    in: query
+    description: Only the queries from this address.
+    schema:
+      $ref: 'openapi.yaml#/components/schemas/IPAddress'
+  QueryName:
+    name: name
+    in: query
+    description: Only the queries for names that contain this text. Capitals make no difference.
+    schema:
+      type: string
+      minLength: 1
+      maxLength: 253
+      examples: [example.com]
+  QueryList:
+    name: list
+    in: query
+    description: Only the queries that the blocklist with this ID blocked.
+    schema:
+      type: string
+      minLength: 32
+      maxLength: 32
+      pattern: '^[0-9a-f]{32}$'
+      examples: [5b1f0c6d2e8a49b7903c4d5e6f708192]
+  QueryAfter:
+    name: after_at
+    in: query
+    description: Only the queries that came after this moment.
+    schema:
+      $ref: 'openapi.yaml#/components/schemas/Time'
+      maximum: 253402300799999
+  QueryBefore:
+    name: before_at
+    in: query
+    description: Only the queries that came before this moment.
+    schema:
+      $ref: 'openapi.yaml#/components/schemas/Time'
+      maximum: 253402300799999
+schemas:
+  Stats:
+    type: object
+    description: |-
+      What was counted in a range of time. PROPOSED: RFC 0008 names the endpoint but not its fields, so these are what
+      the dashboard shows and what the schema of `local.db` stores.
+    required: [from_at, to_at, queries, clients, answers, cache, interval, intervals]
+    properties:
+      from_at:
+        $ref: 'openapi.yaml#/components/schemas/Time'
+        description: Where the range starts.
+      to_at:
+        $ref: 'openapi.yaml#/components/schemas/Time'
+        description: Where the range ends.
+      queries:
+        $ref: '#/schemas/StatsCount'
+        description: How many queries there were.
+      clients:
+        $ref: '#/schemas/StatsCount'
+        description: How many different addresses they came from.
+      answers:
+        $ref: '#/schemas/StatsAnswers'
+      cache:
+        $ref: '#/schemas/StatsCache'
+      answer_ms:
+        type: number
+        description: How many milliseconds a typical answer took. Left out if there were no queries.
+        minimum: 0
+        maximum: 3600000
+        examples: [0.4]
+      upstream_ms:
+        type: number
+        description: The same for the answers that an upstream had to be asked for. Left out if there were none.
+        minimum: 0
+        maximum: 3600000
+        examples: [14]
+      interval:
+        $ref: 'openapi.yaml#/components/schemas/Seconds'
+        description: How long each of the `intervals` is.
+        examples: [1800]
+      intervals:
+        type: array
+        description: |-
+          The queries over time, the oldest first. An interval without data, for example because the node was off, is
+          missing from the list. One with zeros means that nobody asked.
+        maxItems: 400
+        items:
+          $ref: '#/schemas/StatsInterval'
+      top_asked:
+        $ref: '#/schemas/StatsTopNames'
+        description: The names asked for most. Left out for those who may not read the query log.
+      top_blocked:
+        $ref: '#/schemas/StatsTopNames'
+        description: The names blocked most. Left out for those who may not read the query log.
+      top_clients:
+        $ref: '#/schemas/StatsTopClients'
+        description: The clients that asked most. Left out for those who may not read the query log.
+      blocklists:
+        $ref: '#/schemas/StatsBlocklists'
+        description: The blocklists in use now. Left out while there are none.
+      query_log_from_at:
+        $ref: 'openapi.yaml#/components/schemas/Time'
+        description: |-
+          How far back the query log goes. Left out if it is empty, and for those who may not read it.
+  ClusterStats:
+    description: |-
+      The statistics of all nodes that answered, added up. A client that asked two nodes is counted once. The cache and
+      the memory of the blocklists are the sums over the nodes. The names on the blocklists are not added up, because
+      each node has the same.
+    allOf:
+      - $ref: '#/schemas/Stats'
+      - type: object
+        required: [nodes]
+        properties:
+          nodes:
+            type: array
+            description: How many queries each node had, for those that answered.
+            maxItems: 64
+            items:
+              $ref: '#/schemas/StatsOfNode'
+  StatsOfNode:
+    type: object
+    description: The part of one node.
+    required: [node, queries]
+    properties:
+      node:
+        $ref: 'openapi.yaml#/components/schemas/NodeName'
+      queries:
+        $ref: '#/schemas/StatsCount'
+        description: How many queries the node had.
+  StatsCount:
+    type: integer
+    format: int64
+    description: How often something happened.
+    minimum: 0
+    maximum: 1000000000000
+  StatsAnswers:
+    type: object
+    description: How the queries were answered. The numbers add up to all queries.
+    required: [cache, upstream, blocked, local, failed]
+    properties:
+      cache:
+        $ref: '#/schemas/StatsCount'
+        description: Answered from the cache.
+      upstream:
+        $ref: '#/schemas/StatsCount'
+        description: Answered by an upstream.
+      blocked:
+        $ref: '#/schemas/StatsCount'
+        description: Blocked, by a list or by hand.
+      local:
+        $ref: '#/schemas/StatsCount'
+        description: Answered from a local name.
+      failed:
+        $ref: '#/schemas/StatsCount'
+        description: Not answered, because no upstream did.
+  StatsCache:
+    type: object
+    description: The cache of answers, as it is now.
+    required: [used_bytes, size_bytes]
+    properties:
+      used_bytes:
+        type: integer
+        format: int64
+        description: How much memory it uses.
+        minimum: 0
+        maximum: 1099511627776
+      size_bytes:
+        type: integer
+        format: int64
+        description: How much memory it may use. If `dns.cache.size` is `auto`, this is what results from it.
+        minimum: 0
+        maximum: 1099511627776
+  StatsInterval:
+    type: object
+    description: The queries of one interval.
+    required: [start_at, answered, blocked]
+    properties:
+      start_at:
+        $ref: 'openapi.yaml#/components/schemas/Time'
+        description: Where the interval starts.
+      answered:
+        $ref: '#/schemas/StatsCount'
+        description: How many queries were not blocked.
+      blocked:
+        $ref: '#/schemas/StatsCount'
+        description: How many were blocked.
+  StatsOvercount:
+    type: integer
+    format: int64
+    description: |-
+      By how much `queries` may be too high, because only a limited number of entries is counted. It is never too low. 0
+      means that it is exact, which is usual at home.
+    minimum: 0
+    maximum: 1000000000000
+  StatsTopNames:
+    type: object
+    description: The most frequent names.
+    required: [entries, other]
+    properties:
+      entries:
+        type: array
+        description: The names, the most frequent first.
+        maxItems: 255
+        items:
+          $ref: '#/schemas/StatsTopName'
+      other:
+        $ref: '#/schemas/StatsCount'
+        description: How many queries were for names that are not in the list.
+  StatsTopName:
+    type: object
+    description: A name and how often it was asked for.
+    required: [name, queries, overcount]
+    properties:
+      name:
+        $ref: '#/schemas/QueryLogName'
+      queries:
+        $ref: '#/schemas/StatsCount'
+        description: How often it was asked for.
+      overcount:
+        $ref: '#/schemas/StatsOvercount'
+      lists:
+        type: array
+        description: |-
+          For a blocked name, the blocklists that have it now. Left out if it was blocked by hand or is on none any
+          more.
+        maxItems: 1024
+        items:
+          $ref: '#/schemas/QueryLogList'
+  StatsTopClients:
+    type: object
+    description: The busiest clients.
+    required: [entries, other]
+    properties:
+      entries:
+        type: array
+        description: The clients, the busiest first.
+        maxItems: 255
+        items:
+          $ref: '#/schemas/StatsTopClient'
+      other:
+        $ref: '#/schemas/StatsCount'
+        description: How many queries came from clients that are not in the list.
+  StatsTopClient:
+    type: object
+    description: A client and how much it asked.
+    required: [address, queries, overcount]
+    properties:
+      address:
+        $ref: 'openapi.yaml#/components/schemas/IPAddress'
+      name:
+        type: string
+        maxLength: 253
+        description: The name of the device, if it is known.
+        examples: [Living room TV]
+      queries:
+        $ref: '#/schemas/StatsCount'
+        description: How many queries it sent.
+      overcount:
+        $ref: '#/schemas/StatsOvercount'
+  StatsBlocklists:
+    type: object
+    description: |-
+      The blocklists that are in use, taken together. PROPOSED: the Blocklists page shows these numbers, and a list of
+      blocklists has no place for them.
+    required: [unique_names, memory_bytes]
+    properties:
+      unique_names:
+        type: integer
+        description: How many different names are blocked. A name on two lists is counted once.
+        minimum: 0
+        maximum: 1000000000
+      memory_bytes:
+        type: integer
+        format: int64
+        description: How much memory they use.
+        minimum: 0
+        maximum: 1099511627776
+  QueryResult:
+    type: string
+    description: |-
+      How a query was answered.
+
+      - `blocked`: by a list or by hand, so it was not asked any further
+      - `local`: from a local name
+      - `cache`: from the cache
+      - `upstream`: by an upstream
+      - `failed`: not at all, because no upstream answered
+    enum: [blocked, local, cache, upstream, failed]
+  QueryLogName:
+    type: string
+    description: |-
+      A name as a client asked for it, in lower case and without the dot at the end. The root is a single dot. Clients
+      can ask for anything, so bytes that are not printable are written as a backslash and three digits.
+    minLength: 1
+    maxLength: 1024
+    examples: [ads.example.com]
+  QueryLogList:
+    type: object
+    description: A blocklist that has a name.
+    required: [id, name]
+    properties:
+      id:
+        type: string
+        description: The ID of the list, as in its path.
+        minLength: 32
+        maxLength: 32
+        pattern: '^[0-9a-f]{32}$'
+        examples: [5b1f0c6d2e8a49b7903c4d5e6f708192]
+      name:
+        type: string
+        maxLength: 100
+        description: The name of the list.
+        examples: [Ads]
+  QueryLogClient:
+    type: object
+    description: The device that asked.
+    required: [address]
+    properties:
+      address:
+        $ref: 'openapi.yaml#/components/schemas/IPAddress'
+      name:
+        type: string
+        maxLength: 253
+        description: The name of the device, if it is known.
+        examples: [Living room TV]
+  QueryLogEntry:
+    type: object
+    description: |-
+      One query and what became of it. PROPOSED: no RFC lists the fields, so these are what the Query log page and its
+      drawer show.
+    required: [id, node, asked_at, client, name, type, result, is_allowed, rcode, reason]
+    properties:
+      id:
+        type: string
+        description: The ID of the entry. It is unique on its node, as long as the node remembers it.
+        minLength: 1
+        maxLength: 64
+        examples: [q-84211]
+      node:
+        $ref: 'openapi.yaml#/components/schemas/NodeName'
+        description: The node that was asked.
+      asked_at:
+        $ref: 'openapi.yaml#/components/schemas/Time'
+        description: When the query came, by the clock of the node.
+      client:
+        $ref: '#/schemas/QueryLogClient'
+      name:
+        $ref: '#/schemas/QueryLogName'
+      type:
+        type: string
+        description: The type that was asked for. One without a name is `TYPE` and its number.
+        minLength: 1
+        maxLength: 16
+        examples: [A, HTTPS, TYPE65280]
+      result:
+        $ref: '#/schemas/QueryResult'
+      is_allowed:
+        type: boolean
+        description: Whether the name was allowed by hand, so that no blocklist was asked.
+      rcode:
+        type: string
+        description: The response code of the answer.
+        minLength: 1
+        maxLength: 16
+        examples: [NOERROR, NXDOMAIN, SERVFAIL]
+      took_ms:
+        type: number
+        description: |-
+          How many milliseconds the answer took, or how long minidns waited if `result` is `failed`. Left out for a
+          blocked query.
+        minimum: 0
+        maximum: 3600000
+        examples: [18]
+      reason:
+        $ref: '#/schemas/QueryLogReason'
+  QueryLogReason:
+    type: object
+    description: |-
+      Why the query was answered in this way, by the configuration of that time. `POST /dns/lookup` says what would
+      happen now, and gives the entry of a list that matches.
+    required: [decided_by]
+    properties:
+      decided_by:
+        type: string
+        description: |-
+          What decided the answer.
+
+          - `local_name`: a local name, in `local_name`
+          - `by_hand`: a name allowed or blocked by hand, in `by_hand`
+          - `blocklist`: subscribed lists, in `lists`
+          - `upstream`: none of these, so an upstream was asked or the cache had its answer
+        enum: [local_name, by_hand, blocklist, upstream]
+      client_groups:
+        type: array
+        description: The client groups that the client was in, the closest first. Left out if it was in none.
+        maxItems: 100
+        items:
+          $ref: 'openapi.yaml#/components/schemas/ClientOfGroup'
+      local_name:
+        $ref: '#/schemas/QueryLogLocalName'
+      by_hand:
+        $ref: '#/schemas/QueryLogByHand'
+      lists:
+        type: array
+        description: The blocklists that blocked it. Left out if none did.
+        maxItems: 1024
+        items:
+          $ref: '#/schemas/QueryLogList'
+      blocked_target:
+        $ref: '#/schemas/QueryLogName'
+        description: |-
+          The name that is blocked, if it is not the one asked for but one that the answer pointed to with a CNAME.
+      upstream:
+        $ref: '#/schemas/QueryLogUpstream'
+        description: Where the answer came from, also if the cache had it. Left out if the query did not get that far.
+  QueryLogLocalName:
+    type: object
+    description: The local name that decided, and which of its answers the client got.
+    required: [zone, answer, answer_count, values]
+    properties:
+      zone:
+        $ref: 'openapi.yaml#/components/schemas/DomainName'
+        description: The zone of the name.
+      answer:
+        type: integer
+        description: The place of the answer that was used, counted from 1.
+        minimum: 1
+        maximum: 1000
+      answer_count:
+        type: integer
+        description: How many answers the name had.
+        minimum: 1
+        maximum: 1000
+      clients:
+        type: array
+        description: Whom that answer is for. Left out if it is for everyone else.
+        maxItems: 100
+        items:
+          $ref: 'openapi.yaml#/components/schemas/Client'
+      values:
+        type: array
+        description: What the client got. Empty if it was told that the name does not exist or has no such data.
+        maxItems: 100
+        items:
+          type: string
+          maxLength: 4096
+          description: A value as in a zone file.
+          examples: [192.0.2.10]
+  QueryLogByHand:
+    type: object
+    description: The name allowed or blocked by hand that decided.
+    required: [kind, name]
+    properties:
+      kind:
+        type: string
+        description: Whether it allows or blocks.
+        enum: [allow, block]
+      name:
+        $ref: 'openapi.yaml#/components/schemas/DomainName'
+        description: The name of the entry. It can be one above the name that was asked for.
+      client:
+        $ref: 'openapi.yaml#/components/schemas/ClientOfGroup'
+        description: The client group that the entry is for. Left out if it is for everyone.
+      added_by:
+        $ref: 'openapi.yaml#/components/schemas/UserName'
+        description: Who added the entry. Left out if it is not known.
+  QueryLogUpstream:
+    type: object
+    description: The upstream group that was chosen, and what it answered.
+    required: [group]
+    properties:
+      group:
+        type: string
+        description: The key of the upstream group.
+        minLength: 1
+        maxLength: 64
+        examples: [default]
+      rule:
+        type: string
+        description: |-
+          The ID of the routing rule that chose the group. Left out if none fitted and it is the default group.
+        minLength: 1
+        maxLength: 512
+        examples: [rule-7]
+      answered_by:
+        type: string
+        description: The key of the upstream that answered. Left out if none did or the cache had the answer.
+        minLength: 1
+        maxLength: 64
+        examples: [resolver-a]
+      values:
+        type: array
+        description: What it answered. Left out if there was no answer.
+        maxItems: 100
+        items:
+          type: string
+          maxLength: 4096
+          description: A value as in a zone file.
+          examples: [198.51.100.7]

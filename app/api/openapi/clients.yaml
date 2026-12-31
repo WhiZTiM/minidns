@@ -1,0 +1,580 @@
+# Client groups, and the clients that a node has seen.
+paths:
+  client-groups:
+    parameters:
+      - $ref: 'openapi.yaml#/components/parameters/XHost'
+    get:
+      operationId: listClientGroups
+      tags: [Clients]
+      summary: List the client groups
+      description: |-
+        The groups in order of name, with what uses each one and which others it overlaps. Every role can read them.
+      x-status: planned
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/Cursor'
+        - $ref: 'openapi.yaml#/components/parameters/Limit'
+      responses:
+        '200':
+          description: The groups.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/ListEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        maxItems: 500
+                        items:
+                          $ref: '#/schemas/ClientGroup'
+              examples:
+                groups:
+                  summary: Two groups that overlap
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      - key: kids
+                        name: Kids
+                        prefixes: [192.0.2.64/26]
+                        device_count: 3
+                        uses:
+                          - { kind: routing-rule, id: r-kids, upstream_group: family }
+                        overlaps: []
+                      - key: tvs
+                        name: TVs
+                        prefixes: [192.0.2.70, 192.0.2.71]
+                        device_count: 2
+                        uses:
+                          - { kind: name, zone: home.example.com, name: nas.home.example.com, answer: 1 }
+                        overlaps:
+                          - { prefix: 192.0.2.70, group: kids, name: Kids }
+                          - { prefix: 192.0.2.71, group: kids, name: Kids }
+                    page: { next: '' }
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+    post:
+      operationId: createClientGroup
+      tags: [Clients]
+      summary: Add a client group
+      description: |-
+        The key is chosen here and never changes. A key or a name that another group has is refused with
+        `validation_failed`. If another group has the identical prefix, the write returns a warning, because the group
+        with the lower key wins where only one can. Needs the role `editor`.
+      x-status: planned
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: 'openapi.yaml#/components/parameters/CSRFToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/schemas/ClientGroupCreate'
+            examples:
+              guests:
+                summary: The guest network
+                value:
+                  key: guests
+                  name: Guests
+                  prefixes: [192.0.2.128/26, '2001:db8:0:2::/64']
+      responses:
+        '200':
+          description: The new group.
+          headers:
+            ETag:
+              $ref: 'openapi.yaml#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/WriteEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/schemas/ClientGroup'
+              examples:
+                guests:
+                  summary: The group was added
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      key: guests
+                      name: Guests
+                      prefixes: [192.0.2.128/26, '2001:db8:0:2::/64']
+                      device_count: 6
+                      uses: []
+                      overlaps: []
+                    changeset: cs-48
+                    warnings: []
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '409':
+          $ref: 'openapi.yaml#/components/responses/Conflict'
+        '413':
+          $ref: 'openapi.yaml#/components/responses/TooLarge'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+
+  client-group:
+    parameters:
+      - $ref: '#/parameters/ClientGroupPath'
+      - $ref: 'openapi.yaml#/components/parameters/XHost'
+    get:
+      operationId: getClientGroup
+      tags: [Clients]
+      summary: Read a client group
+      description: The group, with everything that uses it. Every role can read it.
+      x-status: planned
+      responses:
+        '200':
+          description: The group.
+          headers:
+            ETag:
+              $ref: 'openapi.yaml#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/schemas/ClientGroup'
+              examples:
+                guests:
+                  summary: A group that a name and a blocklist use
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      key: guests
+                      name: Guests
+                      prefixes: [192.0.2.128/26, '2001:db8:0:2::/64']
+                      device_count: 6
+                      uses:
+                        - { kind: name, zone: home.example.com, name: nas.home.example.com, answer: 1 }
+                        - kind: blocklist
+                          id: 5b1f0c6d2e8a49b7903c4d5e6f708192
+                          name: Ads and trackers
+                          is_excepted: true
+                      overlaps: []
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+    put:
+      operationId: replaceClientGroup
+      tags: [Clients]
+      summary: Change or add a client group
+      description: |-
+        Replaces the name and the addresses, and adds the group if there is none with this key. Other addresses change
+        everything that uses the group at once. Needs the role `editor`.
+      x-status: planned
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: 'openapi.yaml#/components/parameters/IfMatch'
+        - $ref: 'openapi.yaml#/components/parameters/CSRFToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/schemas/ClientGroupWrite'
+            examples:
+              guests:
+                summary: The guest network, with IPv6
+                value:
+                  name: Guests
+                  prefixes: [192.0.2.128/26, '2001:db8:0:2::/64']
+      responses:
+        '200':
+          description: The group as it is now.
+          headers:
+            ETag:
+              $ref: 'openapi.yaml#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/WriteEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/schemas/ClientGroup'
+              examples:
+                guests:
+                  summary: The group was changed
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      key: guests
+                      name: Guests
+                      prefixes: [192.0.2.128/26, '2001:db8:0:2::/64']
+                      device_count: 6
+                      uses: []
+                      overlaps: []
+                    changeset: cs-49
+                    warnings: []
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '409':
+          $ref: 'openapi.yaml#/components/responses/Conflict'
+        '412':
+          $ref: 'openapi.yaml#/components/responses/VersionMismatch'
+        '413':
+          $ref: 'openapi.yaml#/components/responses/TooLarge'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+    delete:
+      operationId: deleteClientGroup
+      tags: [Clients]
+      summary: Delete a client group
+      description: |-
+        Refused with `in_use` while an answer, a blocklist, a filter or a routing rule names the group. `details` has
+        what does. Needs the role `editor`.
+      x-status: planned
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: 'openapi.yaml#/components/parameters/IfMatch'
+        - $ref: 'openapi.yaml#/components/parameters/CSRFToken'
+      responses:
+        '200':
+          description: The group was deleted.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/WriteEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: 'openapi.yaml#/components/schemas/Empty'
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '409':
+          $ref: 'openapi.yaml#/components/responses/Conflict'
+        '412':
+          $ref: 'openapi.yaml#/components/responses/VersionMismatch'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+
+  clients-recent:
+    parameters:
+      - $ref: 'openapi.yaml#/components/parameters/XHost'
+    get:
+      operationId: listRecentClients
+      tags: [Clients]
+      summary: List the clients seen lately
+      description: |-
+        The addresses that sent queries to a node, the latest first, so that a form can offer them. The node's own
+        queries are left out.
+
+        Each node only knows its own clients, and they are not synced. Without `X-Host` the primary answers with those
+        that asked it.
+      x-status: planned
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/Cursor'
+        - $ref: 'openapi.yaml#/components/parameters/Limit'
+      responses:
+        '200':
+          description: The clients.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/ListEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        maxItems: 500
+                        items:
+                          $ref: '#/schemas/ClientRecent'
+              examples:
+                clients:
+                  summary: A device with a name, and one without
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      - address: 192.0.2.70
+                        name: tv.home.example.com
+                        first_seen_at: 1790812800000
+                        last_seen_at: 1798675200000
+                        groups:
+                          - { group: tvs, name: TVs }
+                          - { group: kids, name: Kids }
+                      - address: 192.0.2.21
+                        first_seen_at: 1798588800000
+                        last_seen_at: 1798671600000
+                        groups: []
+                    page: { next: '' }
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+
+parameters:
+  ClientGroupPath:
+    name: key
+    in: path
+    required: true
+    description: The key of the group.
+    schema:
+      $ref: 'openapi.yaml#/components/schemas/ClientGroupKey'
+
+schemas:
+  ClientGroupWrite:
+    type: object
+    description: What can be changed about a client group.
+    required: [name, prefixes]
+    properties:
+      name:
+        type: string
+        description: What people see. No other group may have the same name.
+        minLength: 1
+        maxLength: 100
+        examples: [Guests]
+      prefixes:
+        type: array
+        description: |-
+          The addresses and ranges that are in the group. A device with an IPv4 and an IPv6 address is only recognised
+          by both if both are here. A range is returned from its first address: `192.0.2.140/26` becomes
+          `192.0.2.128/26`.
+        minItems: 1
+        maxItems: 256
+        items:
+          $ref: 'openapi.yaml#/components/schemas/Prefix'
+
+  ClientGroupCreate:
+    description: A new client group.
+    allOf:
+      - $ref: '#/schemas/ClientGroupWrite'
+      - type: object
+        required: [key]
+        properties:
+          key:
+            $ref: 'openapi.yaml#/components/schemas/ClientGroupKey'
+            description: What everything else names the group by. It never changes.
+
+  ClientGroup:
+    description: |-
+      A named set of addresses.
+
+      PROPOSED: `device_count`, `uses` and `overlaps` are worked out by the server. RFC 0009 asks for the last two but
+      gives no shape, and the page also shows the number of devices.
+    allOf:
+      - $ref: '#/schemas/ClientGroupWrite'
+      - type: object
+        required: [key, device_count, uses, overlaps]
+        properties:
+          key:
+            $ref: 'openapi.yaml#/components/schemas/ClientGroupKey'
+          device_count:
+            type: integer
+            description: How many addresses of the group the answering node has seen in the last 24 hours.
+            minimum: 0
+            maximum: 1000000
+          uses:
+            type: array
+            description: Everything that names the group. As long as there is something, the group cannot be deleted.
+            maxItems: 1000
+            items:
+              $ref: '#/schemas/ClientGroupUse'
+          overlaps:
+            type: array
+            description: The parts of the group that are in another group too.
+            maxItems: 1000
+            items:
+              $ref: '#/schemas/ClientGroupOverlap'
+
+  ClientGroupOverlap:
+    type: object
+    description: A prefix of the group that lies wholly within another group.
+    required: [prefix, group, name]
+    properties:
+      prefix:
+        $ref: 'openapi.yaml#/components/schemas/Prefix'
+        description: The prefix, as this group has it.
+      group:
+        $ref: 'openapi.yaml#/components/schemas/ClientGroupKey'
+        description: The key of the other group.
+      name:
+        type: string
+        description: The name of the other group.
+        maxLength: 100
+
+  ClientGroupUse:
+    description: Something that names a client group.
+    oneOf:
+      - $ref: '#/schemas/ClientGroupUseByName'
+      - $ref: '#/schemas/ClientGroupUseByBlocklist'
+      - $ref: '#/schemas/ClientGroupUseByFilter'
+      - $ref: '#/schemas/ClientGroupUseByRoutingRule'
+    discriminator:
+      propertyName: kind
+      mapping:
+        name: '#/schemas/ClientGroupUseByName'
+        blocklist: '#/schemas/ClientGroupUseByBlocklist'
+        filter: '#/schemas/ClientGroupUseByFilter'
+        routing-rule: '#/schemas/ClientGroupUseByRoutingRule'
+
+  ClientGroupUseByName:
+    type: object
+    description: An answer of a name in a zone is for the group.
+    required: [kind, zone, name, answer]
+    properties:
+      kind:
+        const: name
+      zone:
+        $ref: 'openapi.yaml#/components/schemas/DomainName'
+        description: The zone of the name.
+      name:
+        $ref: 'openapi.yaml#/components/schemas/DomainName'
+        description: The full name.
+      answer:
+        type: integer
+        description: The place of the answer in the `answers` of the name. The first one is 0.
+        minimum: 0
+        maximum: 63
+
+  ClientGroupUseByBlocklist:
+    type: object
+    description: A blocklist or allowlist is only for some groups, or for everyone but some, and names this one.
+    required: [kind, id, name, is_excepted]
+    properties:
+      kind:
+        const: blocklist
+      id:
+        type: string
+        description: The ID of the list, as in its path.
+        minLength: 32
+        maxLength: 32
+        pattern: '^[0-9a-f]{32}$'
+      name:
+        type: string
+        description: The display name of the list.
+        maxLength: 200
+      is_excepted:
+        type: boolean
+        description: Whether the list is for everyone but this group. If not, it is only for this group and others.
+
+  ClientGroupUseByFilter:
+    type: object
+    description: A name was allowed or blocked by hand for the group.
+    required: [kind, id, name, action]
+    properties:
+      kind:
+        const: filter
+      id:
+        type: string
+        description: The ID of the entry, as `/dns/filters` has it.
+        minLength: 1
+        maxLength: 512
+      name:
+        $ref: 'openapi.yaml#/components/schemas/DomainName'
+        description: The name that was allowed or blocked.
+      action:
+        type: string
+        description: What happens to the name for the group.
+        enum: [allow, block]
+
+  ClientGroupUseByRoutingRule:
+    type: object
+    description: A routing rule sends the queries of the group to an upstream group.
+    required: [kind, id, upstream_group]
+    properties:
+      kind:
+        const: routing-rule
+      id:
+        type: string
+        description: The ID of the rule, as in its path.
+        minLength: 1
+        maxLength: 512
+      domain:
+        $ref: 'openapi.yaml#/components/schemas/DomainName'
+        description: The domain that the rule is about. Left out if it is about every name.
+      upstream_group:
+        type: string
+        description: The key of the upstream group that the queries go to.
+        minLength: 1
+        maxLength: 64
+
+  ClientRecent:
+    type: object
+    description: |-
+      A client that a node has seen.
+
+      PROPOSED: RFC 0008 only says that the addresses are listed. The pages also show a name, when the client was last
+      seen, and its groups.
+    required: [address, first_seen_at, last_seen_at, groups]
+    properties:
+      address:
+        $ref: 'openapi.yaml#/components/schemas/IPAddress'
+      name:
+        type: string
+        description: |-
+          A label for people, if one was found. It may come from the device itself or from the router, so do not trust
+          it. Show it as plain text.
+        minLength: 1
+        maxLength: 253
+        examples: [tv.home.example.com]
+      first_seen_at:
+        $ref: 'openapi.yaml#/components/schemas/Time'
+      last_seen_at:
+        $ref: 'openapi.yaml#/components/schemas/Time'
+      groups:
+        type: array
+        description: The client groups that the address is in, the closest match first.
+        maxItems: 100
+        items:
+          $ref: '#/schemas/ClientRecentGroup'
+
+  ClientRecentGroup:
+    type: object
+    description: A client group that a client is in.
+    required: [group, name]
+    properties:
+      group:
+        $ref: 'openapi.yaml#/components/schemas/ClientGroupKey'
+      name:
+        type: string
+        description: The name of the group.
+        maxLength: 100

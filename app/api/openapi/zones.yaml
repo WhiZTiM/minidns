@@ -1,0 +1,1266 @@
+# Zones, the names in them, and single records. RFC 0010 says how an answer is chosen for a client.
+paths:
+  zones:
+    parameters:
+      - $ref: 'openapi.yaml#/components/parameters/XHost'
+    get:
+      operationId: listZones
+      tags: [Zones]
+      summary: List the zones
+      description: The zones in order of name. Every role can read them.
+      x-status: planned
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/Cursor'
+        - $ref: 'openapi.yaml#/components/parameters/Limit'
+      responses:
+        '200':
+          description: The zones.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/ListEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        maxItems: 500
+                        items:
+                          $ref: '#/schemas/Zone'
+              examples:
+                zones:
+                  summary: A zone of its own for the home, and a public domain
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      - { name: example.com, unlisted: forward, name_count: 1 }
+                      - { name: home.example.com, unlisted: not_found, name_count: 4 }
+                    page: { next: '' }
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+    post:
+      operationId: createZone
+      tags: [Zones]
+      summary: Add a zone
+      description: |-
+        Records that already exist under the name move to the new zone in the same changeset, because a record belongs
+        to the longest zone that its name falls under.
+
+        Without `unlisted`, the server chooses it from the name, and warns if names that are not listed will be sent to
+        the upstream although the zone does not look public. A zone that exists already is refused with
+        `validation_failed`. Needs the role `editor`.
+      x-status: planned
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: 'openapi.yaml#/components/parameters/CSRFToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/schemas/ZoneCreate'
+            examples:
+              home:
+                summary: A zone for the home
+                value: { name: home.example.com, unlisted: not_found }
+      responses:
+        '200':
+          description: The new zone.
+          headers:
+            ETag:
+              $ref: 'openapi.yaml#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/WriteEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/schemas/Zone'
+              examples:
+                home:
+                  summary: The zone was added
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data: { name: home.example.com, unlisted: not_found, name_count: 0 }
+                    changeset: cs-42
+                    warnings: []
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '409':
+          $ref: 'openapi.yaml#/components/responses/Conflict'
+        '413':
+          $ref: 'openapi.yaml#/components/responses/TooLarge'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+
+  zone:
+    parameters:
+      - $ref: '#/parameters/ZonePath'
+      - $ref: 'openapi.yaml#/components/parameters/XHost'
+    get:
+      operationId: getZone
+      tags: [Zones]
+      summary: Read a zone
+      description: Every role can read it.
+      x-status: planned
+      responses:
+        '200':
+          description: The zone.
+          headers:
+            ETag:
+              $ref: 'openapi.yaml#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/schemas/Zone'
+              examples:
+                home:
+                  summary: A zone for the home
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data: { name: home.example.com, unlisted: not_found, name_count: 4 }
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+    put:
+      operationId: replaceZone
+      tags: [Zones]
+      summary: Change or add a zone
+      description: |-
+        Replaces the settings of the zone, and adds the zone if there is none of this name. The name itself cannot be
+        changed. Needs the role `editor`.
+      x-status: planned
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: 'openapi.yaml#/components/parameters/IfMatch'
+        - $ref: 'openapi.yaml#/components/parameters/CSRFToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/schemas/ZoneWrite'
+            examples:
+              forward:
+                summary: Look up names that are not listed
+                value: { unlisted: forward }
+      responses:
+        '200':
+          description: The zone as it is now.
+          headers:
+            ETag:
+              $ref: 'openapi.yaml#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/WriteEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/schemas/Zone'
+              examples:
+                forward:
+                  summary: The setting was changed
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data: { name: example.com, unlisted: forward, name_count: 1 }
+                    changeset: cs-43
+                    warnings: []
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '409':
+          $ref: 'openapi.yaml#/components/responses/Conflict'
+        '412':
+          $ref: 'openapi.yaml#/components/responses/VersionMismatch'
+        '413':
+          $ref: 'openapi.yaml#/components/responses/TooLarge'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+    delete:
+      operationId: deleteZone
+      tags: [Zones]
+      summary: Delete a zone
+      description: |-
+        The records of the zone move to the next longer zone that their names fall under, and take over what it says
+        about names that are not listed. If there is no such zone, a zone that still has records is not deleted. The
+        code is `in_use`, and `details` has the names. Needs the role `editor`.
+      x-status: planned
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: 'openapi.yaml#/components/parameters/IfMatch'
+        - $ref: 'openapi.yaml#/components/parameters/CSRFToken'
+      responses:
+        '200':
+          description: The zone was deleted.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/WriteEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: 'openapi.yaml#/components/schemas/Empty'
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '409':
+          $ref: 'openapi.yaml#/components/responses/Conflict'
+        '412':
+          $ref: 'openapi.yaml#/components/responses/VersionMismatch'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+
+  names:
+    parameters:
+      - $ref: '#/parameters/ZonePath'
+      - $ref: 'openapi.yaml#/components/parameters/XHost'
+    get:
+      operationId: listNames
+      tags: [Names]
+      summary: List the names in a zone
+      description: |-
+        The names that have records, in order, each with all its answers. A name that falls under a more specific zone
+        is in the list of that zone only. Every role can read them.
+      x-status: planned
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/Cursor'
+        - $ref: 'openapi.yaml#/components/parameters/Limit'
+      responses:
+        '200':
+          description: The names.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/ListEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        maxItems: 500
+                        items:
+                          $ref: '#/schemas/Name'
+              examples:
+                names:
+                  summary: An alias and a printer
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      - name: printer.home.example.com
+                        zone: home.example.com
+                        ttl: 300
+                        answers:
+                          - action: values
+                            records: { A: [192.0.2.30] }
+                        fallback: not_found
+                        has_disagreeing_records: false
+                        changed_by: alex
+                        changed_at: 1798675200000
+                      - name: www.home.example.com
+                        zone: home.example.com
+                        ttl: 300
+                        answers:
+                          - action: values
+                            records: { CNAME: [nas.home.example.com] }
+                        fallback: not_found
+                        has_disagreeing_records: false
+                        changed_by: alex
+                        changed_at: 1798675200000
+                    page: { next: '' }
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+    post:
+      operationId: createName
+      tags: [Names]
+      summary: Add a name
+      description: |-
+        Writes the records of a name that has none yet, in one changeset. It does what `PUT` for the name does, but
+        refuses a name that has records already with `validation_failed`, so that nobody's work is replaced by mistake.
+        Needs the role `editor`.
+      x-status: planned
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: 'openapi.yaml#/components/parameters/CSRFToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/schemas/NameCreate'
+            examples:
+              simple:
+                summary: The same addresses for everyone
+                value:
+                  name: nas.home.example.com
+                  ttl: 300
+                  answers:
+                    - records: { A: [192.0.2.10], AAAA: ['2001:db8::10'] }
+      responses:
+        '200':
+          description: The new name.
+          headers:
+            ETag:
+              $ref: 'openapi.yaml#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/WriteEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/schemas/Name'
+              examples:
+                simple:
+                  summary: The name was added
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      name: nas.home.example.com
+                      zone: home.example.com
+                      ttl: 300
+                      answers:
+                        - action: values
+                          records: { A: [192.0.2.10], AAAA: ['2001:db8::10'] }
+                      fallback: not_found
+                      has_disagreeing_records: false
+                      changed_by: alex
+                      changed_at: 1798675200000
+                    changeset: cs-44
+                    warnings: []
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '409':
+          $ref: 'openapi.yaml#/components/responses/Conflict'
+        '413':
+          $ref: 'openapi.yaml#/components/responses/TooLarge'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+
+  name:
+    parameters:
+      - $ref: '#/parameters/ZonePath'
+      - $ref: '#/parameters/NamePath'
+      - $ref: 'openapi.yaml#/components/parameters/XHost'
+    get:
+      operationId: getName
+      tags: [Names]
+      summary: Read a name
+      description: |-
+        Every record of the name as one list of answers, in the shape in which `PUT` takes them, and with the fallback
+        for clients that no answer matches.
+
+        If the name falls under a more specific zone, the request is refused with `validation_failed`, and the message
+        gives the right path. Every role can read it.
+      x-status: planned
+      responses:
+        '200':
+          description: The name.
+          headers:
+            ETag:
+              $ref: 'openapi.yaml#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/schemas/Name'
+              examples:
+                nas:
+                  summary: Another address for VPN clients, and hidden from guests
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      name: nas.home.example.com
+                      zone: home.example.com
+                      ttl: 300
+                      answers:
+                        - clients: [{ kind: group, group: vpn, name: VPN }]
+                          action: values
+                          records: { A: [192.0.2.200] }
+                        - clients: [{ kind: group, group: guests, name: Guests }]
+                          action: nxdomain
+                        - action: values
+                          records: { A: [192.0.2.10], AAAA: ['2001:db8::10'] }
+                      fallback: not_found
+                      has_disagreeing_records: false
+                      changed_by: alex
+                      changed_at: 1798675200000
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+    put:
+      operationId: replaceName
+      tags: [Names]
+      summary: Write every record of a name
+      description: |-
+        Replaces all records of the name in one changeset, and adds the name if it has none. Types that no answer
+        mentions are deleted.
+
+        - The answers are tried in their order, and a client gets the first one that matches it.
+        - Where an answer gives values for some types only, the server writes `nodata` for the other types that the name
+          has. A client can then never get a local address of one kind and somebody else's of the other.
+        - Groups in `new_client_groups` are created in the same changeset, so that a refused write leaves nothing
+          behind.
+        - An answer that can never be used, because earlier ones cover all of its clients, is accepted with a warning.
+
+        If the name falls under a more specific zone, the request is refused with `validation_failed`, and the message
+        gives the right path. Without `If-Match`, whatever is there is replaced. Needs the role `editor`.
+      x-status: planned
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: 'openapi.yaml#/components/parameters/IfMatch'
+        - $ref: 'openapi.yaml#/components/parameters/CSRFToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/schemas/NameWrite'
+            examples:
+              nas:
+                summary: Different answers, and a new group for the guests
+                value:
+                  ttl: 300
+                  new_client_groups:
+                    guests: { name: Guests, prefixes: [192.0.2.128/26, '2001:db8:0:2::/64'] }
+                  answers:
+                    - clients: [{ kind: group, group: vpn }]
+                      records: { A: [192.0.2.200] }
+                    - clients: [{ kind: group, group: guests }]
+                      action: nxdomain
+                    - records: { A: [192.0.2.10], AAAA: ['2001:db8::10'] }
+              public:
+                summary: A public name that is local for everyone but the guests
+                value:
+                  ttl: 300
+                  answers:
+                    - clients: [{ kind: group, group: guests }]
+                      action: forward
+                    - records: { A: [192.0.2.10] }
+      responses:
+        '200':
+          description: The name as it is now.
+          headers:
+            ETag:
+              $ref: 'openapi.yaml#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/WriteEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/schemas/Name'
+              examples:
+                never_used:
+                  summary: Written, but one answer can never be used
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      name: nas.home.example.com
+                      zone: home.example.com
+                      ttl: 300
+                      answers:
+                        - clients: [{ kind: group, group: guests, name: Guests }]
+                          action: nxdomain
+                        - clients: [{ kind: prefix, prefix: 192.0.2.140 }]
+                          action: values
+                          records: { A: [192.0.2.12] }
+                        - action: values
+                          records: { A: [192.0.2.10] }
+                      fallback: not_found
+                      has_disagreeing_records: false
+                      changed_by: alex
+                      changed_at: 1798675200000
+                    changeset: cs-45
+                    warnings:
+                      - message: This answer is never used. Answer 1 already covers 192.0.2.140.
+                        field: answers[1]
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '409':
+          $ref: 'openapi.yaml#/components/responses/Conflict'
+        '412':
+          $ref: 'openapi.yaml#/components/responses/VersionMismatch'
+        '413':
+          $ref: 'openapi.yaml#/components/responses/TooLarge'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+    delete:
+      operationId: deleteName
+      tags: [Names]
+      summary: Delete a name
+      description: |-
+        Deletes every record of the name in one changeset. Devices may remember the old answer until its TTL is over.
+        Needs the role `editor`.
+      x-status: planned
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: 'openapi.yaml#/components/parameters/IfMatch'
+        - $ref: 'openapi.yaml#/components/parameters/CSRFToken'
+      responses:
+        '200':
+          description: The name was deleted.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/WriteEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: 'openapi.yaml#/components/schemas/Empty'
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '409':
+          $ref: 'openapi.yaml#/components/responses/Conflict'
+        '412':
+          $ref: 'openapi.yaml#/components/responses/VersionMismatch'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+
+  records:
+    parameters:
+      - $ref: 'openapi.yaml#/components/parameters/XHost'
+    get:
+      operationId: listRecords
+      tags: [Records]
+      summary: List the records
+      description: |-
+        The records of all zones as they are stored, one for each name and type, in order of zone and name. To see a
+        name as a whole, read it under its zone. Every role can read them.
+      x-status: planned
+      parameters:
+        - name: zone
+          in: query
+          description: Only the records that belong to this zone.
+          schema:
+            $ref: 'openapi.yaml#/components/schemas/DomainName'
+        - name: type
+          in: query
+          description: Only the records of this type.
+          schema:
+            $ref: 'openapi.yaml#/components/schemas/RecordType'
+        - name: value
+          in: query
+          description: Only the records that have exactly this value in one of their answers, such as an address.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 512
+            examples: [192.0.2.10]
+        - $ref: 'openapi.yaml#/components/parameters/Cursor'
+        - $ref: 'openapi.yaml#/components/parameters/Limit'
+      responses:
+        '200':
+          description: The records.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/ListEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        maxItems: 500
+                        items:
+                          $ref: '#/schemas/Record'
+              examples:
+                by_value:
+                  summary: What points at an address
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      - name: printer.home.example.com
+                        type: A
+                        zone: home.example.com
+                        ttl: 300
+                        answers:
+                          - { action: values, values: [192.0.2.30] }
+                        changed_by: alex
+                        changed_at: 1798675200000
+                    page: { next: '' }
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+    post:
+      operationId: createRecord
+      tags: [Records]
+      summary: Add a record
+      description: |-
+        Adds the record of one name and type. If there is one already, the request is refused with `validation_failed`.
+        The name must fall under a zone. See `PUT` for the record about names that have several types. Needs the role
+        `editor`.
+      x-status: planned
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: 'openapi.yaml#/components/parameters/CSRFToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/schemas/RecordCreate'
+            examples:
+              mail:
+                summary: Two mail servers for a domain
+                value:
+                  name: home.example.com
+                  type: MX
+                  ttl: 3600
+                  answers:
+                    - values: [10 mail.example.org, 20 mail.example.net]
+      responses:
+        '200':
+          description: The new record.
+          headers:
+            ETag:
+              $ref: 'openapi.yaml#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/WriteEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/schemas/Record'
+              examples:
+                mail:
+                  summary: The record was added
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      name: home.example.com
+                      type: MX
+                      zone: home.example.com
+                      ttl: 3600
+                      answers:
+                        - { action: values, values: [10 mail.example.org, 20 mail.example.net] }
+                      changed_by: alex
+                      changed_at: 1798675200000
+                    changeset: cs-46
+                    warnings: []
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '409':
+          $ref: 'openapi.yaml#/components/responses/Conflict'
+        '413':
+          $ref: 'openapi.yaml#/components/responses/TooLarge'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+
+  record:
+    parameters:
+      - $ref: '#/parameters/NamePath'
+      - $ref: '#/parameters/RecordTypePath'
+      - $ref: 'openapi.yaml#/components/parameters/XHost'
+    get:
+      operationId: getRecord
+      tags: [Records]
+      summary: Read a record
+      description: One type of one name, as it is stored. Every role can read it.
+      x-status: planned
+      responses:
+        '200':
+          description: The record.
+          headers:
+            ETag:
+              $ref: 'openapi.yaml#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/schemas/Record'
+              examples:
+                nas:
+                  summary: Different addresses for some clients
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      name: nas.home.example.com
+                      type: A
+                      zone: home.example.com
+                      ttl: 300
+                      answers:
+                        - clients: [{ kind: group, group: vpn, name: VPN }]
+                          action: values
+                          values: [192.0.2.200]
+                        - clients: [{ kind: group, group: guests, name: Guests }]
+                          action: nxdomain
+                        - { action: values, values: [192.0.2.10] }
+                      changed_by: alex
+                      changed_at: 1798675200000
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+    put:
+      operationId: replaceRecord
+      tags: [Records]
+      summary: Write a record
+      description: |-
+        Replaces the record, and adds it if there is none.
+
+        It leaves the other types of the name alone. If their answers are then for different clients, the write is
+        accepted with a warning, because some clients may get an address that they cannot reach. Writing the whole name
+        under its zone avoids that. A write that would give one client both an alias and values of another type is
+        refused. Needs the role `editor`.
+      x-status: planned
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: 'openapi.yaml#/components/parameters/IfMatch'
+        - $ref: 'openapi.yaml#/components/parameters/CSRFToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/schemas/RecordWrite'
+            examples:
+              nas:
+                summary: No IPv6 address for VPN clients
+                value:
+                  ttl: 300
+                  answers:
+                    - clients: [{ kind: group, group: vpn }]
+                      action: nodata
+                    - values: ['2001:db8::10']
+      responses:
+        '200':
+          description: The record as it is now.
+          headers:
+            ETag:
+              $ref: 'openapi.yaml#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/WriteEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/schemas/Record'
+              examples:
+                nas:
+                  summary: Written, but the types of the name disagree
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      name: nas.home.example.com
+                      type: AAAA
+                      zone: home.example.com
+                      ttl: 300
+                      answers:
+                        - clients: [{ kind: group, group: vpn, name: VPN }]
+                          action: nodata
+                        - { action: values, values: ['2001:db8::10'] }
+                      changed_by: alex
+                      changed_at: 1798675200000
+                    changeset: cs-47
+                    warnings:
+                      - message: The A record of this name has other client conditions.
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '409':
+          $ref: 'openapi.yaml#/components/responses/Conflict'
+        '412':
+          $ref: 'openapi.yaml#/components/responses/VersionMismatch'
+        '413':
+          $ref: 'openapi.yaml#/components/responses/TooLarge'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+    delete:
+      operationId: deleteRecord
+      tags: [Records]
+      summary: Delete a record
+      description: |-
+        Deletes one type of the name and leaves the others. If it was the last one, the name is gone, and the zone's
+        `unlisted` decides what clients get. Needs the role `editor`.
+      x-status: planned
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: 'openapi.yaml#/components/parameters/IfMatch'
+        - $ref: 'openapi.yaml#/components/parameters/CSRFToken'
+      responses:
+        '200':
+          description: The record was deleted.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/WriteEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: 'openapi.yaml#/components/schemas/Empty'
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '409':
+          $ref: 'openapi.yaml#/components/responses/Conflict'
+        '412':
+          $ref: 'openapi.yaml#/components/responses/VersionMismatch'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+
+parameters:
+  ZonePath:
+    name: zone
+    in: path
+    required: true
+    description: The name of the zone.
+    schema:
+      $ref: '#/schemas/ZoneName'
+  NamePath:
+    name: name
+    in: path
+    required: true
+    description: |-
+      The full name, such as `nas.home.example.com`, the zone's own name, or a wildcard such as `*.home.example.com`.
+    schema:
+      $ref: 'openapi.yaml#/components/schemas/DomainName'
+  RecordTypePath:
+    name: type
+    in: path
+    required: true
+    description: The type of the record.
+    schema:
+      $ref: 'openapi.yaml#/components/schemas/RecordType'
+
+schemas:
+  ZoneName:
+    type: string
+    description: The domain of a zone, in lower case and without the dot at the end. It cannot be a wildcard.
+    minLength: 1
+    maxLength: 253
+    examples: [home.example.com]
+
+  ZoneUnlisted:
+    type: string
+    description: |-
+      What happens to names under a zone that have no record. With `forward` they are looked up as usual, and with
+      `not_found` they do not exist.
+    enum: [forward, not_found]
+
+  ZoneWrite:
+    type: object
+    description: The settings of a zone.
+    required: [unlisted]
+    properties:
+      unlisted:
+        $ref: '#/schemas/ZoneUnlisted'
+
+  ZoneCreate:
+    type: object
+    description: A new zone.
+    required: [name]
+    properties:
+      name:
+        $ref: '#/schemas/ZoneName'
+      unlisted:
+        $ref: '#/schemas/ZoneUnlisted'
+        description: |-
+          What happens to names that have no record. Without it, it is `not_found` for zones under `home.arpa` and
+          `internal` and for reverse zones of private addresses, and `forward` for all others.
+
+  Zone:
+    description: A domain for which minidns holds records.
+    allOf:
+      - $ref: '#/schemas/ZoneWrite'
+      - type: object
+        required: [name, name_count]
+        properties:
+          name:
+            $ref: '#/schemas/ZoneName'
+          name_count:
+            type: integer
+            description: How many names in the zone have records. Those of a more specific zone do not count.
+            minimum: 0
+            maximum: 1000000
+
+  NameWrite:
+    type: object
+    description: Everything that a name answers.
+    required: [answers]
+    properties:
+      ttl:
+        $ref: '#/schemas/RecordTTL'
+        default: 300
+        description: How many seconds devices may remember an answer. It applies to every record of the name.
+      answers:
+        type: array
+        description: Tried in their order. A client gets the first one that matches it.
+        minItems: 1
+        maxItems: 64
+        items:
+          $ref: '#/schemas/NameAnswer'
+      new_client_groups:
+        type: object
+        description: |-
+          Client groups to create in the same changeset, at most 16, by their keys. The answers name them by the key,
+          like any other group. A key that exists already is refused.
+        additionalProperties:
+          $ref: '#/schemas/NameClientGroup'
+
+  NameCreate:
+    description: A new name with everything that it answers.
+    allOf:
+      - $ref: '#/schemas/NameWrite'
+      - type: object
+        required: [name]
+        properties:
+          name:
+            $ref: 'openapi.yaml#/components/schemas/DomainName'
+            description: The full name. It must fall under the zone in the path, and under no more specific one.
+
+  NameClientGroup:
+    type: object
+    description: A client group that is created together with a name.
+    required: [name, prefixes]
+    properties:
+      name:
+        type: string
+        description: What people see. No other group may have the same name.
+        minLength: 1
+        maxLength: 100
+        examples: [Guests]
+      prefixes:
+        type: array
+        description: The addresses and ranges that are in the group.
+        minItems: 1
+        maxItems: 256
+        items:
+          $ref: 'openapi.yaml#/components/schemas/Prefix'
+
+  NameAnswer:
+    type: object
+    description: What some clients get for a name, for all types at once.
+    properties:
+      clients:
+        type: array
+        description: |-
+          Whom the answer is for. One match is enough. Without this field it is for everyone, and then it must be the
+          last answer.
+        minItems: 1
+        maxItems: 64
+        items:
+          $ref: 'openapi.yaml#/components/schemas/Client'
+      action:
+        $ref: '#/schemas/RecordAction'
+        default: values
+        description: What these clients get. The answers of the API always have it.
+      records:
+        $ref: '#/schemas/NameRecords'
+        description: The values, for `values` only. That action needs at least one.
+
+  NameRecords:
+    type: object
+    description: |-
+      The values of an answer by record type. An alias in `CNAME` has one value and takes the place of every other type.
+      In a zone with `unlisted` set to `forward`, the zone's own name cannot be an alias.
+    additionalProperties: false
+    properties:
+      A:
+        $ref: '#/schemas/RecordValues'
+        description: IPv4 addresses.
+      AAAA:
+        $ref: '#/schemas/RecordValues'
+        description: IPv6 addresses.
+      CNAME:
+        $ref: '#/schemas/RecordValues'
+        description: The one name that this name is an alias for.
+      MX:
+        $ref: '#/schemas/RecordValues'
+        description: Mail servers, each as preference and name.
+      TXT:
+        $ref: '#/schemas/RecordValues'
+        description: Texts, each in double quotes.
+      SRV:
+        $ref: '#/schemas/RecordValues'
+        description: Services, each as priority, weight, port and name.
+      PTR:
+        $ref: '#/schemas/RecordValues'
+        description: The names of an address, for a reverse name.
+      NS:
+        $ref: '#/schemas/RecordValues'
+        description: Name servers.
+      CAA:
+        $ref: '#/schemas/RecordValues'
+        description: Who may issue certificates, each as flags, tag and value.
+      HTTPS:
+        $ref: '#/schemas/RecordValues'
+        description: How to connect to a web server, each as priority, target and parameters.
+      SVCB:
+        $ref: '#/schemas/RecordValues'
+        description: How to connect to a service, each as priority, target and parameters.
+
+  Name:
+    type: object
+    description: |-
+      A name with all its records, as one list of answers.
+
+      PROPOSED: `has_disagreeing_records` is not in RFC 0010, which lets the records of a name disagree but does not say
+      how this list then shows them.
+    required: [name, zone, ttl, answers, fallback, has_disagreeing_records]
+    properties:
+      name:
+        $ref: 'openapi.yaml#/components/schemas/DomainName'
+        description: The full name.
+      zone:
+        $ref: '#/schemas/ZoneName'
+        description: The zone that the name belongs to, which is the longest one that it falls under.
+      ttl:
+        $ref: '#/schemas/RecordTTL'
+        description: How many seconds devices may remember an answer. If the records differ, it is the shortest.
+      answers:
+        type: array
+        description: In the order in which they are tried.
+        minItems: 1
+        maxItems: 64
+        items:
+          $ref: '#/schemas/NameAnswer'
+      fallback:
+        $ref: '#/schemas/ZoneUnlisted'
+        description: |-
+          What clients get that no answer matches, which is what the zone says about names that are not listed. If the
+          last answer is for everyone, no client gets it.
+      has_disagreeing_records:
+        type: boolean
+        description: |-
+          Whether the records of the name have different client conditions or TTLs, because they were written one by
+          one. `answers` then cannot show them exactly, and `GET /dns/records/{name}/{type}` has each as it is stored.
+      changed_by:
+        $ref: 'openapi.yaml#/components/schemas/UserName'
+        description: Who changed the name last. Left out if minidns did, or if the change is no longer in the journal.
+      changed_at:
+        $ref: 'openapi.yaml#/components/schemas/Time'
+        description: When it was changed last. Left out if the change is no longer in the journal.
+
+  RecordTTL:
+    type: integer
+    description: How many seconds a device may remember an answer.
+    minimum: 0
+    maximum: 2147483647
+    examples: [300]
+
+  RecordAction:
+    type: string
+    description: |-
+      What an answer does.
+
+      - `values` gives the values of the answer.
+      - `nodata` says that the name exists but has nothing of this type.
+      - `nxdomain` says that the name does not exist. It holds for every type of the name.
+      - `forward` gives the public answer, as if the name were not listed here. Blocking still applies.
+    enum: [values, nodata, nxdomain, forward]
+
+  RecordValues:
+    type: array
+    description: Values of one type.
+    minItems: 1
+    maxItems: 64
+    items:
+      $ref: '#/schemas/RecordValue'
+
+  RecordValue:
+    type: string
+    description: |-
+      One value as in a zone file: `192.0.2.10` for `A`, `10 mail.example.org` for `MX`, `0 5 443 www.example.com` for
+      `SRV`, and `"v=spf1 -all"` with its quotes for `TXT`. Names in it are full names, without the dot at the end.
+    minLength: 1
+    maxLength: 4096
+    examples: [192.0.2.10, 10 mail.example.org, '"v=spf1 -all"']
+
+  RecordAnswer:
+    type: object
+    description: What some clients get for one type of a name.
+    properties:
+      clients:
+        type: array
+        description: |-
+          Whom the answer is for. One match is enough. Without this field it is for everyone, and then it must be the
+          last answer.
+        minItems: 1
+        maxItems: 64
+        items:
+          $ref: 'openapi.yaml#/components/schemas/Client'
+      action:
+        $ref: '#/schemas/RecordAction'
+        default: values
+        description: What these clients get. The answers of the API always have it.
+      values:
+        $ref: '#/schemas/RecordValues'
+        description: The values, for the action `values` only, which needs them.
+
+  RecordWrite:
+    type: object
+    description: What one type of a name answers.
+    required: [answers]
+    properties:
+      ttl:
+        $ref: '#/schemas/RecordTTL'
+        default: 300
+      answers:
+        type: array
+        description: Tried in their order. A client gets the first one that matches it.
+        minItems: 1
+        maxItems: 64
+        items:
+          $ref: '#/schemas/RecordAnswer'
+
+  RecordCreate:
+    description: A new record.
+    allOf:
+      - $ref: '#/schemas/RecordWrite'
+      - type: object
+        required: [name, type]
+        properties:
+          name:
+            $ref: 'openapi.yaml#/components/schemas/DomainName'
+            description: The full name.
+          type:
+            $ref: 'openapi.yaml#/components/schemas/RecordType'
+
+  Record:
+    type: object
+    description: One type of one name, as it is stored.
+    required: [name, type, zone, ttl, answers]
+    properties:
+      name:
+        $ref: 'openapi.yaml#/components/schemas/DomainName'
+        description: The full name.
+      type:
+        $ref: 'openapi.yaml#/components/schemas/RecordType'
+      zone:
+        $ref: '#/schemas/ZoneName'
+        description: The zone that the record belongs to. The server works it out from the name.
+      ttl:
+        $ref: '#/schemas/RecordTTL'
+      answers:
+        type: array
+        description: In the order in which they are tried.
+        minItems: 1
+        maxItems: 64
+        items:
+          $ref: '#/schemas/RecordAnswer'
+      changed_by:
+        $ref: 'openapi.yaml#/components/schemas/UserName'
+        description: Who changed the record last. Left out if minidns did, or if the change is no longer in the journal.
+      changed_at:
+        $ref: 'openapi.yaml#/components/schemas/Time'
+        description: When it was changed last. Left out if the change is no longer in the journal.

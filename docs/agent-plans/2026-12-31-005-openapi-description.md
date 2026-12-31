@@ -1,8 +1,9 @@
 # Describe the API in OpenAPI, generate types from it, and serve it
 
-Status: in progress. The description of its own endpoint, `make api`, its handler and the API reference page of step 8 are
-done. [Three decisions](#decisions-needed) come before the rest. A fourth,
-[the page that shows the description](#the-page-that-shows-the-description), is made: we build our own.
+Status: in progress. Done: the description of the whole of RFC 0008 (steps 2 and 3), `make api`, the handler, the
+test that routes and description agree, and the API reference page (steps 5, 6 and 8). Left: the ADR, generating the
+types, the client of the UI and measuring (steps 1, 4, 7 and 9). [Differences found](#differences-found) lists what
+writing the description brought up, and what a maintainer has to decide.
 
 The API of [RFC 0008](../rfc/0008-api-design.md) gets a hand-written OpenAPI 3.1 description. Go types
 for the server and TypeScript types for the web UI are generated from it, and the server serves the
@@ -76,7 +77,7 @@ Each step is one commit or a few.
 7. **UI.** `src/api/client.ts`: one typed `request` function over the generated `paths` type. It adds
    the headers, unwraps the envelope and throws the existing `ApiError`. No page is switched to it
    here. Each page moves when its area exists on the server.
-8. **API reference page.** Our own viewer, as the page `/api-reference` of the web UI in
+8. **API reference page.** Our own viewer, as the page `/api-docs` of the web UI in
    `ui/svelte/src/pages/api/`, loaded only when it is opened. It starts from the prototype, after a
    review. It lists the operations by tag with a search, and shows parameters, bodies, responses and
    schemas. A console sends a request with the session of whoever is signed in, and fills in the
@@ -92,11 +93,8 @@ Checks at the end: `gofmt -l .`, `go vet ./...`, `go test -race ./...`, `make ap
 
 ## Decisions needed
 
-1. **How much to describe now.** Recommended: the whole of RFC 0008, with each operation that the
-   server does not have yet marked `x-status: planned` and said to be so in its summary. The UI can
-   then be typed against all of it, and the RFC's shapes are tested by writing them down. The
-   alternative is to describe each area only when it is built, which is less work now and never shows
-   an endpoint that does not answer.
+1. **How much to describe now.** Decided on 2026-12-31: the whole of RFC 0008, with each operation that the
+   server does not have yet marked `x-status: planned`.
 2. **Methods for the UI.** Recommended: the hand-written `request` function of step 7, about 60 lines
    and no dependency at run time. The alternative is `openapi-fetch`, a small library that does the
    same. For Go, generating a server interface was measured at 189 KB and three modules, so handlers
@@ -138,4 +136,55 @@ server.
 
 ## Differences found
 
-None yet. Filled in during step 3.
+The description was written on 2026-12-31 from the RFCs, `app/sql-schema.sql` and the UI's types. Where they
+disagree it follows the RFCs and the schema. A schema marked PROPOSED in its description is a shape that no RFC fixes.
+
+### To decide
+
+1. **Conflicts.** RFC 0006 and RFC 0008 keep both sides and let root choose. The SQL schema sets the other change
+   aside, as the [simpler cluster design](../agent-research/2026-12-31-006-cluster-design-simpler.md) proposes, and has
+   no table for sides or merge reports. The description follows the RFCs. With the simpler design,
+   `/cluster/conflicts/preview`, `/resolve`, `/export` and `POST /cluster/merge` go.
+2. **Error codes.** `internal_error`, `method_not_allowed` and `unsupported_media_type` are in the description and the
+   code, but not in RFC 0008. No code fits "this is the last root user" or "this changeset cannot be reapplied".
+3. **Import by an admin.** An admin's export contains users, and importing users needs root, so an admin cannot import
+   their own export.
+4. **Guessing the setup code.** No RFC limits attempts on `POST /setup` or `POST /setup/join`.
+5. **Who reads what.** Settings need admin to read, from RFC 0009. No RFC says whether a viewer may read
+   `/dns/clients/recent`. RFC 0013 contradicts itself on whether admins manage other admins. The description gives
+   that to root only.
+6. **Paths that RFC 0008's table lacks:** `/dns/upstreams/{key}`, `/dns/upstream-groups/{key}`,
+   `/dns/routing-rules/{id}`, `/dns/filters/{id}`, `DELETE /tokens/{id}` and `PATCH /cluster`.
+7. **Choices made to keep the files consistent:** `snake_case` field names, times as Unix milliseconds, the cookie
+   name `minidns_session`, every success as `200`, and `PUT` on a natural key also creating the item.
+
+### Where the UI's types differ
+
+- **Zones.** The UI gives a zone a TTL, which no source stores. Deleting a zone deletes its names in the UI, moves them
+  to the parent zone in RFC 0010, and is refused in RFC 0009. TXT values are plain in the UI and quoted in the schema.
+- **Upstreams.** The UI has a display name and one address; the schema has `host`, `port` and `path`, and no name. The
+  UI says `tls` and `https`, the schema `dot` and `doh`. The UI puts an upstream in exactly one group, creates empty
+  groups, and reports the state of all nodes in one answer.
+- **Routing rules.** The UI takes several groups and addresses; RFC 0010's table and the schema take one client group.
+- **Client groups.** The UI makes up a random ID; RFC 0010 has the client choose the key.
+- **Blocklists.** The UI applies a list to single addresses and creates client groups while saving; the RFCs allow
+  groups only, and new groups only with names. The UI has "daily or not" where the schema has an interval, and keeps
+  the ID when the address changes, which is the key in the schema.
+- **Settings.** `dns.block.response` defaults to `nxdomain` in the UI and to `zero_ip` in the schema and RFC 0010. The
+  default of `sys.download.buffer_size` is 4 MB in RFC 0004 and 64 KiB in the schema. `querylog.viewers` is only in
+  the UI.
+- **Observation.** The UI opens one query by its ID, and no RFC has a path for that. Statistics for each node are
+  only in `/cluster/stats`.
+- **Setup and session.** The UI shows the root user's name before signing in, which a public endpoint must not. The
+  UI's session has no CSRF token.
+- **Cluster and health.** The UI addresses a node by name, the RFC and schema by ID. The UI shows the last sign-in of
+  a user and the last use of a token, which nothing stores. Check results have three levels in the UI, and pass or
+  fail with a severity in RFC 0007.
+- **Calls of the UI without an endpoint:** checking prefixes that are not saved, checking a public name, query counts
+  of ungrouped devices, and the list of public resolvers.
+
+### Types that are written more than once
+
+Area files do not refer to each other, so these could move to `openapi.yaml`: the answers of a name (`NameAnswer` and
+`LookupNameAnswer`), the item of a change (`ClusterItem`, `HealthItem`, `ChangesetItem`), the health level, and the
+keys of upstreams and upstream groups.

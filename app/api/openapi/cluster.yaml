@@ -1,0 +1,1898 @@
+# The nodes of the cluster, joining and merging, and the conflicts that a split leaves behind. RFC 0005 and RFC 0006.
+paths:
+  cluster:
+    get:
+      operationId: getCluster
+      tags: [Cluster]
+      summary: Read the state of the cluster
+      description: |-
+        What the web UI needs on every page: which node is the primary, whether changes are accepted, and what a person
+        has to settle. The nodes are at `/cluster/nodes`.
+
+        It is the view of the node that answers. While there is no primary, ask with `X-Host: self`. A node without a
+        cluster is a cluster of one. Needs the role viewer.
+      x-status: planned
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/XHost'
+      responses:
+        '200':
+          description: The state of the cluster.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/schemas/Cluster'
+              examples:
+                settled:
+                  summary: Three nodes and nothing to settle
+                  value:
+                    c: { p: node-a, s: node-b }
+                    data:
+                      cluster_id: cl-5d0e
+                      is_enabled: true
+                      state: primary
+                      primary: node-a
+                      term: 14
+                      is_writable: true
+                      halts: []
+                      conflict_count: 0
+                conflicts:
+                  summary: Two items wait for root
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      cluster_id: cl-5d0e
+                      is_enabled: true
+                      state: primary
+                      primary: node-a
+                      term: 15
+                      is_writable: true
+                      halts:
+                        - condition: conflicts
+                          message: Two items were changed on two nodes while they were disconnected.
+                          clears_when: Root chooses which side to keep.
+                      conflict_count: 2
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+    patch:
+      operationId: updateCluster
+      tags: [Cluster]
+      summary: Change the weights of several nodes
+      description: |-
+        Changes the weights of any number of nodes in one changeset, so that the primary changes at most once. To prefer
+        a node as primary, give it the highest weight.
+
+        If another node has the highest weight afterwards, it becomes the primary, and changes are refused for about ten
+        seconds. Needs the role root.
+
+        PROPOSED: RFC 0008 names no operation for this. The page changes all weights together, and single writes could
+        change the primary several times.
+      x-status: planned
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/XHost'
+        - $ref: 'openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: 'openapi.yaml#/components/parameters/CSRFToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/schemas/ClusterWrite'
+            examples:
+              prefer:
+                summary: Prefer node-b as primary
+                value:
+                  weights:
+                    - { node: 93ef37c6157138222b21a42be52183d08d75cd4fed49c1cbba571b06a69e39a4, weight: 200 }
+                    - { node: 66570ff05a2074043084d4aca94293ef067530dde94ff4e92b8d8459253eb779, weight: 100 }
+      responses:
+        '200':
+          description: The nodes with their new weights.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/WriteEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        maxItems: 64
+                        items:
+                          $ref: '#/schemas/ClusterNode'
+              examples:
+                changed:
+                  summary: node-b will take over
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      - id: 66570ff05a2074043084d4aca94293ef067530dde94ff4e92b8d8459253eb779
+                        name: node-a
+                        address: 192.0.2.10:6813
+                        role: primary
+                        state: primary
+                        is_reachable: true
+                        is_eligible: true
+                        is_in_sync: true
+                        weight: 100
+                        term: 14
+                        version: 0.3.0
+                        config_hash: a41f09c2
+                        health: healthy
+                        links: [node-b]
+                      - id: 93ef37c6157138222b21a42be52183d08d75cd4fed49c1cbba571b06a69e39a4
+                        name: node-b
+                        address: 192.0.2.11:6813
+                        role: standby
+                        state: standby
+                        is_reachable: true
+                        is_eligible: true
+                        is_in_sync: true
+                        weight: 200
+                        term: 14
+                        version: 0.3.0
+                        config_hash: a41f09c2
+                        health: healthy
+                        links: [node-a]
+                    changeset: cs-51
+                    warnings:
+                      - message: node-b becomes the primary. Changes are refused for about 10 seconds.
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '409':
+          $ref: 'openapi.yaml#/components/responses/Conflict'
+        '413':
+          $ref: 'openapi.yaml#/components/responses/TooLarge'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+
+  nodes:
+    get:
+      operationId: listClusterNodes
+      tags: [Cluster]
+      summary: List the nodes
+      description: |-
+        Every member, the highest weight first, with what the answering node last heard from it. There are eight at
+        most, except after a merge, so the list has one page. Needs the role viewer.
+      x-status: planned
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/XHost'
+      responses:
+        '200':
+          description: The nodes.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/ListEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        maxItems: 64
+                        items:
+                          $ref: '#/schemas/ClusterNode'
+              examples:
+                quarantined:
+                  summary: A primary, and a standby that a change broke
+                  value:
+                    c: { p: node-a, s: node-b }
+                    data:
+                      - id: 66570ff05a2074043084d4aca94293ef067530dde94ff4e92b8d8459253eb779
+                        name: node-a
+                        address: 192.0.2.10:6813
+                        role: primary
+                        state: primary
+                        is_reachable: true
+                        is_eligible: true
+                        is_in_sync: true
+                        weight: 200
+                        term: 14
+                        version: 0.3.0
+                        config_hash: a41f09c2
+                        health: healthy
+                        links: [node-b]
+                      - id: 93ef37c6157138222b21a42be52183d08d75cd4fed49c1cbba571b06a69e39a4
+                        name: node-b
+                        address: 192.0.2.11:6813
+                        role: standby
+                        state: standby
+                        is_reachable: true
+                        is_eligible: false
+                        ineligible_reasons: [quarantined]
+                        is_in_sync: true
+                        weight: 100
+                        term: 14
+                        version: 0.3.0
+                        config_hash: a41f09c2
+                        health: degraded_2
+                        links: [node-a]
+                        quarantine:
+                          changeset: cs-42
+                          assertion: dns.self_query
+                          author: alex
+                          changed_at: 1798675200000
+                          changes:
+                            - item: { kind: setting, id: sys.memory.limit, title: The memory limit for minidns }
+                              before: 256MB
+                              after: 64MB
+                              is_literal: true
+                    page: { next: '' }
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+    post:
+      operationId: createClusterNode
+      tags: [Cluster]
+      summary: Add a node
+      description: |-
+        Starts to add the node at an address. The answer comes at once, and `/cluster/joins/{id}` tells how far it is.
+
+        The new node must have the same cluster key and must wait to be joined. It discards its own configuration, its
+        users included, and takes that of this cluster. If this node has a cluster key but no cluster yet, the cluster
+        is created first. A cluster of eight nodes takes no more.
+
+        The answer has no changeset, because the node becomes a member only later. The join has it then. Needs the role
+        root.
+      x-status: planned
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/XHost'
+        - $ref: 'openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: 'openapi.yaml#/components/parameters/CSRFToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/schemas/ClusterNodeWrite'
+            examples:
+              add:
+                summary: Add a node that takes over last
+                value: { address: 192.0.2.12, weight: 50 }
+      responses:
+        '200':
+          description: The join that has started.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/schemas/ClusterJoin'
+              examples:
+                started:
+                  summary: The first step runs
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      id: join-7
+                      intent: join
+                      address: 192.0.2.12:6813
+                      weight: 50
+                      started_at: 1798675200000
+                      state: running
+                      step: reach
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '409':
+          $ref: 'openapi.yaml#/components/responses/Conflict'
+        '413':
+          $ref: 'openapi.yaml#/components/responses/TooLarge'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+
+  node:
+    parameters:
+      - $ref: '#/parameters/ClusterNodeID'
+    get:
+      operationId: getClusterNode
+      tags: [Cluster]
+      summary: Read one node
+      description: |-
+        The same as its entry in the list, with the `ETag` that a change of its weight needs. Needs the role viewer.
+      x-status: planned
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/XHost'
+      responses:
+        '200':
+          description: The node.
+          headers:
+            ETag:
+              $ref: 'openapi.yaml#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/schemas/ClusterNode'
+              examples:
+                unreachable:
+                  summary: A standby that does not answer
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      id: 092cd5e29db964781ac7520814627b0e5615fb9b04d4d2e8ce0eed8bdc97d318
+                      name: node-c
+                      address: 192.0.2.12:6813
+                      role: standby
+                      state: standby
+                      is_reachable: false
+                      last_heard_at: 1798674960000
+                      is_eligible: false
+                      ineligible_reasons: [unreachable]
+                      is_in_sync: false
+                      weight: 50
+                      term: 12
+                      version: 0.2.9
+                      config_hash: 9c07e2b1
+                      health: healthy
+                      links: []
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+    patch:
+      operationId: updateClusterNode
+      tags: [Cluster]
+      summary: Change the weight of a node
+      description: |-
+        If another node has the highest weight afterwards, it becomes the primary, and changes are refused for about ten
+        seconds. Use `PATCH /cluster` to change several weights together. Needs the role root.
+      x-status: planned
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/XHost'
+        - $ref: 'openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: 'openapi.yaml#/components/parameters/IfMatch'
+        - $ref: 'openapi.yaml#/components/parameters/CSRFToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/schemas/ClusterNodeUpdate'
+            examples:
+              weight:
+                summary: Give it a lower weight
+                value: { weight: 40 }
+      responses:
+        '200':
+          description: The node as it is now.
+          headers:
+            ETag:
+              $ref: 'openapi.yaml#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/WriteEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/schemas/ClusterNode'
+              examples:
+                changed:
+                  summary: The new weight
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      id: 092cd5e29db964781ac7520814627b0e5615fb9b04d4d2e8ce0eed8bdc97d318
+                      name: node-c
+                      address: 192.0.2.12:6813
+                      role: standby
+                      state: standby
+                      is_reachable: true
+                      is_eligible: true
+                      is_in_sync: true
+                      weight: 40
+                      term: 14
+                      version: 0.3.0
+                      config_hash: a41f09c2
+                      health: healthy
+                      links: [node-a, node-b]
+                    changeset: cs-52
+                    warnings: []
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '409':
+          $ref: 'openapi.yaml#/components/responses/Conflict'
+        '412':
+          $ref: 'openapi.yaml#/components/responses/VersionMismatch'
+        '413':
+          $ref: 'openapi.yaml#/components/responses/TooLarge'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+    delete:
+      operationId: deleteClusterNode
+      tags: [Cluster]
+      summary: Remove a node from the cluster
+      description: |-
+        Locks the node out. It keeps its data readable but takes no more changes, and it can come back only by joining
+        as a new node. If it is the primary, another node takes over.
+
+        If it cannot be reached or is not in sync, changes that were made on it and have not reached the others are not
+        merged. Ask for a confirmation before such a request, and find them in an export of that node. A node that was
+        lost or stolen still knows the cluster key, so change the key too. Needs the role root.
+      x-status: planned
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/XHost'
+        - $ref: 'openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: 'openapi.yaml#/components/parameters/IfMatch'
+        - $ref: 'openapi.yaml#/components/parameters/CSRFToken'
+      responses:
+        '200':
+          description: The node was removed.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/WriteEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: 'openapi.yaml#/components/schemas/Empty'
+              examples:
+                removed:
+                  summary: A node that could not be reached
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data: {}
+                    changeset: cs-53
+                    warnings:
+                      - message: >-
+                          node-c could not be reached. Changes made on it that have not reached the others
+                          are not merged.
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '409':
+          $ref: 'openapi.yaml#/components/responses/Conflict'
+        '412':
+          $ref: 'openapi.yaml#/components/responses/VersionMismatch'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+
+  joinable:
+    post:
+      operationId: allowClusterJoin
+      tags: [Cluster]
+      summary: Let this node be joined for a while
+      description: |-
+        For a limited time, another cluster with the same cluster key may add this node. Everything that is set here is
+        replaced then, the users included. A node that was never set up waits for this already.
+
+        The node that receives the request always answers it, whatever `X-Host` says, because it is about this node and
+        must work without a primary. It changes no configuration, so the answer has no changeset. Needs the role root.
+      x-status: planned
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: 'openapi.yaml#/components/parameters/CSRFToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/schemas/ClusterJoinableWrite'
+            examples:
+              allow:
+                summary: Allow it for ten minutes
+                value: { duration: 600 }
+              stop:
+                summary: Stop waiting
+                value: { duration: 0 }
+      responses:
+        '200':
+          description: Whether the node waits to be joined, and until when.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/schemas/ClusterJoinable'
+              examples:
+                waiting:
+                  summary: It waits
+                  value:
+                    c: { p: node-b, s: node-b }
+                    data: { is_joinable: true, ends_at: 1798675800000 }
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '409':
+          $ref: 'openapi.yaml#/components/responses/Conflict'
+        '413':
+          $ref: 'openapi.yaml#/components/responses/TooLarge'
+
+  join:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: The ID of the join, from the answer that started it or from `join` of `/cluster`.
+        schema:
+          $ref: '#/schemas/ClusterJoinID'
+    get:
+      operationId: getClusterJoin
+      tags: [Cluster]
+      summary: Read how far a join or a merge is
+      description: |-
+        Ask again every second or so until `state` is no longer `running` or `waiting`. If it failed before the step
+        `copy`, nothing was changed on either side. The node that started it knows it, and forgets it when it restarts.
+        Needs the role viewer.
+      x-status: planned
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/XHost'
+      responses:
+        '200':
+          description: The join.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/schemas/ClusterJoin'
+              examples:
+                copying:
+                  summary: The configuration is being copied
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      id: join-7
+                      intent: join
+                      address: 192.0.2.12:6813
+                      weight: 50
+                      started_at: 1798675200000
+                      state: running
+                      step: copy
+                      copied_count: 1204
+                      total_count: 3870
+                      changeset: cs-54
+                failed:
+                  summary: The other node does not wait to be joined
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      id: join-8
+                      intent: join
+                      address: 192.0.2.12:6813
+                      weight: 50
+                      started_at: 1798675200000
+                      state: failed
+                      step: check_consent
+                      failure:
+                        reason: not_expecting
+                        message: The node at 192.0.2.12 is not waiting to be joined.
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+
+  merge:
+    post:
+      operationId: mergeCluster
+      tags: [Cluster]
+      summary: Merge with another cluster
+      description: |-
+        Asks to merge this cluster with the one that the node at an address belongs to. A root user has to ask for it on
+        both clusters, in any order. Until the other side has asked too, the state is `waiting`.
+        `/cluster/joins/{id}` tells how far it is.
+
+        What both clusters have is merged as after a split: some of it by fixed rules, listed in a merge report, and the
+        rest as conflicts that root settles. A merge that would give more than eight nodes is refused.
+
+        The answer has no changeset, because the data is merged only later. Needs the role root.
+      x-status: planned
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/XHost'
+        - $ref: 'openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: 'openapi.yaml#/components/parameters/CSRFToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/schemas/ClusterMergeWrite'
+            examples:
+              merge:
+                summary: Merge with the cluster of another node
+                value: { address: 198.51.100.10 }
+      responses:
+        '200':
+          description: The merge that has started.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/schemas/ClusterJoin'
+              examples:
+                waiting:
+                  summary: The other cluster has not asked yet
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      id: join-9
+                      intent: merge
+                      address: 198.51.100.10:6813
+                      started_at: 1798675200000
+                      state: waiting
+                      step: check_consent
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '409':
+          $ref: 'openapi.yaml#/components/responses/Conflict'
+        '413':
+          $ref: 'openapi.yaml#/components/responses/TooLarge'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+
+  conflicts:
+    get:
+      operationId: listClusterConflicts
+      tags: [Cluster]
+      summary: List the open conflicts
+      description: |-
+        What a merge could not settle. While a conflict is open, DNS uses one of the versions, and the item cannot be
+        changed. Everything else can.
+
+        There are two kinds. For `sides`, two sides of a split changed the same item, and root chooses one with
+        `POST /cluster/conflicts/resolve`. For `structural`, changes do not fit together although no item was changed
+        twice. An ordinary change to one of the items clears it.
+
+        A value that may hold a credential is left out for a user who may not change the item. Needs the role viewer.
+      x-status: planned
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/XHost'
+        - $ref: 'openapi.yaml#/components/parameters/Cursor'
+        - $ref: 'openapi.yaml#/components/parameters/Limit'
+      responses:
+        '200':
+          description: One page of the conflicts.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/ListEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        maxItems: 500
+                        items:
+                          $ref: '#/schemas/ClusterConflict'
+              examples:
+                both:
+                  summary: A name that both sides changed, and a group that one side deleted
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      - kind: sides
+                        id: conflict-1
+                        item:
+                          kind: record
+                          id: nas.home.example.com/A
+                          title: Local name
+                          name: nas.home.example.com
+                        versions:
+                          - side: { id: 14-node-a, node: node-a, term: 14 }
+                            is_in_use: false
+                            is_deleted: false
+                            author: alex
+                            changed_at: 1798675080000
+                          - side: { id: 15-node-b, node: node-b, term: 15 }
+                            is_in_use: true
+                            is_deleted: false
+                            author: sam
+                            changed_at: 1798675320000
+                        fields:
+                          - title: Answer for VPN
+                            values:
+                              - { side: 14-node-a, text: 192.0.2.200, is_literal: true }
+                              - { side: 15-node-b, text: 192.0.2.200, is_literal: true }
+                          - title: Answer for everyone else
+                            values:
+                              - { side: 14-node-a, text: 192.0.2.10, is_literal: true }
+                              - { side: 15-node-b, text: 192.0.2.12, is_literal: true }
+                      - kind: structural
+                        id: conflict-2
+                        problem: deleted_in_use
+                        items:
+                          - { kind: client-group, id: vpn, title: Client group, name: VPN }
+                          - { kind: record, id: nas.home.example.com/A, title: Local name, name: nas.home.example.com }
+                        message: >-
+                          The group VPN was deleted on one side, and nas.home.example.com uses it on the other. The
+                          group stays until nothing uses it.
+                        advice: Take the group out of the answer, or keep the group.
+                    page: { next: '' }
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+
+  conflictPreview:
+    post:
+      operationId: previewClusterConflicts
+      tags: [Cluster]
+      summary: Check a choice of sides
+      description: |-
+        Says whether the configuration would be valid after `POST /cluster/conflicts/resolve` with the same body. It may
+        not be if the sides are mixed, such as a name of one side that needs a client group of the other. It changes
+        nothing. Needs the role root.
+      x-status: planned
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/XHost'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/schemas/ClusterResolutionWrite'
+            examples:
+              one:
+                summary: Keep one side for everything
+                value: { side: 14-node-a }
+              mixed:
+                summary: Keep another side for one conflict
+                value:
+                  side: 14-node-a
+                  choices:
+                    - { conflict: conflict-1, side: 15-node-b }
+      responses:
+        '200':
+          description: Whether the choice works.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/schemas/ClusterResolutionPreview'
+              examples:
+                works:
+                  summary: It works
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data: { is_valid: true, problems: [], open_count: 0 }
+                broken:
+                  summary: It does not
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      is_valid: false
+                      problems:
+                        - conflict: conflict-1
+                          message: This version needs the client group vpn, which only the other side has.
+                      open_count: 0
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '413':
+          $ref: 'openapi.yaml#/components/responses/TooLarge'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+
+  conflictResolve:
+    post:
+      operationId: resolveClusterConflicts
+      tags: [Cluster]
+      summary: Choose which side to keep
+      description: |-
+        Settles conflicts of the kind `sides`: keeps the version of the chosen side for each item, in one changeset, and
+        discards the others. That cannot be undone, so offer `GET /cluster/conflicts/export` first.
+
+        Name one side for everything, or a side for each conflict, or both. The result has to be valid, or nothing is
+        changed. With more than two sides, an item that the chosen side did not change stays open for another choice.
+        This works while a conflict about the members halts all other changes. Needs the role root.
+      x-status: planned
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/XHost'
+        - $ref: 'openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: 'openapi.yaml#/components/parameters/CSRFToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/schemas/ClusterResolutionWrite'
+            examples:
+              one:
+                summary: Keep one side for everything
+                value: { side: 14-node-a }
+              mixed:
+                summary: Keep another side for one conflict
+                value:
+                  side: 14-node-a
+                  choices:
+                    - { conflict: conflict-1, side: 15-node-b }
+      responses:
+        '200':
+          description: How many conflicts were settled.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/WriteEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/schemas/ClusterResolution'
+              examples:
+                settled:
+                  summary: Nothing is left to choose
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data: { resolved_count: 2, open_count: 0 }
+                    changeset: cs-55
+                    warnings: []
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '409':
+          $ref: 'openapi.yaml#/components/responses/Conflict'
+        '413':
+          $ref: 'openapi.yaml#/components/responses/TooLarge'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+
+  conflictExport:
+    get:
+      operationId: exportClusterConflicts
+      tags: [Cluster]
+      summary: Export every side of the conflicts
+      description: |-
+        Every version of every item in conflict, with its full content, so that nothing is lost by choosing a side. Save
+        it as a file. A value can hold a credential, such as the path of an upstream. Needs the role root.
+      x-status: planned
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/XHost'
+      responses:
+        '200':
+          description: Every side of the open conflicts.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/schemas/ClusterConflictExport'
+              examples:
+                one:
+                  summary: One name with two versions
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      exported_at: 1798675500000
+                      conflicts:
+                        - id: conflict-1
+                          item:
+                            kind: record
+                            id: nas.home.example.com/A
+                            title: Local name
+                            name: nas.home.example.com
+                          versions:
+                            - side: { id: 14-node-a, node: node-a, term: 14 }
+                              is_in_use: false
+                              is_deleted: false
+                              author: alex
+                              changed_at: 1798675080000
+                              value: '{"ttl":300,"answers":[{"action":"values","values":["192.0.2.10"]}]}'
+                            - side: { id: 15-node-b, node: node-b, term: 15 }
+                              is_in_use: true
+                              is_deleted: false
+                              author: sam
+                              changed_at: 1798675320000
+                              value: '{"ttl":300,"answers":[{"action":"values","values":["192.0.2.12"]}]}'
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+
+  mergeReports:
+    get:
+      operationId: listClusterMergeReports
+      tags: [Cluster]
+      summary: List the merge reports
+      description: |-
+        What each merge did without asking anyone, the newest merge first. Every value that a fixed rule set aside is
+        listed with who wrote it and what is used in its place, so that no change is lost silently.
+
+        Entries about users and tokens are only for admin and root. Needs the role viewer.
+      x-status: planned
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/XHost'
+        - $ref: 'openapi.yaml#/components/parameters/Cursor'
+        - $ref: 'openapi.yaml#/components/parameters/Limit'
+      responses:
+        '200':
+          description: One page of the reports.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/ListEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        maxItems: 500
+                        items:
+                          $ref: '#/schemas/ClusterMergeReport'
+              examples:
+                one:
+                  summary: One merge
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      - id: merge-3
+                        merged_at: 1798675200000
+                        nodes: [node-a, node-c]
+                        changeset: cs-41
+                        entry_count: 2
+                        entries:
+                          - item: { kind: blocklist, id: 6f1c0f5e2b7d4a90, title: Blocklist, name: Ads }
+                            what_happened: Turned on, on one side only.
+                            authors: [alex]
+                            set_aside: []
+                          - item: { kind: blocklist, id: 91be03d47c5a2f68, title: Blocklist, name: Social media }
+                            what_happened: Stays off, as set on the side of node-c.
+                            authors: [sam, alex]
+                            set_aside:
+                              - text: A new refresh interval of 12 hours.
+                                author: alex
+                                node: node-a
+                                term: 14
+                    page: { next: '' }
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+
+parameters:
+  ClusterNodeID:
+    name: id
+    in: path
+    required: true
+    description: The ID of the node, from the list.
+    schema:
+      $ref: '#/schemas/ClusterNodeID'
+
+schemas:
+  ClusterID:
+    type: string
+    description: The ID of the cluster, made up when it is created.
+    minLength: 1
+    maxLength: 64
+    examples: [cl-5d0e]
+
+  ClusterNodeID:
+    type: string
+    description: The ID of a node, which is the SHA-256 hash of its public key in hexadecimal. It never changes.
+    pattern: '^[0-9a-f]{64}$'
+    minLength: 64
+    maxLength: 64
+    examples: [66570ff05a2074043084d4aca94293ef067530dde94ff4e92b8d8459253eb779]
+
+  ClusterNodeAddress:
+    type: string
+    description: The address or the name of a machine, with the port of the cluster if it is not 6813.
+    minLength: 1
+    maxLength: 260
+    examples: [192.0.2.12, 'node-c.home.example.com:6813', '[2001:db8::12]:6813']
+
+  ClusterNodeWeight:
+    type: integer
+    description: |-
+      Of the nodes that can be primary, the one with the highest weight is. If two are equal, it is the one with the
+      lower ID.
+    minimum: 1
+    maximum: 9999
+    examples: [100]
+
+  ClusterTerm:
+    type: integer
+    format: int64
+    description: The number of an election. It goes up each time that a node becomes the primary.
+    minimum: 0
+    examples: [14]
+
+  ClusterNodeState:
+    type: string
+    description: |-
+      What a node does in the cluster. Only `primary` accepts changes. DNS is answered in every state.
+
+      - `starting`: it loads its data and tries the other nodes
+      - `electing`: it knows no primary yet
+      - `standby`: it follows a primary
+      - `taking_over`: it becomes the primary, and collects what the other nodes have
+      - `primary`: it accepts changes
+      - `halted`: something has to be settled first
+    enum: [starting, electing, standby, taking_over, primary, halted]
+
+  Cluster:
+    type: object
+    description: |-
+      The state of the cluster, as one node sees it.
+
+      PROPOSED: RFC 0008 names the path but not the shape. This is what the banners and the status in the web UI need.
+    required: [is_enabled, state, term, is_writable, halts, conflict_count]
+    properties:
+      cluster_id:
+        $ref: '#/schemas/ClusterID'
+        description: Left out if the node was never in a cluster.
+      is_enabled:
+        type: boolean
+        description: |-
+          Whether the node has a cluster key in its configuration file. Without one it cannot have other nodes.
+      state:
+        $ref: '#/schemas/ClusterNodeState'
+        description: The state of the node that answers.
+      primary:
+        $ref: 'openapi.yaml#/components/schemas/NodeName'
+        description: The name of the primary. Left out while the cluster is choosing one.
+      term:
+        $ref: '#/schemas/ClusterTerm'
+      is_writable:
+        type: boolean
+        description: |-
+          Whether changes are accepted at all. In safe mode they are, but only from root, and an item in conflict cannot
+          be changed.
+      halts:
+        type: array
+        description: What stops some or all changes now, the most important first.
+        maxItems: 16
+        items:
+          $ref: '#/schemas/ClusterHalt'
+      conflict_count:
+        type: integer
+        description: How many conflicts are open. They are at `/cluster/conflicts`.
+        minimum: 0
+        maximum: 1000000
+      kept_root:
+        $ref: 'openapi.yaml#/components/schemas/UserName'
+        description: |-
+          The user who stayed root because a merge left no root user. Any change to this user by root, such as setting
+          the same role again, confirms or ends that.
+      join:
+        $ref: '#/schemas/ClusterJoinID'
+        description: |-
+          The newest join or merge that the answering node started, also if it has ended, for a page that was loaded
+          again.
+
+  ClusterHalt:
+    type: object
+    description: A condition that stops some or all changes until it is cleared.
+    required: [condition, message, clears_when]
+    properties:
+      condition:
+        type: string
+        description: |-
+          - `no_primary`: the cluster is choosing a primary
+          - `taking_over`: a new primary collects what the other nodes have
+          - `conflicts`: the items in conflict cannot be changed
+          - `member_conflict`: the nodes or their weights are in conflict, and only that can be settled
+          - `too_many_nodes`: there are more than eight, and nodes can only be removed
+          - `no_eligible_node`: no node is able to be primary
+          - `safe_mode`: only root can make changes
+          - `removed`: this node was removed from the cluster
+        enum:
+          - no_primary
+          - taking_over
+          - conflicts
+          - member_conflict
+          - too_many_nodes
+          - no_eligible_node
+          - safe_mode
+          - removed
+      message:
+        type: string
+        maxLength: 1000
+        description: What holds, for people. It may change.
+      clears_when:
+        type: string
+        maxLength: 1000
+        description: What clears it, for people. It may change.
+
+  ClusterWrite:
+    type: object
+    description: |-
+      New weights for some nodes.
+
+      PROPOSED: a list and not a map, because the ID of a node is a value and not the name of a field.
+    required: [weights]
+    properties:
+      weights:
+        type: array
+        description: The nodes that get another weight. The others keep theirs.
+        minItems: 1
+        maxItems: 64
+        items:
+          type: object
+          required: [node, weight]
+          properties:
+            node:
+              $ref: '#/schemas/ClusterNodeID'
+            weight:
+              $ref: '#/schemas/ClusterNodeWeight'
+
+  ClusterNodeHealth:
+    type: string
+    description: |-
+      How healthy a node is, by the worst of its checks that fail.
+
+      - `healthy`: every check passes
+      - `degraded_1`: only minor checks fail
+      - `degraded_2`: a major check fails, and part of minidns does not work
+      - `unhealthy`: a critical check fails, and DNS is not answered correctly
+    enum: [healthy, degraded_1, degraded_2, unhealthy]
+
+  ClusterNode:
+    type: object
+    description: |-
+      A member of the cluster, with what the answering node last heard from it. Of a node that cannot be reached,
+      everything is as it was then.
+    required:
+      - id
+      - name
+      - address
+      - role
+      - state
+      - is_reachable
+      - is_eligible
+      - is_in_sync
+      - weight
+      - term
+      - version
+      - config_hash
+      - health
+      - links
+    properties:
+      id:
+        $ref: '#/schemas/ClusterNodeID'
+      name:
+        $ref: 'openapi.yaml#/components/schemas/NodeName'
+        description: Its name, as in `X-Host`. No two nodes have the same.
+      address:
+        $ref: '#/schemas/ClusterNodeAddress'
+        description: Where the other nodes reach it, with the port.
+      role:
+        type: string
+        description: Whether it is the primary. While there is none, every node is a standby.
+        enum: [primary, standby]
+      state:
+        $ref: '#/schemas/ClusterNodeState'
+      is_reachable:
+        type: boolean
+        description: Whether the answering node hears it, directly or through another node, and is heard by it.
+      last_heard_at:
+        $ref: 'openapi.yaml#/components/schemas/Time'
+        description: When it was heard last. Only for a node that cannot be reached, and left out if that is not known.
+      is_eligible:
+        type: boolean
+        description: Whether it could be the primary. This does not depend on its health.
+      ineligible_reasons:
+        type: array
+        description: Why it cannot be the primary. Left out if it can.
+        maxItems: 8
+        items:
+          type: string
+          description: |-
+            - `unreachable`: it does not answer
+            - `store_damaged`: its database cannot be written or fails its check
+            - `old_version`: it cannot apply everything that the configuration has
+            - `catching_up`: it does not have all changes yet
+            - `holding`: it came back a moment ago
+            - `quarantined`: a change stopped DNS on it
+            - `removed`: it was removed from the cluster
+          enum: [unreachable, store_damaged, old_version, catching_up, holding, quarantined, removed]
+      is_in_sync:
+        type: boolean
+        description: Whether it has the same configuration as the primary. False while there is no primary.
+      weight:
+        $ref: '#/schemas/ClusterNodeWeight'
+      term:
+        $ref: '#/schemas/ClusterTerm'
+        description: The newest term that it knows.
+      version:
+        type: string
+        maxLength: 64
+        description: The version of minidns that it runs.
+        examples: [0.3.0]
+      config_hash:
+        type: string
+        maxLength: 64
+        pattern: '^[0-9a-f]+$'
+        description: A hash of its whole configuration. Two nodes with the same one have the same configuration.
+        examples: [a41f09c2]
+      health:
+        $ref: '#/schemas/ClusterNodeHealth'
+      links:
+        type: array
+        description: |-
+          The names of the nodes that it has a direct link to. A node that is reachable without a direct link is reached
+          through one of the others.
+        maxItems: 64
+        items:
+          $ref: 'openapi.yaml#/components/schemas/NodeName'
+      quarantine:
+        $ref: '#/schemas/ClusterQuarantine'
+      joinable_ends_at:
+        $ref: 'openapi.yaml#/components/schemas/Time'
+        description: |-
+          Until when another cluster may add the node. Left out if it does not wait for that. Only the node itself knows
+          it, so ask that node.
+
+  ClusterQuarantine:
+    type: object
+    description: |-
+      Why a node answers with its last working configuration: a change stopped DNS on it and not on the primary. The
+      other nodes use the change. Root reverts it for all nodes with `POST /changesets/{id}/revert`, or gives this node
+      another value.
+    required: [changeset, assertion, changed_at, changes]
+    properties:
+      changeset:
+        $ref: 'openapi.yaml#/components/schemas/ChangesetID'
+        description: The changeset that broke the node.
+      assertion:
+        type: string
+        maxLength: 64
+        description: The check that began to fail.
+        examples: [dns.self_query]
+      author:
+        $ref: 'openapi.yaml#/components/schemas/UserName'
+        description: Who made the change. Left out if it was minidns itself.
+      changed_at:
+        $ref: 'openapi.yaml#/components/schemas/Time'
+        description: When the change was made.
+      changes:
+        type: array
+        description: What the changeset changed. Of a large one, the first 100 items.
+        maxItems: 100
+        items:
+          $ref: '#/schemas/ClusterItemChange'
+
+  ClusterItem:
+    type: object
+    description: |-
+      One item of the configuration, named so that a page can show it and link to it.
+
+      PROPOSED: the web UI shows an item as a title and a name. `kind` and `id` are what it needs to open it.
+    required: [kind, id, title]
+    properties:
+      kind:
+        type: string
+        description: |-
+          What kind of item it is. `node-override` is the value of a setting for one node, and `filter` a name that is
+          allowed or blocked by hand.
+        enum:
+          - zone
+          - record
+          - client-group
+          - upstream
+          - upstream-group
+          - routing-rule
+          - blocklist
+          - filter
+          - setting
+          - node-override
+          - user
+          - token
+          - cluster-node
+      id:
+        type: string
+        maxLength: 1024
+        description: As in the path of the item, such as `nas.home.example.com/A` for a record.
+      title:
+        type: string
+        maxLength: 200
+        description: What it is, for people, such as "Local name" or the label of a setting.
+      name:
+        type: string
+        maxLength: 253
+        description: Its own name, if it has one that the title does not say.
+
+  ClusterItemChange:
+    type: object
+    description: One item with what it was before a change and after it, as short texts for people.
+    required: [item, is_literal]
+    properties:
+      item:
+        $ref: '#/schemas/ClusterItem'
+      before:
+        type: string
+        maxLength: 1000
+        description: Left out if there was no such item, or if the value is a secret.
+      after:
+        type: string
+        maxLength: 1000
+        description: Left out if the item was deleted, or if the value is a secret.
+      is_literal:
+        type: boolean
+        description: Whether the texts are names or values as they are typed, and not words.
+
+  ClusterNodeWrite:
+    type: object
+    description: A node to add.
+    required: [address]
+    properties:
+      address:
+        $ref: '#/schemas/ClusterNodeAddress'
+      weight:
+        $ref: '#/schemas/ClusterNodeWeight'
+        description: |-
+          Without it, the node gets a weight below all others, so that adding it never changes the primary. The request
+          is refused if there is no free weight below them.
+
+  ClusterNodeUpdate:
+    type: object
+    description: What can be changed about a node.
+    required: [weight]
+    properties:
+      weight:
+        $ref: '#/schemas/ClusterNodeWeight'
+
+  ClusterJoinableWrite:
+    type: object
+    description: |-
+      For how long the node may be joined.
+
+      PROPOSED: RFC 0008 says "for a limited time". The page needs ten minutes, and a way to stop earlier.
+    properties:
+      duration:
+        type: integer
+        description: In seconds, from now. 0 stops it.
+        minimum: 0
+        maximum: 3600
+        default: 600
+
+  ClusterJoinable:
+    type: object
+    description: Whether another cluster may add this node now.
+    required: [is_joinable]
+    properties:
+      is_joinable:
+        type: boolean
+        description: Whether it waits to be joined.
+      ends_at:
+        $ref: 'openapi.yaml#/components/schemas/Time'
+        description: When it stops waiting. Left out if it does not wait.
+
+  ClusterJoinID:
+    type: string
+    description: The ID of a join or a merge.
+    minLength: 1
+    maxLength: 64
+    examples: [join-7]
+
+  ClusterMergeWrite:
+    type: object
+    description: |-
+      The cluster to merge with.
+
+      PROPOSED: RFC 0008 gives no body. An address is what adding a node takes too.
+    required: [address]
+    properties:
+      address:
+        $ref: '#/schemas/ClusterNodeAddress'
+        description: The address of any node of the other cluster.
+
+  ClusterJoin:
+    type: object
+    description: |-
+      The adding of a node, or a merge with another cluster, while it runs and after it has ended.
+
+      PROPOSED: RFC 0008 says that it reports the steps. These are the steps that the page shows.
+    required: [id, intent, address, started_at, state, step]
+    properties:
+      id:
+        $ref: '#/schemas/ClusterJoinID'
+      intent:
+        type: string
+        description: Whether one node is added or two clusters are merged.
+        enum: [join, merge]
+      address:
+        $ref: '#/schemas/ClusterNodeAddress'
+      weight:
+        $ref: '#/schemas/ClusterNodeWeight'
+        description: The weight that the new node gets. Left out for a merge.
+      started_at:
+        $ref: 'openapi.yaml#/components/schemas/Time'
+      state:
+        type: string
+        description: |-
+          - `running`: the step in `step` runs
+          - `waiting`: a merge waits until root asks for it on the other cluster too
+          - `done`: all steps are done
+          - `failed`: the step in `step` failed, for the reason in `failure`
+        enum: [running, waiting, done, failed]
+      step:
+        type: string
+        description: |-
+          The step that runs or that failed, or the last one if all are done. In order:
+
+          - `reach`: connect to the other node
+          - `check_key`: check that both have the same cluster key and versions that fit
+          - `check_consent`: check that the other node waits to be joined, or that its root asked for the merge
+          - `copy`: copy the configuration
+          - `start`: wait until the new node answers DNS with it
+        enum: [reach, check_key, check_consent, copy, start]
+      copied_count:
+        type: integer
+        description: How many items were copied so far. Left out before the step `copy`.
+        minimum: 0
+        maximum: 10000000
+      total_count:
+        type: integer
+        description: How many items there are to copy. Left out before the step `copy`.
+        minimum: 0
+        maximum: 10000000
+      changeset:
+        $ref: 'openapi.yaml#/components/schemas/ChangesetID'
+        description: The changeset that made the node a member. Left out until then, and for a merge.
+      failure:
+        $ref: '#/schemas/ClusterJoinFailure'
+
+  ClusterJoinFailure:
+    type: object
+    description: Why a join or a merge failed.
+    required: [reason, message]
+    properties:
+      reason:
+        type: string
+        description: |-
+          - `unreachable`: nothing answers at the address
+          - `self`: it is the address of this node
+          - `auth`: the other node has another cluster key
+          - `version`: the versions of minidns do not fit
+          - `not_expecting`: the other node does not wait to be joined
+          - `wrong_cluster`: it belongs to another cluster, so this has to be a merge
+          - `full`: there would be more than eight nodes
+          - `busy`: it cannot accept a connection now
+        enum: [unreachable, self, auth, version, not_expecting, wrong_cluster, full, busy]
+      message:
+        type: string
+        maxLength: 1000
+        description: The reason and what to do, for people. It may change.
+
+  ClusterSideID:
+    type: string
+    description: The ID of a side of a split. It is the same in every conflict of that side.
+    minLength: 1
+    maxLength: 320
+    examples: [15-node-b]
+
+  ClusterSide:
+    type: object
+    description: |-
+      A side of a split. It is named after the node that was the primary on it last: "the side that ended with node-b".
+    required: [id, node, term]
+    properties:
+      id:
+        $ref: '#/schemas/ClusterSideID'
+      node:
+        $ref: 'openapi.yaml#/components/schemas/NodeName'
+        description: The node that was the primary on it last.
+      term:
+        $ref: '#/schemas/ClusterTerm'
+        description: The last term on that side.
+
+  ClusterConflictID:
+    type: string
+    description: The ID of a conflict. It is another one if a version is added later, so an old choice cannot settle it.
+    minLength: 1
+    maxLength: 64
+    examples: [conflict-1]
+
+  ClusterConflict:
+    description: Something that a merge could not settle.
+    oneOf:
+      - $ref: '#/schemas/ClusterConflictOfSides'
+      - $ref: '#/schemas/ClusterConflictOfStructure'
+    discriminator:
+      propertyName: kind
+      mapping:
+        sides: '#/schemas/ClusterConflictOfSides'
+        structural: '#/schemas/ClusterConflictOfStructure'
+
+  ClusterConflictOfSides:
+    type: object
+    description: |-
+      One item that was changed on more than one side.
+
+      PROPOSED: the server puts the content of any kind of item into titled texts, so that a page can compare the sides
+      without knowing the kind.
+    required: [kind, id, item, versions, fields]
+    properties:
+      kind:
+        const: sides
+      id:
+        $ref: '#/schemas/ClusterConflictID'
+      item:
+        $ref: '#/schemas/ClusterItem'
+      versions:
+        type: array
+        description: The version of each side that changed the item. One of them is in use.
+        minItems: 2
+        maxItems: 8
+        items:
+          $ref: '#/schemas/ClusterConflictVersion'
+      fields:
+        type: array
+        description: The content of the item, part by part, with the text of each side. It has parts that are equal too.
+        maxItems: 100
+        items:
+          $ref: '#/schemas/ClusterConflictField'
+
+  ClusterConflictVersion:
+    type: object
+    description: What one side did to the item.
+    required: [side, is_in_use, is_deleted]
+    properties:
+      side:
+        $ref: '#/schemas/ClusterSide'
+      is_in_use:
+        type: boolean
+        description: Whether this version is used until root chooses. It is the one of the highest term.
+      is_deleted:
+        type: boolean
+        description: Whether this side deleted the item. It has no texts then.
+      author:
+        $ref: 'openapi.yaml#/components/schemas/UserName'
+        description: Who made the change. Left out if it was minidns itself.
+      changed_at:
+        $ref: 'openapi.yaml#/components/schemas/Time'
+        description: |-
+          When, by the clock of the node that was the primary there. The clocks of two nodes may differ, so do not
+          compare the times of two sides.
+
+  ClusterConflictField:
+    type: object
+    description: One part of an item, such as the answer for a client group, with its text on each side.
+    required: [title, values]
+    properties:
+      title:
+        type: string
+        maxLength: 200
+        description: What the part is, for people.
+      values:
+        type: array
+        description: The text of each side. A side that does not have the part is left out.
+        maxItems: 8
+        items:
+          type: object
+          required: [side, text, is_literal]
+          properties:
+            side:
+              $ref: '#/schemas/ClusterSideID'
+            text:
+              type: string
+              maxLength: 1000
+              description: The value, for people. A long one is cut. The export has all of it.
+            is_literal:
+              type: boolean
+              description: Whether the text is a name or a value as it is typed, and not words.
+
+  ClusterConflictOfStructure:
+    type: object
+    description: |-
+      Changes of two sides that do not fit together, which no choice of a side can settle. minidns goes on with a safe
+      reading of them until an ordinary change clears it.
+    required: [kind, id, problem, items, message, advice]
+    properties:
+      kind:
+        const: structural
+      id:
+        $ref: '#/schemas/ClusterConflictID'
+      problem:
+        type: string
+        description: |-
+          - `deleted_in_use`: a client group, an upstream or an upstream group was deleted, and something still uses it.
+            It stays in use
+          - `zone_in_use`: a zone was deleted while there are records under it. It stays in use
+          - `alias_with_values`: for one client, a name has an alias and other values. The alias is used
+        enum: [deleted_in_use, zone_in_use, alias_with_values]
+      items:
+        type: array
+        description: The items that do not fit together. For the first two problems, the deleted one is the first.
+        minItems: 1
+        maxItems: 100
+        items:
+          $ref: '#/schemas/ClusterItem'
+      message:
+        type: string
+        maxLength: 1000
+        description: What does not fit and what happens meanwhile, for people. It may change.
+      advice:
+        type: string
+        maxLength: 1000
+        description: What to change to clear it, for people. It may change.
+
+  ClusterResolutionWrite:
+    type: object
+    description: |-
+      Which side to keep. It needs `side`, `choices` or both.
+
+      PROPOSED: the RFCs want one choice for everything, and finer ones for those who ask for them.
+    properties:
+      side:
+        $ref: '#/schemas/ClusterSideID'
+        description: The side to keep for every conflict that `choices` does not name. Without it, those stay open.
+      choices:
+        type: array
+        description: The side to keep for single conflicts.
+        maxItems: 500
+        items:
+          type: object
+          required: [conflict, side]
+          properties:
+            conflict:
+              $ref: '#/schemas/ClusterConflictID'
+            side:
+              $ref: '#/schemas/ClusterSideID'
+
+  ClusterResolutionPreview:
+    type: object
+    description: What a choice of sides would do.
+    required: [is_valid, problems, open_count]
+    properties:
+      is_valid:
+        type: boolean
+        description: Whether the configuration would be valid, so that the choice can be applied.
+      problems:
+        type: array
+        description: Why it would not be valid. Empty if it would.
+        maxItems: 100
+        items:
+          type: object
+          required: [message]
+          properties:
+            conflict:
+              $ref: '#/schemas/ClusterConflictID'
+              description: The conflict whose chosen version is the problem, if it is a single one.
+            message:
+              type: string
+              maxLength: 1000
+              description: For people. It may change.
+      open_count:
+        type: integer
+        description: How many conflicts of the kind `sides` would still be open.
+        minimum: 0
+        maximum: 1000000
+
+  ClusterResolution:
+    type: object
+    description: What a choice of sides did.
+    required: [resolved_count, open_count]
+    properties:
+      resolved_count:
+        type: integer
+        description: How many conflicts were settled.
+        minimum: 0
+        maximum: 1000000
+      open_count:
+        type: integer
+        description: How many conflicts of the kind `sides` are still open.
+        minimum: 0
+        maximum: 1000000
+
+  ClusterConflictExport:
+    type: object
+    description: Every version of every item in conflict, to keep as a file.
+    required: [exported_at, conflicts]
+    properties:
+      exported_at:
+        $ref: 'openapi.yaml#/components/schemas/Time'
+      conflicts:
+        type: array
+        description: All open conflicts of the kind `sides`. The other kind has only one version of each item.
+        maxItems: 100000
+        items:
+          type: object
+          required: [id, item, versions]
+          properties:
+            id:
+              $ref: '#/schemas/ClusterConflictID'
+            item:
+              $ref: '#/schemas/ClusterItem'
+            versions:
+              type: array
+              description: The version of each side.
+              minItems: 2
+              maxItems: 8
+              items:
+                allOf:
+                  - $ref: '#/schemas/ClusterConflictVersion'
+                  - type: object
+                    properties:
+                      value:
+                        type: string
+                        maxLength: 65536
+                        description: |-
+                          The whole content as JSON in a text, as minidns stores it. Left out if the side deleted the
+                          item.
+
+  ClusterMergeReport:
+    type: object
+    description: What one merge did without asking anyone.
+    required: [id, merged_at, nodes, entry_count, entries]
+    properties:
+      id:
+        type: string
+        maxLength: 64
+        description: The ID of the report.
+        examples: [merge-3]
+      merged_at:
+        $ref: 'openapi.yaml#/components/schemas/Time'
+        description: When the sides were merged.
+      nodes:
+        type: array
+        description: The node that was the primary last on each side.
+        minItems: 2
+        maxItems: 8
+        items:
+          $ref: 'openapi.yaml#/components/schemas/NodeName'
+      changeset:
+        $ref: 'openapi.yaml#/components/schemas/ChangesetID'
+        description: The changeset that wrote the chosen values. Left out if there was nothing to write.
+      entry_count:
+        type: integer
+        description: How many entries the merge has.
+        minimum: 0
+        maximum: 1000000
+      entries:
+        type: array
+        description: |-
+          The items that were changed on any side and settled by a rule. Those with something set aside come first, and
+          are never cut. Of the others there may be more than are listed.
+        maxItems: 5000
+        items:
+          $ref: '#/schemas/ClusterMergeEntry'
+
+  ClusterMergeEntry:
+    type: object
+    description: |-
+      What a merge did with one item.
+
+      PROPOSED: RFC 0006 says what an entry records. The texts are what the page shows.
+    required: [item, what_happened, authors, set_aside]
+    properties:
+      item:
+        $ref: '#/schemas/ClusterItem'
+      what_happened:
+        type: string
+        maxLength: 1000
+        description: What is used now and why, for people.
+      authors:
+        type: array
+        description: Who wrote the versions, the one in use first. Empty if it was minidns itself.
+        maxItems: 8
+        items:
+          $ref: 'openapi.yaml#/components/schemas/UserName'
+      set_aside:
+        type: array
+        description: The changes that are not used. Empty if only one side changed the item.
+        maxItems: 8
+        items:
+          type: object
+          required: [text, node, term]
+          properties:
+            text:
+              type: string
+              maxLength: 1000
+              description: What the change was, for people. It never has a secret.
+            author:
+              $ref: 'openapi.yaml#/components/schemas/UserName'
+              description: Who made it. Left out if it was minidns itself.
+            node:
+              $ref: 'openapi.yaml#/components/schemas/NodeName'
+              description: The node that was the primary when it was made.
+            term:
+              $ref: '#/schemas/ClusterTerm'
+              description: The term in which it was made.

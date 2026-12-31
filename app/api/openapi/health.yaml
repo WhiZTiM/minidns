@@ -1,0 +1,546 @@
+# How each node is doing, and safe mode. RFC 0007.
+paths:
+  health:
+    get:
+      operationId: getHealth
+      tags: [Health]
+      summary: Read the health of one node
+      description: |-
+        The level of a node and every assertion with its last result. An assertion is something that minidns checks
+        about itself on a timer and after every change.
+
+        Health belongs to one node. Without `X-Host` it is that of the primary, so ask with `self` or the name of a node
+        for another. Needs the role viewer.
+      x-status: planned
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/XHost'
+      responses:
+        '200':
+          description: The health of the node.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/schemas/Health'
+              examples:
+                degraded:
+                  summary: One upstream does not answer
+                  value:
+                    c: { p: node-b, s: node-b }
+                    data:
+                      level: degraded_1
+                      assertions:
+                        - name: dns.upstream.all
+                          severity: minor
+                          is_passing: false
+                          message: Upstream B does not answer.
+                          advice: The other upstreams of the group are asked meanwhile.
+                          since_at: 1798674840000
+                          checked_at: 1798675200000
+                          items: [{ kind: upstream, id: upstream-b, title: Upstream, name: Upstream B }]
+                        - name: dns.self_query
+                          severity: critical
+                          is_passing: true
+                          message: minidns answers its own test query.
+                          since_at: 1798588800000
+                          checked_at: 1798675200000
+                watching:
+                  summary: A change is on probation
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      level: healthy
+                      assertions:
+                        - name: dns.upstream.any
+                          severity: critical
+                          is_passing: true
+                          message: Every group of upstreams answers.
+                          since_at: 1798588800000
+                          checked_at: 1798675200000
+                      probation:
+                        ends_at: 1798675238000
+                        assertions: [dns.self_query, dns.upstream.any, dns.snapshot.valid]
+                        changesets:
+                          - id: cs-42
+                            author: alex
+                            created_at: 1798675178000
+                            summary: Change the address of Upstream B
+                            changes:
+                              - item: { kind: upstream, id: upstream-b, title: Upstream, name: Upstream B }
+                                before: 192.0.2.53
+                                after: 192.0.2.54
+                                is_literal: true
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+
+  clusterHealth:
+    get:
+      operationId: getClusterHealth
+      tags: [Health]
+      summary: Read the health of every node
+      description: |-
+        Asks every node and puts the answers together. A node that does not answer in time is in `missing`, and the
+        cluster is then degraded at best. Needs the role viewer.
+      x-status: planned
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/XHost'
+      responses:
+        '200':
+          description: The health of the cluster.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/FanOutEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/schemas/ClusterHealth'
+              examples:
+                missing:
+                  summary: One of three nodes does not answer
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      level: degraded
+                      nodes:
+                        - node: node-a
+                          level: degraded_2
+                          assertions:
+                            - name: cluster.members
+                              severity: major
+                              is_passing: false
+                              message: node-c cannot be reached.
+                              advice: Check that node-c has power and is on the network.
+                              since_at: 1798674960000
+                              checked_at: 1798675200000
+                        - node: node-b
+                          level: healthy
+                          assertions:
+                            - name: dns.self_query
+                              severity: critical
+                              is_passing: true
+                              message: minidns answers its own test query.
+                              since_at: 1798588800000
+                              checked_at: 1798675200000
+                    missing: [node-c]
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+
+  safeMode:
+    get:
+      operationId: getSafeMode
+      tags: [Health]
+      summary: Read safe mode
+      description: |-
+        Whether the cluster is in safe mode, why, and which changes were reverted. minidns enters it by itself, when a
+        change stops DNS on the primary: it puts back every change that was still on probation. Until root ends it, only
+        root can make changes.
+
+        To make a reverted change again, use `POST /changesets/{id}/reapply`. Needs the role viewer.
+      x-status: planned
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/XHost'
+      responses:
+        '200':
+          description: Safe mode.
+          headers:
+            ETag:
+              $ref: 'openapi.yaml#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/schemas/SafeMode'
+              examples:
+                on:
+                  summary: Two changes were reverted
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      is_on: true
+                      entered_at: 1798675200000
+                      node: node-a
+                      assertion: dns.upstream.any
+                      reason: The only upstream left in the group Default did not answer node-a.
+                      is_failing: false
+                      revert: cs-43
+                      changesets:
+                        - id: cs-42
+                          author: alex
+                          created_at: 1798675170000
+                          summary: Change the upstreams of the group Default
+                          is_blamed: true
+                          changes:
+                            - item: { kind: upstream-group, id: default, title: Upstreams of the group Default }
+                              before: Upstream A, Upstream B
+                              after: New upstream
+                              is_literal: false
+                        - id: cs-41
+                          author: alex
+                          created_at: 1798675150000
+                          summary: Change the memory for remembered answers
+                          is_blamed: false
+                          changes:
+                            - item: { kind: setting, id: dns.cache.size, title: Memory for remembered answers }
+                              before: 64MB
+                              after: 96MB
+                              is_literal: true
+                off:
+                  summary: Safe mode is off
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data: { is_on: false }
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+    delete:
+      operationId: leaveSafeMode
+      tags: [Health]
+      summary: Leave safe mode
+      description: |-
+        Ends safe mode, so that every role can make changes again. The configuration stays as it is after the revert.
+        This does not repair DNS if it still fails.
+
+        Safe mode also ends by itself when a new change by root passes its probation. If it is already off, the answer
+        is 404. Needs the role root.
+      x-status: planned
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/XHost'
+        - $ref: 'openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: 'openapi.yaml#/components/parameters/IfMatch'
+        - $ref: 'openapi.yaml#/components/parameters/CSRFToken'
+      responses:
+        '200':
+          description: Safe mode is off.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/WriteEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: 'openapi.yaml#/components/schemas/Empty'
+              examples:
+                left:
+                  summary: Everyone can make changes again
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data: {}
+                    changeset: cs-44
+                    warnings: []
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '409':
+          $ref: 'openapi.yaml#/components/responses/Conflict'
+        '412':
+          $ref: 'openapi.yaml#/components/responses/VersionMismatch'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+
+schemas:
+  HealthLevel:
+    type: string
+    description: |-
+      How healthy a node is, by the worst of its assertions that fail.
+
+      - `healthy`: every assertion passes
+      - `degraded_1`: only minor ones fail
+      - `degraded_2`: a major one fails
+      - `unhealthy`: a critical one fails
+    enum: [healthy, degraded_1, degraded_2, unhealthy]
+
+  HealthAssertionName:
+    type: string
+    description: |-
+      The name of an assertion, for scripts and for searching. It does not change. A newer version may have more.
+    minLength: 1
+    maxLength: 64
+    pattern: '^[a-z0-9_]+(\.[a-z0-9_]+)+$'
+    examples: [dns.upstream.any]
+
+  HealthItem:
+    type: object
+    description: |-
+      One item of the configuration, named so that a page can show it and link to it.
+
+      PROPOSED: it is the same as `ClusterItem`, because the page shows both alike.
+    required: [kind, id, title]
+    properties:
+      kind:
+        type: string
+        description: |-
+          What kind of item it is. `node-override` is the value of a setting for one node, and `filter` a name that is
+          allowed or blocked by hand.
+        enum:
+          - zone
+          - record
+          - client-group
+          - upstream
+          - upstream-group
+          - routing-rule
+          - blocklist
+          - filter
+          - setting
+          - node-override
+          - user
+          - token
+          - cluster-node
+      id:
+        type: string
+        maxLength: 1024
+        description: As in the path of the item.
+      title:
+        type: string
+        maxLength: 200
+        description: What it is, for people, such as the label of a setting.
+      name:
+        type: string
+        maxLength: 253
+        description: Its own name, if it has one that the title does not say.
+
+  HealthAssertion:
+    type: object
+    description: Something that a node checks about itself, with its last result.
+    required: [name, severity, is_passing, message, since_at, checked_at]
+    properties:
+      name:
+        $ref: '#/schemas/HealthAssertionName'
+      severity:
+        type: string
+        description: |-
+          What it means if it fails.
+
+          - `critical`: DNS is not answered correctly
+          - `major`: DNS works, but part of minidns does not
+          - `minor`: something needs attention eventually
+        enum: [critical, major, minor]
+      is_passing:
+        type: boolean
+        description: The result. It changes only after several checks in a row, so a single failure does not show.
+      message:
+        type: string
+        maxLength: 1000
+        description: The result in plain words. It may change.
+      advice:
+        type: string
+        maxLength: 1000
+        description: What to do about it, in plain words. Left out if it passes or if there is nothing to do.
+      since_at:
+        $ref: 'openapi.yaml#/components/schemas/Time'
+        description: Since when it has this result.
+      checked_at:
+        $ref: 'openapi.yaml#/components/schemas/Time'
+        description: When it was checked last.
+      items:
+        type: array
+        description: |-
+          What in the configuration it fails for, such as an upstream. Left out if that is nothing in particular.
+        maxItems: 100
+        items:
+          $ref: '#/schemas/HealthItem'
+
+  Health:
+    type: object
+    description: The health of one node.
+    required: [level, assertions]
+    properties:
+      level:
+        $ref: '#/schemas/HealthLevel'
+      assertions:
+        type: array
+        description: Every assertion, those that fail first, the most severe before the others.
+        maxItems: 100
+        items:
+          $ref: '#/schemas/HealthAssertion'
+      probation:
+        $ref: '#/schemas/HealthProbation'
+
+  HealthProbation:
+    type: object
+    description: |-
+      The changes that are watched now. If one of them stops DNS on the primary, all of them are reverted. Left out if
+      there are none.
+
+      PROPOSED: no RFC says where the API tells this. The page shows it beside the health while it lasts.
+    required: [ends_at, assertions, changesets]
+    properties:
+      ends_at:
+        $ref: 'openapi.yaml#/components/schemas/Time'
+        description: When the last of them is good, if nothing fails.
+      assertions:
+        type: array
+        description: The names of the assertions that one of the changes could make fail.
+        maxItems: 100
+        items:
+          $ref: '#/schemas/HealthAssertionName'
+      changesets:
+        type: array
+        description: The changesets on probation, the newest first.
+        maxItems: 100
+        items:
+          $ref: '#/schemas/HealthChangeset'
+
+  HealthChangeset:
+    type: object
+    description: A changeset that is watched or was reverted.
+    required: [id, created_at, summary, changes]
+    properties:
+      id:
+        $ref: 'openapi.yaml#/components/schemas/ChangesetID'
+      author:
+        $ref: 'openapi.yaml#/components/schemas/UserName'
+        description: Who made it. Left out if it was minidns itself.
+      created_at:
+        $ref: 'openapi.yaml#/components/schemas/Time'
+        description: When it was made.
+      summary:
+        type: string
+        maxLength: 1000
+        description: What it changed, in a few words.
+      changes:
+        type: array
+        description: Each item that it changed. Of a large changeset, the first 100.
+        maxItems: 100
+        items:
+          type: object
+          required: [item, is_literal]
+          properties:
+            item:
+              $ref: '#/schemas/HealthItem'
+            before:
+              type: string
+              maxLength: 1000
+              description: |-
+                The value before the change, for people, which a revert puts back. Left out if there was no such item,
+                or if the value is a secret.
+            after:
+              type: string
+              maxLength: 1000
+              description: |-
+                The value that the change set, for people. Left out if it deleted the item, or if it is a secret.
+            is_literal:
+              type: boolean
+              description: Whether the texts are names or values as they are typed, and not words.
+
+  ClusterHealth:
+    type: object
+    description: The health of every node that answered.
+    required: [level, nodes]
+    properties:
+      level:
+        type: string
+        description: |-
+          - `healthy`: every node is healthy and has the same configuration
+          - `degraded`: a node is degraded or cannot be reached
+          - `unhealthy`: a node is unhealthy, or there is no primary
+        enum: [healthy, degraded, unhealthy]
+      nodes:
+        type: array
+        description: The nodes that answered. The others are in `missing`.
+        maxItems: 64
+        items:
+          $ref: '#/schemas/ClusterHealthOfNode'
+
+  ClusterHealthOfNode:
+    description: The health of one node, with its name.
+    allOf:
+      - type: object
+        required: [node]
+        properties:
+          node:
+            $ref: 'openapi.yaml#/components/schemas/NodeName'
+      - $ref: '#/schemas/Health'
+
+  SafeMode:
+    type: object
+    description: |-
+      Safe mode, and what led to it. While it is off there is only `is_on`.
+
+      PROPOSED: the schema stores the first fields, and the page needs the reason and the reverted changes too.
+    required: [is_on]
+    properties:
+      is_on:
+        type: boolean
+        description: Whether only root can make changes.
+      entered_at:
+        $ref: 'openapi.yaml#/components/schemas/Time'
+        description: When it began.
+      node:
+        $ref: 'openapi.yaml#/components/schemas/NodeName'
+        description: The node on which DNS stopped.
+      assertion:
+        $ref: '#/schemas/HealthAssertionName'
+        description: The assertion that failed.
+      reason:
+        type: string
+        maxLength: 1000
+        description: Why it failed, in plain words.
+      is_failing:
+        type: boolean
+        description: Whether DNS still fails after the revert, so that the reverted changes were probably not the cause.
+      revert:
+        $ref: 'openapi.yaml#/components/schemas/ChangesetID'
+        description: |-
+          The changeset that put the old values back. Left out if nothing was reverted, as when a node starts in safe
+          mode.
+      changesets:
+        type: array
+        description: The changesets that were reverted, the newest first.
+        maxItems: 100
+        items:
+          $ref: '#/schemas/SafeModeChangeset'
+
+  SafeModeChangeset:
+    description: A changeset that was reverted when safe mode began.
+    allOf:
+      - $ref: '#/schemas/HealthChangeset'
+      - type: object
+        required: [is_blamed]
+        properties:
+          is_blamed:
+            type: boolean
+            description: |-
+              Whether it could have caused the failure. The others were reverted only because they were on probation
+              too.
+          reapplied_by:
+            $ref: 'openapi.yaml#/components/schemas/ChangesetID'
+            description: The changeset that made the change again. Left out if there is none.

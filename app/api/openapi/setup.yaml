@@ -1,0 +1,538 @@
+# Setting up a fresh node, and signing in. See CONVENTIONS.md.
+paths:
+  setup:
+    get:
+      operationId: getSetup
+      tags: [Setup]
+      security: []
+      x-status: planned
+      summary: Read what the setup page needs
+      description: |-
+        Says whether this node is set up, and until then what the setup page shows: the networks that get answers, the
+        address of the node and how a join is going.
+
+        The node that receives the request always answers it. Until the root user exists, the API serves nothing but
+        `/setup`.
+      responses:
+        '200':
+          description: The state of the setup.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/schemas/Setup'
+              examples:
+                fresh:
+                  summary: A fresh node
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      is_set_up: false
+                      networks: [192.0.2.0/24, '2001:db8::/64']
+                      address: 192.0.2.2
+                      https_url: https://192.0.2.2/setup
+                      current_resolver: 192.0.2.1
+                joining:
+                  summary: Waiting for a cluster to add this node
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      is_set_up: false
+                      networks: [192.0.2.0/24]
+                      address: 192.0.2.2
+                      join:
+                        step: waiting
+                        expires_at: 1798676100000
+                done:
+                  summary: A node that is set up
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      is_set_up: true
+    post:
+      operationId: createRootUser
+      tags: [Setup]
+      security: []
+      x-status: planned
+      summary: Set up the node with its root user
+      description: |-
+        Creates the first user, who is root, and signs that user in, so that nobody has to do it straight after.
+
+        It needs the setup code, which a fresh node prints to its log and console when it starts. A wrong code is
+        `validation_failed` for the field `code`. The code is void once the node is set up or has joined a cluster.
+
+        The node that receives the request always answers it.
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/schemas/SetupWrite'
+            examples:
+              root:
+                summary: The first user
+                value:
+                  code: H4WN-8RTC
+                  name: alex
+                  password: an example of a passphrase
+                  has_shared_addresses: false
+      responses:
+        '200':
+          description: The session of the new root user.
+          headers:
+            Set-Cookie:
+              description: The session, as the cookie `minidns_session`.
+              schema:
+                type: string
+                maxLength: 4096
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/WriteEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/schemas/Session'
+              examples:
+                root:
+                  summary: Set up and signed in
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      name: alex
+                      role: root
+                      client:
+                        address: 192.0.2.22
+                      csrf_token: example-csrf-token
+                    changeset: cs-1
+                    warnings: []
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '413':
+          $ref: 'openapi.yaml#/components/responses/TooLarge'
+  join:
+    post:
+      operationId: joinCluster
+      tags: [Setup]
+      security: []
+      x-status: planned
+      summary: Let a cluster add this fresh node
+      description: |-
+        Lets a node of an existing cluster add this one for 15 minutes. Somebody then adds the address of this node
+        there. `GET /setup` says how far it has come.
+
+        A node that joins discards its own configuration and takes that of the cluster, users included. It needs the
+        setup code. For a node that is set up already, use `POST /cluster/joinable`.
+
+        The node that receives the request always answers it.
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/schemas/SetupJoinWrite'
+            examples:
+              join:
+                summary: The code from the log of this node
+                value:
+                  code: H4WN-8RTC
+      responses:
+        '200':
+          description: The node can be added now.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/schemas/SetupJoin'
+              examples:
+                waiting:
+                  summary: Waiting for the cluster
+                  value:
+                    c: { p: node-b, s: node-b }
+                    data:
+                      step: waiting
+                      expires_at: 1798676100000
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '413':
+          $ref: 'openapi.yaml#/components/responses/TooLarge'
+  login:
+    post:
+      operationId: logIn
+      tags: [Session]
+      security: []
+      x-status: planned
+      summary: Sign in
+      description: |-
+        Starts a session for a browser. The answer sets the cookie `minidns_session`. Scripts use an API token instead.
+
+        A wrong name and a wrong password both give 401 `unauthenticated`, so that nobody can find out which names
+        exist. Attempts are limited for each address and for each user, by each node on its own.
+
+        The node that receives the request always answers it, with or without a primary. A browser sends the cookie only
+        to the host that set it, so whoever opens the UI at the address of another node signs in again there.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/schemas/LoginWrite'
+            examples:
+              login:
+                summary: A name and a password
+                value:
+                  name: alex
+                  password: an example of a passphrase
+      responses:
+        '200':
+          description: The new session.
+          headers:
+            Set-Cookie:
+              description: The session, as the cookie `minidns_session`.
+              schema:
+                type: string
+                maxLength: 4096
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/schemas/Session'
+              examples:
+                session:
+                  summary: Signed in
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      name: alex
+                      role: admin
+                      client:
+                        address: 192.0.2.22
+                        name: Office laptop
+                      csrf_token: example-csrf-token
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '413':
+          $ref: 'openapi.yaml#/components/responses/TooLarge'
+        '429':
+          $ref: 'openapi.yaml#/components/responses/RateLimited'
+  logout:
+    post:
+      operationId: logOut
+      tags: [Session]
+      x-status: planned
+      summary: Sign out
+      description: |-
+        Ends the session of this browser and removes its cookie. Every role may do it. It takes no body.
+
+        The node that receives the request always answers it, with or without a primary.
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/CSRFToken'
+      responses:
+        '200':
+          description: Signed out.
+          headers:
+            Set-Cookie:
+              description: Removes the cookie `minidns_session`.
+              schema:
+                type: string
+                maxLength: 4096
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: 'openapi.yaml#/components/schemas/Empty'
+              examples:
+                done:
+                  summary: Signed out
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data: {}
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+  me:
+    get:
+      operationId: getSession
+      tags: [Session]
+      x-status: planned
+      summary: Read who is signed in
+      description: |-
+        Says who sent the request and what they may do, and returns the token that a write needs in `X-CSRF-Token`.
+        Every role may read it.
+
+        The node that receives the request always answers it, with or without a primary.
+      responses:
+        '200':
+          description: Who is signed in.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/schemas/Session'
+              examples:
+                browser:
+                  summary: A browser
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      name: alex
+                      role: admin
+                      client:
+                        address: 192.0.2.22
+                        name: Office laptop
+                      csrf_token: example-csrf-token
+                script:
+                  summary: A script with an API token
+                  value:
+                    c: { p: node-a, s: node-a }
+                    data:
+                      name: alex
+                      role: editor
+                      client:
+                        address: 192.0.2.30
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+  password:
+    put:
+      operationId: replaceOwnPassword
+      tags: [Session]
+      x-status: planned
+      summary: Change your own password
+      description: |-
+        Changes the password of whoever is signed in. Every role may do it, given the current password. A wrong one is
+        `validation_failed` for the field `current_password`.
+
+        It is a change of the configuration, so the primary answers it, and the new password works on every node.
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/XHost'
+        - $ref: 'openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: 'openapi.yaml#/components/parameters/CSRFToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/schemas/OwnPasswordWrite'
+            examples:
+              password:
+                summary: The old and the new password
+                value:
+                  current_password: an example of a passphrase
+                  new_password: another example passphrase
+      responses:
+        '200':
+          description: The password is changed.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: 'openapi.yaml#/components/schemas/WriteEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: 'openapi.yaml#/components/schemas/Empty'
+              examples:
+                done:
+                  summary: Changed
+                  value:
+                    c: { p: node-a, s: node-b }
+                    data: {}
+                    changeset: cs-43
+                    warnings: []
+        '400':
+          $ref: 'openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'openapi.yaml#/components/responses/Unauthenticated'
+        '403':
+          $ref: 'openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'openapi.yaml#/components/responses/NotFound'
+        '409':
+          $ref: 'openapi.yaml#/components/responses/Conflict'
+        '413':
+          $ref: 'openapi.yaml#/components/responses/TooLarge'
+        '503':
+          $ref: 'openapi.yaml#/components/responses/Unavailable'
+schemas:
+  Setup:
+    type: object
+    description: |-
+      Whether a node is set up, and what its setup page shows until then. PROPOSED: RFC 0008 names the endpoint but not
+      its fields, so these are what the page needs. A node that is set up tells the public nothing else about itself.
+    required: [is_set_up]
+    properties:
+      is_set_up:
+        type: boolean
+        description: Whether the node has a root user, of its own or from the cluster that it joined.
+      networks:
+        type: array
+        description: |-
+          The networks that the machine is connected to. Devices in them get answers. Left out once the node is set up.
+        maxItems: 64
+        items:
+          $ref: 'openapi.yaml#/components/schemas/Prefix'
+      address:
+        $ref: 'openapi.yaml#/components/schemas/IPAddress'
+        description: |-
+          The address of this node, to type at the other node or in the router. Left out once the node is set up.
+      https_url:
+        type: string
+        format: uri
+        maxLength: 2048
+        description: The setup page over HTTPS. Left out if the node does not serve HTTPS, and once it is set up.
+        examples: [https://192.0.2.2/setup]
+      current_resolver:
+        $ref: 'openapi.yaml#/components/schemas/IPAddress'
+        description: |-
+          The DNS server that the machine has used so far. Left out if it is not known, and once the node is set up.
+      join:
+        $ref: '#/schemas/SetupJoin'
+        description: How the join is going. Left out while nobody has asked for one with `POST /setup/join`.
+  SetupWrite:
+    type: object
+    description: The first user, and proof that whoever sends it can read the log of the node.
+    required: [code, name, password]
+    properties:
+      code:
+        $ref: '#/schemas/SetupCode'
+      name:
+        $ref: 'openapi.yaml#/components/schemas/UserName'
+        description: The name of the root user.
+      password:
+        $ref: '#/schemas/SessionPassword'
+        description: The password of the root user. No answer ever has it.
+      has_shared_addresses:
+        type: boolean
+        default: false
+        description: |-
+          Whether devices with addresses in `100.64.0.0/10` get answers too. Some VPNs and internet providers use them.
+  SetupCode:
+    type: string
+    description: |-
+      The one-time code from the log and console of the fresh node. Capitals, spaces and hyphens make no difference.
+      PROPOSED: no RFC gives its form, so it is that of the setup page, 8 letters and digits.
+    minLength: 8
+    maxLength: 32
+    pattern: '^[A-Za-z0-9 -]+$'
+    examples: [H4WN-8RTC]
+  SetupJoinWrite:
+    type: object
+    description: Proof that whoever sends it can read the log of the node.
+    required: [code]
+    properties:
+      code:
+        $ref: '#/schemas/SetupCode'
+  SetupJoin:
+    type: object
+    description: |-
+      How far a fresh node has come with joining a cluster. PROPOSED: a fresh node serves only `/setup`, so its page
+      cannot read `/cluster/joins/{id}`, and these are the steps that the page shows.
+    required: [step, expires_at]
+    properties:
+      step:
+        type: string
+        description: |-
+          - `waiting`: no node of a cluster has added this one yet
+          - `copying`: it is copying the configuration of the cluster
+          - `done`: it is a member, and the users of the cluster can sign in
+          - `expired`: nobody added it in time. Ask for it again
+        enum: [waiting, copying, done, expired]
+      expires_at:
+        $ref: 'openapi.yaml#/components/schemas/Time'
+        description: Until when the node can be added.
+  LoginWrite:
+    type: object
+    description: What a person signs in with.
+    required: [name, password]
+    properties:
+      name:
+        $ref: 'openapi.yaml#/components/schemas/UserName'
+      password:
+        type: string
+        format: password
+        description: The password of the user. It is never logged.
+        minLength: 1
+        maxLength: 1024
+  OwnPasswordWrite:
+    type: object
+    description: A change of your own password.
+    required: [current_password, new_password]
+    properties:
+      current_password:
+        type: string
+        format: password
+        description: The password until now, so that nobody can change it at a browser that was left open.
+        minLength: 1
+        maxLength: 1024
+      new_password:
+        $ref: '#/schemas/SessionPassword'
+        description: The password from now on.
+  SessionPassword:
+    type: string
+    format: password
+    description: |-
+      A new password. PROPOSED: no RFC gives a shortest length, so it is the 12 characters that the web UI asks for.
+    minLength: 12
+    maxLength: 1024
+  Session:
+    type: object
+    description: Who sent the request, and what they may do.
+    required: [name, role, client]
+    properties:
+      name:
+        $ref: 'openapi.yaml#/components/schemas/UserName'
+      role:
+        $ref: 'openapi.yaml#/components/schemas/Role'
+        description: What the request may do. For an API token, the lower one of its own role and that of its user.
+      client:
+        $ref: '#/schemas/SessionClient'
+      csrf_token:
+        type: string
+        description: |-
+          What a write with this session needs in `X-CSRF-Token`. Left out for an API token, which needs none.
+        minLength: 1
+        maxLength: 512
+  SessionClient:
+    type: object
+    description: |-
+      The device that the request came from, so that a page can offer it, for example to look up a name for it.
+      PROPOSED: the web UI needs it, and no RFC says where it comes from.
+    required: [address]
+    properties:
+      address:
+        $ref: 'openapi.yaml#/components/schemas/IPAddress'
+      name:
+        type: string
+        maxLength: 253
+        description: The name of the device, if it is known. It comes from the network, so it is only a label.
+        examples: [Office laptop]
