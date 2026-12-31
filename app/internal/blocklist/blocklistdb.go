@@ -14,6 +14,154 @@ import (
 	"github.com/WhiZTiM/minidns/app/pkg/hashing"
 )
 
+// # File format
+//
+// A database is one file that is written once and never changed. [bdbWriter] writes it and [bdbReader] reads
+// it. RFC 0011 has the reasons for the design. Names are stored only as hashes.
+//
+//   - All integers are big-endian, so that a hex dump (xxd) reads as the values do.
+//   - All offsets have 4 bytes and count from the start of the file.
+//   - All checksums are CRC-32 (IEEE).
+//
+// The whole file, with S lists, U sets, M set members in total, and a filter of F bytes:
+//
+//	 offset
+//	      0  +---------------------------+
+//	         | header                    |  64 bytes
+//	     64  +---------------------------+ --+
+//	         | hash seed                 |   |  16
+//	     80  +---------------------------+   |
+//	         | <bloom-filter>            |   |  F, a power of two
+//	         +---------------------------+   |
+//	         | <subscription-list>       |   |  S * 16
+//	         +---------------------------+   |  body: read into memory when
+//	         | <uniqueSet-list>          |   |  the file is opened
+//	         |   end offsets             |   |  U * 4
+//	         |   members                 |   |  M * 2
+//	         +---------------------------+   |  <- header.bucketIndexOffset
+//	         | <bucket-index>            |   |  65,537 * 4
+//	         +---------------------------+ --+
+//	         | checksum of the body      |  4
+//	         +---------------------------+
+//	         | buckets                   |  read one at a time, for lookups
+//	         +---------------------------+  <- end of the file
+//
+// # Header
+//
+//	offset  size  field
+//	     0     8  magic                  e4 02 33 78 ba 02 33 78
+//	     8    16  version                "Blocklist-DB-v00"
+//	    24     4  entryCount             entries in all buckets
+//	    28     4  bucketCount            always 65,536
+//	    32     4  bucketIndexOffset
+//	    36     4  uniqueSetCount         U
+//	    40     2  subscriptionListCount  S
+//	    42     1  bloomFilterSizeLog2    10 to 24: F is 2 to this power, 1 KiB to 16 MiB
+//	    43     1  dbKind                 2 allowlist, 4 blocklist
+//	    44    16  reserved               zero
+//	    60     4  checksum               of bytes 0 to 59
+//
+// # From a name to its entry
+//
+// The hash of a name is SipHash-2-4 with the hash seed, of the name in lower case without a final dot. A rule
+// for a name and its subdomains hashes the name alone. The seed is random for each file.
+//
+//	 63            48 47                                             0
+//	+----------------+------------------------------------------------+
+//	| bucket number  | rest of the hash                               |   hash, 64 bits
+//	+----------------+------------------------------------------------+
+//	                                 |
+//	         +-----------------------+
+//	         v
+//	+------------------------------------------------+-+---------------+
+//	| rest of the hash                               |s| set number    |   entry, 64 bits
+//	+------------------------------------------------+-+---------------+
+//	 63                                            16 15 14            0
+//
+//	s = 1: subdomains match too (BlockRuleAllSubdomains)
+//	s = 0: only the name itself (BlockRuleExact)
+//
+// The entry leaves out the bucket number, because the bucket that holds it implies it.
+//
+// # Buckets
+//
+// There are always 65,536 buckets, of different sizes. The bucket index says where each one is:
+//
+//	<bucket-index>  [0]        [1] [2]  [3]       ...  [65536]
+//	                 |          |   |    |                |
+//	                 |          +---+    |                |
+//	                 v          v        v                v
+//	buckets          +----------+--------+------ ... -----+
+//	                 | bucket 0 | buck.2 | bucket 3       |  end of the file
+//	                 +----------+--------+------ ... -----+
+//
+// Bucket n is from [n] up to [n+1]. Here [1] and [2] are equal: bucket 1 is empty and takes no space, not even
+// for a checksum. Any other bucket is:
+//
+//	+---------+---------+-----+---------+----------+
+//	| entry   | entry   | ... | entry   | checksum |
+//	+---------+---------+-----+---------+----------+
+//	     8         8               8         4
+//
+// The entries are in ascending order, for a binary search. The checksum is of the bucket number (4 bytes, not
+// stored here) and the entries, so a bucket read from the wrong place is noticed too. It is checked on every
+// read. Two million names make buckets of about 30 entries.
+//
+// A name can have several entries next to each other: one for each value of s, and one for each list if it is
+// on a combination of lists that got no set number.
+//
+// # From an entry to its lists
+//
+// A set is a combination of lists that at least one name is on. All names on that combination share it.
+//
+//	entry                      <uniqueSet-list>            <subscription-list>
+//	+------+---+------------+
+//	| rest | s | set number |
+//	+------+---+------------+
+//	             |             set 0: list 0          +--> list 0: hash of URL A
+//	             |             set 1: list 1          +--> list 1: hash of URL B
+//	             +---- 2 ----> set 2: lists 0 and 1 --+
+//
+// A list number is a position in <subscription-list>, whose items are a [SubscriptionID] each. Set n is always
+// list n alone, for the first S sets. There are at most 32,768 sets. When no number is left, a name gets one
+// entry for each of its lists, with the sets of those lists alone.
+//
+// Sets differ in size, so <uniqueSet-list> starts with the offset where each one ends. Set 0 starts right after
+// these offsets, and every other set where the one before it ends:
+//
+//	+-------+-------+-------+-------+-------+-------+-------+
+//	| end 0 | end 1 | end 2 |   0   |   1   |   0       1   |
+//	+-------+-------+-------+-------+-------+-------+-------+
+//	    4       4       4       2       2       2       2      bytes
+//	                          set 0   set 1       set 2
+//
+// # Example
+//
+// List A has "ads.example.com". List B has it too, and "||example.net^". With the seed "0123456789abcdef", the
+// file has 263,332 bytes:
+//
+//	     0  e4023378 ba023378                      magic
+//	     8  426c6f63 6b6c6973 742d4442 2d763030    "Blocklist-DB-v00"
+//	    24  00000002 00010000                      2 entries, 65,536 buckets
+//	    32  00000484 00000003                      bucket index at 1156, 3 sets
+//	    40  0002 0a 04                             2 lists, filter of 2^10 bytes, blocklist
+//	    44  00000000 00000000 00000000 00000000    reserved
+//	    60  075903ad                               checksum of the header
+//	    64  30313233 34353637 38396162 63646566    hash seed
+//	    80  ...                                    filter, 1,024 bytes
+//	  1104  e23a1e46 3a3d07a2 58a5fcdf 4e5e30cd    list 0: hash of the URL of A
+//	  1120  b7ff6cdd 58f89e0f 901f2f79 2ec6b70a    list 1: hash of the URL of B
+//	  1136  0000047e 00000480 00000484             the sets end at 1150, 1152 and 1156
+//	  1148  0000 0001 00000001                     set 0: list 0, set 1: list 1, set 2: lists 0 and 1
+//	  1156  0004048c 0004048c ...                  bucket index, 262,148 bytes
+//	263304  9b604da9                               checksum of the body
+//	263308  9bba7153 9dcf8001 e2d9b757             bucket 0x6621: one entry and the checksum
+//	263320  a3d263bf 74a40002 b9ea271f             bucket 0x8d64: one entry and the checksum
+//
+// The hash of "example.net" is 66219bba71539dcf. Its entry in bucket 0x6621 ends in 8001: subdomains match too,
+// set 1. The hash of "ads.example.com" is 8d64a3d263bf74a4. Its entry in bucket 0x8d64 ends in 0002: only the
+// name itself, set 2.
+
 type BlockRule uint8
 type dbKind uint8
 
@@ -35,7 +183,7 @@ var bdbMagicVersion = [16]byte{'B', 'l', 'o', 'c', 'k', 'l', 'i', 's', 't', '-',
 const bdbBloomFilterSizeMin = 1 << 10
 const bdbBloomFilterSizeMax = 1 << 24
 
-// bdbHeader represents the header of the blocklist database.
+// bdbHeader represents the header of the blocklist database. See the file format above.
 type bdbHeader struct {
 	// magic is for documentation only, it is a representation of the magic header
 	magic [8]byte
@@ -44,10 +192,10 @@ type bdbHeader struct {
 	// "Blocklist-DB-v01", "Blocklist-DB-v02", etc...
 	version [16]byte
 
-	// entryCount is the total count of blocklist in the database
+	// entryCount is the total count of entries in all buckets
 	entryCount uint32
 
-	// bucketCount is the total count of items in the <entry-list> segment
+	// bucketCount is the total count of buckets, empty ones included. It is always bdbBucketCount
 	bucketCount uint32
 
 	// ---- 32Bytes here
@@ -55,8 +203,7 @@ type bdbHeader struct {
 	// bucketIndexOffset is the offset of the <bucket-index> segment in the database
 	bucketIndexOffset uint32
 
-	// uniqueSetCount is the number items in the <uniqueSet-list> segment
-	// This segment is special, because, the first
+	// uniqueSetCount is the number of sets in the <uniqueSet-list> segment
 	uniqueSetCount uint32
 
 	// subscriptionListCount is the number of items in the <subscription-list> segment.
@@ -104,8 +251,7 @@ type bdbBodyRaw struct {
 	// subscriptionList <subscription-list> segment, its size is determined by bdbHeader.subscriptionListCount
 	subscriptionList []SubscriptionID
 
-	// uniqueSetList <uniqueSet-list> segment
-	// specifies the offset from the end of <uniqueSet-list> onwards
+	// uniqueSetList <uniqueSet-list> segment, the offsets where each set ends, from the start of the file
 	uniqueSetList []uint32
 }
 
@@ -118,8 +264,7 @@ type bdbBodyDeserialized struct {
 	// subscriptionList <subscription-list> segment, its size is determined by bdbHeader.subscriptionListCount
 	subscriptionList []SubscriptionID
 
-	// uniqueSetList <uniqueSet-list> segment
-	// specifies the offset from the end of <uniqueSet-list> onwards
+	// uniqueSetList <uniqueSet-list> segment, the lists of each set as indexes of subscriptionList
 	uniqueSetList [][]uint16
 
 	// bucketIndex <bucket-index> segment. Bucket n is from bucketIndex[n] up to bucketIndex[n+1]

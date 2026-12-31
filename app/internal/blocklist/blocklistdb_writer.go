@@ -13,17 +13,7 @@ import (
 	"github.com/WhiZTiM/minidns/app/pkg/hashing"
 )
 
-// The file continues after the unique sets, whose offsets count from the start of the file, with:
-//
-//	bucket index  bdbBucketCount+1 offsets of 4 bytes, from the start of the file. The last is the
-//	              file size. Two equal offsets mean an empty bucket.
-//	checksum      CRC-32 of everything from the end of the header up to here
-//	buckets       for each one that is not empty: its entries of 8 bytes in ascending order, then the
-//	              CRC-32 of the bucket number (4 bytes) and the entries
-//
-// The top 16 bits of a name's hash are its bucket number. An entry is the other 48 bits, then a bit that
-// is set if subdomains match too, then 15 bits for the unique set. A name has several entries if no set
-// number was left for its lists.
+// Sizes and limits of the file format, which blocklistdb.go describes.
 const (
 	bdbBucketCount      = 1 << 16
 	bdbMaxSets          = 1 << 15
