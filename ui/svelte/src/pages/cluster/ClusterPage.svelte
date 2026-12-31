@@ -1,6 +1,6 @@
 <!-- The nodes, their health, and what waits for a decision. Each is a tab with its own address. -->
 <script lang="ts">
-  import { getMerge } from '../../api/conflicts'
+  import { getMerge, type Merge } from '../../api/conflicts'
   import { getHealth } from '../../api/health'
   import { load } from '../../api/load.svelte'
   import { poll } from '../../api/poll.svelte'
@@ -53,6 +53,10 @@
     merge.reload()
   })
 
+  function describeQuestion({ items, sides }: Merge) {
+    return [...items.map(({ id }) => id), ...sides.map(({ node }) => node)].join()
+  }
+
   async function reload() {
     await Promise.all([health.reload(), merge.reload(), frame.reload()])
   }
@@ -61,14 +65,13 @@
 <Page
   title="Cluster"
   {description}
-  isReadOnly={!isRoot}
   {tabs}
   currentHref={isNodes ? '/cluster' : route.path}
   action={isRoot && isNodes && !frame.cluster.isOff ? { text: 'Add node', href: '/cluster/add-node' } : undefined}
 >
   {#if isNodes}
     {#if frame.cluster.isOff}<TurnOn />{:else}<Nodes {isRoot} merge={merge.data} onChanged={reload} />{/if}
-  {:else if shown.error}
+  {:else if shown.data === undefined && shown.error}
     <EmptyState
       kind="failed"
       title={isConflicts ? 'The conflicts could not be loaded.' : 'The health of the nodes could not be loaded.'}
@@ -76,19 +79,20 @@
     >
       {shown.error.message}
     </EmptyState>
-  {:else if !health.data || (isConflicts && merge.data === undefined)}
+  {:else if shown.data === undefined}
     <LoadingRows waitingFor="the nodes" />
   {:else if isConflicts}
     {#if merge.data?.items.length}
-      <Conflicts merge={merge.data} {isRoot} onChanged={reload} />
+      <!-- A choice is about these items and sides, so it starts again when they change. -->
+      {#key describeQuestion(merge.data)}<Conflicts merge={merge.data} {isRoot} onChanged={reload} />{/key}
     {:else if merge.data}
       <MergeReport merge={merge.data} />
     {:else}
       <EmptyState title="The nodes have not lost each other yet." />
     {/if}
-  {:else if health.data.safeMode}
+  {:else if health.data?.safeMode}
     <SafeMode safeMode={health.data.safeMode} checks={health.data.checks} {isRoot} onChanged={reload} />
-  {:else}
+  {:else if health.data}
     <Health health={health.data} />
   {/if}
 </Page>

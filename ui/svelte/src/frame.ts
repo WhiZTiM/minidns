@@ -5,7 +5,7 @@ import type { Me } from './api/session'
 interface Frame {
   readonly cluster: Cluster
   readonly me: Me
-  // Call it after a change that alters the status.
+  // Call it after a change that alters the status or the role.
   reload: () => Promise<void>
 }
 

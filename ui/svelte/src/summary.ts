@@ -14,7 +14,7 @@ const healthy = { mark: 'ok', status: 'Healthy', shortStatus: 'Healthy' } as con
 
 // getSummary says how DNS is doing. The most serious state comes first.
 export function getSummary(cluster: Cluster, pause: { until: number | null } | null, now: number): Summary {
-  const { safeMode, conflictCount, fullDisk } = cluster
+  const { safeMode, conflicts, fullDisk } = cluster
   if (cluster.isLost) {
     return {
       mark: 'bad',
@@ -39,8 +39,8 @@ export function getSummary(cluster: Cluster, pause: { until: number | null } | n
       sentence: `DNS had stopped on ${safeMode.node}. Only root can make changes until root leaves safe mode.`,
     }
   }
-  if (conflictCount) {
-    const items = conflictCount === 1 ? '1 item' : `${conflictCount} items`
+  if (conflicts) {
+    const items = conflicts.length === 1 ? '1 item' : `${conflicts.length} items`
     return {
       mark: 'warn',
       verdict: 'DNS is answering. A choice is waiting.',

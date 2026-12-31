@@ -15,22 +15,24 @@
 
   interface Props {
     setting: Setting
+    // Two nodes changed it, and nobody has chosen yet.
+    isLocked: boolean
     onSaved: () => Promise<void>
     onClose: () => void
   }
-  let { setting, onSaved, onClose }: Props = $props()
+  let { setting, isLocked, onSaved, onClose }: Props = $props()
 
   const frame = getFrame()
 
   // The name of the node whose value is typed.
   let editedNode = $state<string>()
 
-  const columns: Column<ClusterNode>[] = [
+  const columns: Column<ClusterNode>[] = $derived([
     { title: 'Node', kind: 'name', text: ({ name }) => name, width: 20, phone: 'title' },
     { title: 'Value', cell: value, width: 20, phone: 'title-end' },
     { title: 'Comes from', cell: source, width: 32, phone: 'second' },
-    { title: 'Change', kind: 'action', cell: change },
-  ]
+    ...(isLocked ? [] : [{ title: 'Change', kind: 'action' as const, cell: action }]),
+  ])
 
   function edit(name?: string) {
     leave(() => (editedNode = name))
@@ -43,9 +45,18 @@
   }
 
   async function remove(name: string) {
+    const { key, nodeValues } = setting
+    await change(key, name, undefined, `${name} uses the value for all nodes.`, () =>
+      change(key, name, nodeValues![name], `${name} uses its own value again.`),
+    )
+  }
+
+  // Without a value the node uses the one for all nodes.
+  async function change(key: string, name: string, value: string | undefined, text: string, onUndo?: () => void) {
     try {
-      await saveNodeValue(setting.key, name)
-      await finish(`${name} uses the value for all nodes.`)
+      await saveNodeValue(key, name, value)
+      await onSaved()
+      showToast({ text, onUndo })
     } catch (error) {
       if (!(error instanceof ApiError)) throw error
       showToast({ text: error.message })
@@ -62,7 +73,7 @@
   {#if setting.nodeValues?.[name] === undefined}<span class="secondary">Same as all nodes</span>
   {:else}Set for this node only{/if}
 {/snippet}
-{#snippet change({ name }: ClusterNode)}
+{#snippet action({ name }: ClusterNode)}
   {#if setting.nodeValues?.[name] !== undefined}
     {const text = $derived(`Use ${describeValue(getValue(setting), setting)}`)}
     <Button look="link" aria-label="{text} on {name}" onclick={() => remove(name)}>{text}</Button>

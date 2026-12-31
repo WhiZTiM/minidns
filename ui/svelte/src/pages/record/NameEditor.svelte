@@ -5,6 +5,7 @@
 <script lang="ts">
   import { tick } from 'svelte'
   import { ApiError, describeRefusal } from '../../api/api'
+  import { isInConflict } from '../../api/cluster'
   import { load } from '../../api/load.svelte'
   import {
     addZone,
@@ -19,6 +20,7 @@
   } from '../../api/zones'
   import { readPrefix } from '../../dns/addresses'
   import type { KnownClients } from '../../dns/clients'
+  import { getFrame } from '../../frame'
   import { formatNames } from '../../format'
   import { askBeforeLeaving, closeTo } from '../../routing.svelte'
   import Button from '../../ui/Button.svelte'
@@ -35,6 +37,7 @@
   import { getDomainError, getFullNameError, isFullName, readName } from '../local-dns/names'
   import ZoneFields from '../local-dns/ZoneFields.svelte'
   import Advanced from './Advanced.svelte'
+  import ConflictNote from '../ConflictNote.svelte'
   import AnswerList from './AnswerList.svelte'
   import { readCheck } from './check'
   import Conflict from './Conflict.svelte'
@@ -63,6 +66,7 @@
   }
   let { saved, fromZone, zones, known }: Props = $props()
 
+  const frame = getFrame()
   const newZoneTtl = 300
 
   // The page makes a new editor for another name, so what was saved is only read once.
@@ -92,6 +96,7 @@
   let list = $state<AnswerList>()
 
   const name = $derived(base?.name ?? readName(typedName))
+  const isLocked = $derived(base !== undefined && isInConflict(frame.cluster, 'name', base.name))
   const allZones = $derived([...zones, ...madeZones])
   const zone = $derived(findZoneOf(name, allZones))
   const zoneName = $derived((zone ?? allZones.find((other) => other.name === fromZone))?.name)
@@ -288,15 +293,17 @@
       onChoose={goOnWith}
     />
   {:else}
+    {#if isLocked}<ConflictNote noun="name" />{/if}
     <div class={{ columns: isList }}>
       <Form
         submitText={base ? 'Save' : 'Add name'}
         isWide={isList}
         onSubmit={submit}
         onCancel={() => closeTo(zoneHref)}
-        other={base && { text: 'Delete name', onChoose: () => (isDeleting = true) }}
+        disabled={isLocked && 'Choose which version to keep first.'}
+        other={base && { text: 'Delete name', disabled: isLocked, onChoose: () => (isDeleting = true) }}
         save={save ?? (base && hasChanges ? { kind: 'changed' } : undefined)}
-        {summary}
+        summary={isLocked ? undefined : summary}
       >
         {#if !base}
           <TextField

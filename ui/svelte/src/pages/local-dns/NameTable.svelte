@@ -1,13 +1,18 @@
 <script lang="ts">
   import { getKnownClients } from '../../api/clients'
+  import { isInConflict } from '../../api/cluster'
   import { load } from '../../api/load.svelte'
   import type { Answer, LocalName, Zone } from '../../api/zones'
+  import { getFrame } from '../../frame'
   import EmptyState from '../../ui/EmptyState.svelte'
   import Table, { type Column } from '../../ui/Table.svelte'
+  import ConflictNote from '../ConflictNote.svelte'
   import AnswerText from '../record/AnswerText.svelte'
   import { describeClients, readAnswer } from '../record/draft'
 
   let { zone, names, canChange }: { zone: Zone; names: LocalName[]; canChange: boolean } = $props()
+
+  const frame = getFrame()
 
   // Both columns have one line for each answer, and on a phone the answers name their clients themselves.
   const columns: Column<LocalName>[] = [
@@ -47,12 +52,16 @@
   {/if}
 {/snippet}
 
+{#snippet below()}<ConflictNote noun="name" />{/snippet}
+
 {#if names.length > 0}
   <Table
     label="Names"
     {columns}
     rows={names}
     getKey={({ name }) => name}
+    hasBelow={({ name }) => isInConflict(frame.cluster, 'name', name)}
+    {below}
     detailHref={({ name }) => `/local-dns/${encodeURIComponent(zone.name)}/names/${encodeURIComponent(name)}`}
   />
 {:else}

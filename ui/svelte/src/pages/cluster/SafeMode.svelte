@@ -89,8 +89,13 @@
 {/snippet}
 {#snippet leaveButton()}
   <div class="leave">
-    <Button look="primary" disabled={isLeaving} onclick={leave}>Leave safe mode</Button>
-    <span class="small secondary">Keeps the settings as they are now, and lets everyone make changes again.</span>
+    <Button look={safeMode.isFailing ? 'plain' : 'primary'} disabled={isLeaving} onclick={leave}>
+      Leave safe mode
+    </Button>
+    <span class="small secondary">
+      Keeps the settings as they are now, and lets everyone make changes again.
+      {#if safeMode.isFailing}It does not repair DNS.{/if}
+    </span>
   </div>
 {/snippet}
 

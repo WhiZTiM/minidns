@@ -19,20 +19,23 @@
   const frame = getFrame()
   const join = load(getJoin)
 
-  // After every node, or before one of them. Never before the first: the primary stays the same.
+  // After every node, or before one of them. Never before the first: the primary stays the same. A place without a
+  // free weight is left out, and without any the weights have to be changed first.
   const places = $derived.by(() => {
     const nodes = getByWeight(frame.cluster.nodes)
     const last = nodes.at(-1)!
     const others = nodes.slice(1).map((node, place) => ({
       weight: Math.floor((node.weight + nodes[place].weight) / 2),
+      above: node.weight,
       text: `Before ${node.name}`,
     }))
-    const all = [{ weight: Math.floor(last.weight / 2), text: `Last, after ${last.name}` }, ...others.reverse()]
-    return all.map(({ weight, text }) => ({ value: String(weight), text: `${text} (weight ${weight})` }))
+    const end = { weight: Math.floor(last.weight / 2), above: 0, text: `Last, after ${last.name}` }
+    const free = [end, ...others.reverse()].filter(({ weight, above }) => weight > above)
+    return free.map(({ weight, text }) => ({ value: String(weight), text: `${text} (weight ${weight})` }))
   })
 
   // svelte-ignore state_referenced_locally
-  let form = $state.raw(new FormState({ address: '', weight: places[0].value }))
+  let form = $state.raw(new FormState({ address: '', weight: places[0]?.value ?? '' }))
   // After "Change the address" the attempt that failed is of no interest any more.
   let isEditing = $state(false)
 
@@ -99,6 +102,13 @@
       onChangeAddress={changeAddress}
       onFinish={finish}
     />
+  {:else if places.length === 0}
+    <EmptyState
+      title="No weight is free for another node."
+      action={{ text: 'Change weights', href: '/cluster/weights' }}
+    >
+      The weights of the nodes are next to each other. Leave room between them, or below the lowest.
+    </EmptyState>
   {:else}
     <div class="columns">
       <Form submitText="Add node" save={form.save} onSubmit={add} onCancel={() => closeTo('/cluster')}>

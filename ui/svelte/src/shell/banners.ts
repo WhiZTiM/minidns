@@ -15,9 +15,9 @@ export interface Banner {
 
 // getBanners lists what holds now, the most urgent first.
 export function getBanners(cluster: Cluster): Banner[] {
-  const { safeMode, conflictCount, keptRoot, fullDisk } = cluster
+  const { safeMode, conflicts, keptRoot, fullDisk } = cluster
   const setBack = cluster.nodes.find((node) => node.setBack)
-  const banners: (Banner | false | undefined | 0 | '')[] = [
+  const banners: (Banner | false | undefined | '')[] = [
     cluster.isLost && { kind: 'bad', isUrgent: true, text: `Lost contact with ${cluster.servedBy}. Retrying.` },
     safeMode && {
       kind: 'bad',
@@ -28,7 +28,7 @@ export function getBanners(cluster: Cluster): Banner[] {
       role: 'root',
       action: { text: 'Review', href: '/cluster/health' },
     },
-    conflictCount && {
+    conflicts && {
       kind: 'warn',
       text:
         'Two nodes changed the same items while disconnected. ' +

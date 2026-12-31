@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isInConflict } from '../../api/cluster'
   import type { Setting, SettingGroup } from '../../api/settings'
   import { getFrame } from '../../frame'
   import { route } from '../../routing.svelte'
@@ -30,6 +31,10 @@
     ...(isAlone ? [] : [nodeColumn]),
     { title: 'Change', kind: 'action', cell: edit, width: 6 },
   ])
+
+  function hasBelow({ key }: Setting) {
+    return key === openKey || isInConflict(frame.cluster, 'setting', key)
+  }
 </script>
 
 {#snippet title({ key, common }: Setting)}
@@ -57,7 +62,7 @@
   {/if}
 {/snippet}
 {#snippet below(setting: Setting)}
-  <SettingBelow {setting} {onSaved} onClose={closeSetting} />
+  <SettingBelow {setting} isOpen={setting.key === openKey} {onSaved} onClose={closeSetting} />
 {/snippet}
 {#snippet footer()}
   <p>
@@ -72,7 +77,7 @@
   {groups}
   groupLink={({ title }) => (title === 'Cluster' ? { text: 'Open cluster', href: '/cluster' } : undefined)}
   getKey={({ key }) => key}
-  hasBelow={({ key }) => key === openKey}
+  {hasBelow}
   {below}
   {footer}
 />

@@ -37,7 +37,7 @@
   const name: Column<ClusterNode> = { title: 'Node', kind: 'name', text: ({ name }) => name, width: 13, phone: 'title' }
   const version: Column<ClusterNode> = { title: 'Version', text: ({ version }) => version, phone: 'more' }
   const actionColumns: Column<ClusterNode>[] = $derived(
-    isRoot ? [{ title: 'Actions', kind: 'action', cell: actions, width: 6 }] : [],
+    isRoot ? [{ title: 'Actions', kind: 'action', cell: actions, width: 6, phone: 'more' }] : [],
   )
   // Alone it has no role.
   const aloneColumns: Column<ClusterNode>[] = $derived([

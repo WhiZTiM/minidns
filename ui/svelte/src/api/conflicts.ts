@@ -146,7 +146,7 @@ export async function keepSides(choices: Record<string, number>) {
   if (merge.items.some((item) => choices[item.id] === undefined)) throw new Error('An item has no side.')
   merge.items = []
   merge.sides = []
-  changeExampleCluster({ conflictCount: undefined })
+  changeExampleCluster({ conflicts: undefined })
 }
 
 function makeExampleMerged(): MergedItem[] {

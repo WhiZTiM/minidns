@@ -19,6 +19,13 @@ export interface ClusterNode {
   joinableUntil?: number
 }
 
+// What two nodes changed while they were disconnected. It cannot be changed until root has chosen a side.
+export interface Conflict {
+  kind: 'name' | 'setting'
+  // The full name, or the key of the setting.
+  id: string
+}
+
 export interface Cluster {
   nodes: ClusterNode[]
   // The node that shows the UI.
@@ -30,7 +37,7 @@ export interface Cluster {
   isOff?: boolean
   // What a banner says on every page.
   safeMode?: { node: string; changeCount: number; isFailing: boolean }
-  conflictCount?: number
+  conflicts?: Conflict[]
   keptRoot?: string
   fullDisk?: { node: string; neededMB: number }
   isOutOfDate?: boolean
@@ -78,6 +85,11 @@ const joinFailures: Record<JoinFailure, number> = {
 }
 let join: { address: string; weight: number; startedAt: number } | undefined
 
+const exampleConflicts: Conflict[] = [
+  { kind: 'name', id: 'nas.home.example.com' },
+  { kind: 'setting', id: 'dns.block.response' },
+]
+
 switch (exampleState) {
   // Clustering is on, but there is one node.
   case 'fresh':
@@ -99,11 +111,11 @@ switch (exampleState) {
     cluster.safeMode = { node: 'pi-1', changeCount: 2, isFailing: exampleState === 'safe-mode-failing' }
     break
   case 'conflicts':
-    cluster.conflictCount = 2
+    cluster.conflicts = exampleConflicts
     break
   case 'two-banners':
     cluster.safeMode = { node: 'pi-1', changeCount: 2, isFailing: false }
-    cluster.conflictCount = 2
+    cluster.conflicts = exampleConflicts
     break
   case 'kept-root':
     cluster.keptRoot = 'sam'
@@ -119,6 +131,10 @@ switch (exampleState) {
     if (exampleState === 'no-primary') cluster.primary = undefined
 }
 
+export function isInConflict({ conflicts = [] }: Cluster, kind: Conflict['kind'], id: string) {
+  return conflicts.some((conflict) => conflict.kind === kind && conflict.id === id)
+}
+
 // The frame of the page is also there while the page itself loads or fails.
 export async function getCluster(): Promise<Cluster> {
   if (exampleState === 'lost' && Date.now() > openedAt + 1000) {
@@ -130,6 +146,7 @@ export async function getCluster(): Promise<Cluster> {
 export async function removeNode(name: string) {
   await confirmWrite()
   cluster.nodes = cluster.nodes.filter((node) => node.name !== name)
+  if (name === cluster.primary) choosePrimary()
 }
 
 // preferNode gives a node the highest weight. The others keep their order.
@@ -142,10 +159,7 @@ export async function preferNode(name: string) {
 export async function saveWeights(weights: Record<string, number>) {
   await confirmWrite()
   for (const node of cluster.nodes) node.weight = weights[node.name]
-  const next = getByWeight(cluster.nodes).find(canBePrimary)?.name
-  if (!next || next === cluster.primary) return
-  cluster.primary = undefined
-  setTimeout(() => setExamplePrimary(next), 6000)
+  choosePrimary()
 }
 
 export async function allowJoining(name: string) {
@@ -214,6 +228,13 @@ function getExampleProgress(seconds: number, total: number) {
   const copied = Math.min(total, Math.floor((seconds - 1.5) * 1204))
   if (copied < total) return { step: 3, copied }
   return { step: seconds < 6 ? 4 : 5, copied }
+}
+
+function choosePrimary() {
+  const next = getByWeight(cluster.nodes).find(canBePrimary)?.name
+  if (!next || next === cluster.primary) return
+  cluster.primary = undefined
+  setTimeout(() => setExamplePrimary(next), 6000)
 }
 
 async function changeNode(name: string, changes: Partial<ClusterNode>) {

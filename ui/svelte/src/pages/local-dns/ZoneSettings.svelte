@@ -1,6 +1,8 @@
 <script lang="ts">
   import { describeRefusal } from '../../api/api'
+  import { isInConflict } from '../../api/cluster'
   import { deleteZone, saveZone, type LocalName, type Zone } from '../../api/zones'
+  import { getFrame } from '../../frame'
   import { askBeforeLeaving, closeTo } from '../../routing.svelte'
   import Button from '../../ui/Button.svelte'
   import Dialog from '../../ui/Dialog.svelte'
@@ -20,6 +22,8 @@
   }
   let { zone, names, canChange, onSaved }: Props = $props()
 
+  const frame = getFrame()
+
   // svelte-ignore state_referenced_locally
   let unlisted = $state(zone.unlisted)
   // svelte-ignore state_referenced_locally
@@ -36,6 +40,8 @@
       ? 'Devices that ask for them will get the public answer, if there is one.'
       : 'Devices that ask for them will be told that they do not exist.',
   )
+
+  const locked = $derived(names.find(({ name }) => isInConflict(frame.cluster, 'name', name)))
 
   askBeforeLeaving(() => hasChanges && zone.name)
 
@@ -93,7 +99,14 @@
       <p class="secondary">
         {#if names.length > 0}Its {nameCount} go with it. {whatDevicesGet}{:else}It has no names.{/if}
       </p>
-      <div><Button onclick={() => (isDeleting = true)}>Delete zone</Button></div>
+      <div>
+        <Button
+          disabled={locked && `Two nodes changed ${locked.name}. Choose under Cluster which version to keep first.`}
+          onclick={() => (isDeleting = true)}
+        >
+          Delete zone
+        </Button>
+      </div>
     </div>
   </Section>
 {/if}

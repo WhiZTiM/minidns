@@ -19,7 +19,10 @@ test.describe('settings', () => {
   test('the built in value is named and comes back', async ({ page }) => {
     await page.getByRole('button', { name: 'Edit Keep the query log on disk' }).click()
     await page.getByRole('button', { name: 'Use “No”' }).click()
-    await expect(page.getByRole('row', { name: /^Keep the query log on disk/ })).toContainText('Built in')
+    const row = page.getByRole('row', { name: /^Keep the query log on disk/ })
+    await expect(row).toContainText('Built in')
+    await page.getByRole('button', { name: 'Undo' }).click()
+    await expect(row).toContainText('Set for all nodes')
   })
 
   test('a node gets a value of its own and gives it up', async ({ page }) => {
@@ -96,6 +99,16 @@ test.describe('users', () => {
   })
 })
 
+test('who gives up root loses it at once', async ({ page }) => {
+  await page.goto('/settings/users/ada')
+  await page.getByRole('radio', { name: 'Viewer' }).check()
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await page.getByLabel('Type ada to confirm').fill('ada')
+  await page.getByRole('button', { name: 'Take root' }).click()
+  await expect(page.getByText('Only admins and root can see the users.')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Add user' })).toHaveCount(0)
+})
+
 test('an admin cannot change root users or make one', async ({ page }) => {
   await page.goto('/settings/users?as=admin')
   await expect(page.getByRole('link', { name: 'Edit lee' })).toBeVisible()
@@ -110,6 +123,9 @@ test('a token is shown once and can be revoked', async ({ page }) => {
   await page.getByLabel('What is it for?').fill('backup script')
   await page.keyboard.press('Enter')
   await expect(page.getByText('mdns_EXAMPLE_')).toBeVisible()
+  await page.getByRole('link', { name: 'Users 4' }).click()
+  await expect(page.getByRole('alertdialog')).toContainText('the token for backup script')
+  await page.getByRole('button', { name: 'Keep editing' }).click()
   await page.getByRole('button', { name: 'I have copied it' }).click()
   await expect(page.getByText('mdns_EXAMPLE_')).toHaveCount(0)
   await page.getByRole('button', { name: 'Revoke backup script' }).click()

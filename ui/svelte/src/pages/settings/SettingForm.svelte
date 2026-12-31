@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ApiError } from '../../api/api'
   import { saveSetting, type Setting } from '../../api/settings'
   import { FormState } from '../../formState.svelte'
   import { getFrame } from '../../frame'
@@ -14,12 +15,14 @@
 
   interface Props {
     setting: Setting
+    // Two nodes changed it, and nobody has chosen yet.
+    isLocked: boolean
     // From another page: the value that is tried again.
     typedValue?: string
     onSaved: () => Promise<void>
     onClose: () => void
   }
-  let { setting, typedValue, onSaved, onClose }: Props = $props()
+  let { setting, isLocked, typedValue, onSaved, onClose }: Props = $props()
 
   const frame = getFrame()
 
@@ -29,20 +32,34 @@
   if (typedValue) form.values.value = typedValue
 
   const isAlone = $derived(frame.cluster.nodes.length === 1)
+  const reason = $derived(
+    isLocked ? 'Choose which version to keep first.' : !form.hasChanges && 'Nothing has changed.',
+  )
   const others = $derived(Object.entries(setting.nodeValues ?? {}))
   const builtIn = $derived(describeValue(setting.builtIn, setting))
 
   askBeforeLeaving(() => form.hasChanges && (setting.common?.title ?? setting.key))
 
   async function save(value?: string) {
-    if (!(await form.send(() => saveSetting(setting.key, value)))) return
+    const { key, value: old, needsRestart } = setting
+    if (!(await form.send(() => saveSetting(key, value)))) return
     onClose()
     await onSaved()
     showToast({
-      text: setting.needsRestart
-        ? 'Saved. It is used after minidns is restarted.'
-        : 'Saved. Watching DNS for 60 seconds.',
+      text: needsRestart ? 'Saved. It is used after minidns is restarted.' : 'Saved. Watching DNS for 60 seconds.',
+      // The button that removes a value does it at once.
+      onUndo: value === undefined ? () => undo(key, old) : undefined,
     })
+  }
+
+  async function undo(key: string, value?: string) {
+    try {
+      await saveSetting(key, value)
+      await onSaved()
+    } catch (error) {
+      if (!(error instanceof ApiError)) throw error
+      showToast({ text: error.message })
+    }
   }
 </script>
 
@@ -52,7 +69,7 @@
     submitText="Save"
     cancelText="Discard"
     save={form.save}
-    disabled={!form.hasChanges && 'Nothing has changed.'}
+    disabled={reason}
     onSubmit={() => save(form.values.value.trim())}
     onCancel={onClose}
   >
@@ -78,7 +95,11 @@
     {/each}
     {#if setting.value !== undefined}
       <div class="lines">
-        <div><Button onclick={() => save()}>Use {setting.options ? `“${builtIn}”` : builtIn}</Button></div>
+        <div>
+          <Button disabled={isLocked} onclick={() => save()}>
+            Use {setting.options ? `“${builtIn}”` : builtIn}
+          </Button>
+        </div>
         <p class="small secondary">
           Removes your value. Built in is {builtIn}{setting.builtInNote ? `: ${setting.builtInNote}` : ''}.
         </p>

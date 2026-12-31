@@ -55,7 +55,12 @@
     if (count > 2) return 'Keep the chosen versions'
     return `Keep ${formatNames(merge.items.map(({ id, noun }) => `${merge.sides[choices[id]].node}’s ${noun}`))}`
   })
-  const preview = load(() => previewSides({ ...choices }))
+  const chosen = $derived(JSON.stringify(choices))
+  const loadedPreview = load(async () => ({ ...(await previewSides(JSON.parse(chosen))), chosen }))
+  // One about another combination would be wrong.
+  const preview = $derived(loadedPreview.data?.chosen === chosen ? loadedPreview.data : undefined)
+  // One side for everything always works.
+  const canKeep = $derived(!isSeparate || (preview !== undefined && !preview.problem))
 
   const mismatchColumns: Column<Mismatch>[] = [
     { title: 'Problem', text: ({ text }) => text, width: 62, phone: 'title' },
@@ -145,13 +150,16 @@
     {/if}
     {#if isRoot}
       <div role="status">
-        {#if isSeparate && preview.data?.problem}<Status kind="bad"><strong>{preview.data.problem}</strong></Status>
-        {:else if isSeparate && preview.data}
+        {#if isSeparate && preview?.problem}<Status kind="bad"><strong>{preview.problem}</strong></Status>
+        {:else if isSeparate && preview}
           <Status kind="ok">This combination works: nothing in it needs something that only the other side has.</Status>
+        {:else if isSeparate && loadedPreview.error}
+          <Status kind="bad">This combination could not be checked. {loadedPreview.error.message}</Status>
+          <Button look="link" onclick={loadedPreview.reload}>Retry</Button>
         {/if}
       </div>
       <div class="wide-buttons">
-        <Button look="primary" disabled={Boolean(preview.data?.problem)} onclick={() => (isConfirming = true)}>
+        <Button look="primary" disabled={!canKeep} onclick={() => (isConfirming = true)}>
           {keepText}
         </Button>
         <Button onclick={downloadSides}>Export both sides</Button>

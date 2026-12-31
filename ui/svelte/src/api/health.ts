@@ -154,7 +154,7 @@ function getExampleWatch(): Watch | undefined {
 }
 
 async function getExampleProblems(answering: string[]): Promise<Check[]> {
-  const { nodes, conflictCount, fullDisk } = await getCluster()
+  const { nodes, conflicts, fullDisk } = await getCluster()
   const problems: Check[] = []
   const setBack = nodes.find((node) => node.setBack)
   if (safeMode?.isFailing) {
@@ -177,10 +177,10 @@ async function getExampleProblems(answering: string[]): Promise<Check[]> {
       },
     )
   }
-  if (conflictCount) {
+  if (conflicts) {
     problems.push({
       name: 'cluster.conflicts',
-      text: `${conflictCount} items were changed on two nodes`,
+      text: `${conflicts.length} items were changed on two nodes`,
       nodes: answering,
       result: 'warn',
       since: openedAt - 20 * minute,

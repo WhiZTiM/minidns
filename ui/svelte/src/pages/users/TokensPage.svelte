@@ -2,7 +2,7 @@
   import { load } from '../../api/load.svelte'
   import { getTokens, getUsers, revokeToken, type Token } from '../../api/users'
   import { formatAge } from '../../format'
-  import { closeTo, route } from '../../routing.svelte'
+  import { askBeforeLeaving, closeTo, route } from '../../routing.svelte'
   import Button from '../../ui/Button.svelte'
   import CopyText from '../../ui/CopyText.svelte'
   import EmptyState from '../../ui/EmptyState.svelte'
@@ -33,6 +33,8 @@
     { title: 'Revoke', kind: 'action', cell: revoke, width: 9 },
   ]
 
+  askBeforeLeaving(() => added && `the token for ${added.name}, which is shown only now`)
+
   function describeExpiry({ expiresAt }: Token) {
     return expiresAt ? day.format(expiresAt) : 'Never'
   }
@@ -42,9 +44,10 @@
   }
 
   async function finishAdding(name: string, secret: string) {
-    added = { name, secret }
     close()
     await loaded.reload()
+    // After closing, or that would ask whether to leave it.
+    added = { name, secret }
   }
 
   async function finishRevoking() {

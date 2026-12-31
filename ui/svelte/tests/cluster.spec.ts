@@ -25,6 +25,29 @@ test.describe('with three nodes', () => {
     await expect(page.getByText('The cluster is choosing a primary. Changes')).toBeVisible()
   })
 
+  test('removing the primary, on its own page, says who goes on', async ({ page }) => {
+    await page.getByRole('button', { name: 'Actions for pi-1' }).click()
+    await page.getByRole('menuitem', { name: 'Remove from the cluster' }).click()
+    await expect(page.getByRole('alertdialog')).toContainText('It is the primary. pi-2 takes over')
+    await page.keyboard.press('Escape')
+    await page.getByRole('button', { name: 'Actions for pi-2' }).click()
+    await page.getByRole('menuitem', { name: 'Remove from the cluster' }).click()
+    await expect(page.getByRole('alertdialog')).toContainText('open pi-1 at 192.0.2.1')
+  })
+
+  test('a node is only offered places that have a free weight', async ({ page }) => {
+    await page.getByText('Advanced').click()
+    await page.getByRole('link', { name: 'Change weights' }).click()
+    const drawer = page.getByRole('dialog')
+    await drawer.getByLabel('pi-1').fill('3')
+    await drawer.getByLabel('pi-2').fill('2')
+    await drawer.getByLabel('nas-1').fill('1')
+    await drawer.getByRole('button', { name: 'Save weights' }).click()
+    await expect(drawer).toHaveCount(0)
+    await page.getByRole('link', { name: 'Add node' }).click()
+    await expect(page.getByText('No weight is free for another node.')).toBeVisible()
+  })
+
   test('new weights say first which node becomes the primary', async ({ page }) => {
     await page.getByText('Advanced').click()
     await page.getByRole('link', { name: 'Change weights' }).click()
@@ -134,6 +157,23 @@ test.describe('with conflicts', () => {
   })
 })
 
+test('what two nodes changed is locked until a side is chosen', async ({ page }) => {
+  const note = page.getByText('Two nodes changed this')
+  await page.goto('/local-dns/home.example.com/names/nas.home.example.com?state=conflicts')
+  await expect(note).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Delete name' })).toBeDisabled()
+  await page.goto('/settings?edit=dns.block.response&state=conflicts')
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled()
+  await note.getByRole('link', { name: 'Open conflicts' }).click()
+  await page.getByRole('button', { name: 'Keep pi-1’s side' }).click()
+  await page.getByLabel('Type pi-2 to confirm').fill('pi-2')
+  await page.getByRole('button', { name: 'Discard pi-2’s version' }).click()
+  await page.getByRole('link', { name: 'Settings', exact: true }).click()
+  await expect(page.getByRole('row', { name: /^Answer for a blocked name/ })).toBeVisible()
+  await expect(note).toHaveCount(0)
+})
+
 test('a person who may not choose sees the sides without buttons', async ({ page }) => {
   await page.goto('/cluster/conflicts?state=conflicts&as=editor')
   await expect(page.getByText('Only root can choose which side is kept.')).toBeVisible()
@@ -170,10 +210,15 @@ test.describe('on a phone', () => {
     })
   }
 
-  test('the menu of a node and the buttons of a reverted change are there', async ({ page }) => {
+  test('the menu of a node is in its opened row, not under the chevron', async ({ page }) => {
     await page.goto('/cluster')
+    await expect(page.getByRole('button', { name: 'Actions for pi-2' })).toHaveCount(0)
+    await page.getByRole('button', { name: 'More about pi-2' }).click()
     await page.getByRole('button', { name: 'Actions for pi-2' }).click()
     await expect(page.getByRole('menuitem', { name: 'Remove from the cluster' })).toBeVisible()
+  })
+
+  test('the buttons of a reverted change are there', async ({ page }) => {
     await page.goto('/cluster/health?state=safe-mode')
     await expect(page.getByRole('button', { name: 'Apply again: Memory' })).toBeVisible()
   })

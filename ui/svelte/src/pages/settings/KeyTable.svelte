@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isInConflict } from '../../api/cluster'
   import type { Setting } from '../../api/settings'
   import { getFrame } from '../../frame'
   import { route, setQuery } from '../../routing.svelte'
@@ -28,6 +29,10 @@
     ...(isAlone ? [] : [nodeColumn]),
     { title: 'Change', kind: 'action', cell: edit, width: isAlone ? 10 : undefined },
   ])
+
+  function hasBelow({ key, isReadOnly }: Setting) {
+    return (key === openKey && !isReadOnly) || isInConflict(frame.cluster, 'setting', key)
+  }
 </script>
 
 {#snippet source(setting: Setting)}
@@ -47,7 +52,7 @@
   {/if}
 {/snippet}
 {#snippet below(setting: Setting)}
-  <SettingBelow {setting} {onSaved} onClose={closeSetting} />
+  <SettingBelow {setting} isOpen={setting.key === openKey} {onSaved} onClose={closeSetting} />
 {/snippet}
 
 <div class="related">
@@ -72,7 +77,7 @@
       {columns}
       rows={found}
       getKey={({ key }) => key}
-      hasBelow={({ key, isReadOnly }) => key === openKey && !isReadOnly}
+      {hasBelow}
       {below}
     />
   {/if}
