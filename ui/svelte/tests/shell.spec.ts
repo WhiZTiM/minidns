@@ -179,3 +179,18 @@ test.describe('on a phone', () => {
     await expect(page.getByRole('heading', { name: 'Allowed and blocked' })).toBeFocused()
   })
 })
+
+test('on a wide screen the page, its bar and its banner stand in one column in the middle', async ({ page }) => {
+  await page.setViewportSize({ width: 2560, height: 900 })
+  await page.goto('/query-log?state=two-banners')
+  const table = (await page.getByRole('table').locator('..').boundingBox())!
+  const sidebar = (await page.getByRole('complementary').boundingBox())!
+  const search = (await page.getByRole('banner').locator('.search').boundingBox())!
+  const review = (await page.getByRole('link', { name: 'Review' }).boundingBox())!
+  const account = (await page.getByRole('button', { name: /^ada/ }).boundingBox())!
+  expect(table.width).toBe(1200)
+  expect(table.x - sidebar.width).toBeCloseTo(2560 - table.x - table.width, 0)
+  expect(search.x).toBeCloseTo(table.x, 0)
+  expect(review.x + review.width).toBeCloseTo(table.x + table.width, 0)
+  expect(account.x + account.width).toBeCloseTo(table.x + table.width + 12, 0)
+})

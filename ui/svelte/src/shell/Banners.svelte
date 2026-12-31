@@ -58,7 +58,7 @@
     justify-content: space-between;
     gap: 8px 16px;
     min-height: calc(var(--control-height) + 17px);
-    padding: 8px 20px 8px 32px;
+    padding: 8px var(--page-edge);
     border-bottom: 1px solid var(--line-strong);
     background: var(--panel);
   }
@@ -87,7 +87,7 @@
   @media (width < 768px) {
     .banner {
       min-height: 0;
-      padding: 10px 16px;
+      padding-block: 10px;
     }
 
     p {

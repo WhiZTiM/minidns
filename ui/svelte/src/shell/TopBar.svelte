@@ -66,7 +66,8 @@
     /* The line at the bottom edge comes on top of the height. */
     box-sizing: content-box;
     min-height: 3.25rem;
-    padding: 0 20px 0 32px;
+    /* The words of the last button end where the page ends, or nearly. */
+    padding: 0 calc(var(--page-edge) - 12px) 0 var(--page-edge);
     border-bottom: 1px solid var(--line);
   }
 

@@ -46,7 +46,8 @@
   .place {
     position: fixed;
     bottom: 24px;
-    left: calc(var(--sidebar-width) + 24px);
+    /* At the left of the page. */
+    left: calc(var(--sidebar-width) + max(24px, (100% - var(--sidebar-width) - var(--content-width)) / 2));
     z-index: var(--layer-toast);
     max-width: 560px;
     --toast: var(--text);

@@ -96,6 +96,7 @@ A page has almost no CSS of its own. Each space has one owner:
 
 | Space | Size | Owner |
 | --- | --- | --- |
+| Beside a page, its bar and its banners | 32, on a phone 16. The content is 1200 wide at most, and in the middle of a wide screen | `--page-edge` in `tokens.css` |
 | Between sections | 48, on a phone 32 | `main` in `base.css`, for Page and the dashboard |
 | Heading to content | 12, under a quiet heading 4 | Section |
 | Between the parts of a section | 24 | `class="stack"` |
