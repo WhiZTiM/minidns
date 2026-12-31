@@ -72,6 +72,8 @@ test('after a decision in the "Why?" drawer the focus is on the new answer', asy
   await page.keyboard.press('Enter')
   await expect(page.locator(':focus')).toContainText('Allowed now.')
 
+  // The browser tells the page a moment after the click that the steps were opened, and a test is faster than that.
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('query-steps'))).toBe('open')
   await page.reload()
   await page.getByRole('button', { name: 'Why?' }).click()
   await expect(drawer.getByText('Local names')).toBeVisible()
