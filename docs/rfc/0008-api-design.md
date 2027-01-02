@@ -59,17 +59,17 @@ flowchart LR
 | Clients | `/dns/client-groups`, `/dns/client-groups/{key}`, `GET /dns/clients/recent` |
 | Upstreams | `/dns/upstreams`, `/dns/upstream-groups`, `POST /dns/upstreams/test` |
 | Routing | `/dns/routing-rules` |
-| Blocking | `/dns/blocklists`, `/dns/blocklists/{id}`, `/dns/blocklists/{id}/refresh`, `GET /dns/blocklists/suggested`, `/dns/filters` |
+| Blocking | `/dns/blocklists`, `/dns/blocklists/{id}`, `/dns/blocklists/{id}/refresh`, `GET /dns/blocklists/suggested`, `/dns/filters`, `/dns/blocking/pause` |
 | Diagnosis | `POST /dns/lookup` |
 | Settings | `/config`, `/config/{key}`, `/config/{key}/nodes/{node}` |
-| Cluster | `/cluster`, `/cluster/nodes`, `/cluster/nodes/{id}`, `POST /cluster/joinable`, `/cluster/joins/{id}`, `POST /cluster/merge`, `/cluster/conflicts`, `/cluster/conflicts/preview`, `/cluster/conflicts/resolve`, `GET /cluster/conflicts/export`, `/cluster/merge-reports` |
+| Cluster | `/cluster`, `/cluster/nodes`, `/cluster/nodes/{id}`, `POST /cluster/joinable`, `/cluster/joins/{id}`, `/cluster/set-aside`, `POST /cluster/set-aside/{id}/apply`, `POST /cluster/set-aside/{id}/discard` |
 | Health | `/health`, `/cluster/health`, `/safe-mode` |
 | Observation | `/stats`, `/querylog`, `/cluster/stats`, `/cluster/querylog` |
 | Administration | `/users`, `/users/{name}`, `/tokens`, `/audit`, `/changesets`, `/changesets/{id}/revert`, `/changesets/{id}/reapply` |
 | Backup | `GET /export`, `POST /import` |
 
-All paths above are under `/api/v1`. `GET /healthz` is outside it and described in
-[0007](0007-cluster-health.md).
+All paths above are under `/api/v1`. `GET /healthz` and `GET /metrics` are outside it
+and described in [0007](0007-cluster-health.md).
 
 Some endpoints deserve a note:
 
@@ -88,8 +88,31 @@ Some endpoints deserve a note:
   that a list blocks comes with the list and the matching entry. With a draft, it also returns the
   warnings that saving the draft would. It changes nothing. It is answered by the node that
   received it unless `X-Host` names another node.
+- **Client groups.** An answer of a record, a filter entry, a routing rule and a list name client
+  groups by key. None of them accepts an address or a CIDR: those are written in a group only, as
+  [0010](0010-dns-engine.md) explains. Two things keep that from being a detour:
+  - A write that needs a group that does not exist yet may carry it. `new_client_groups` is accepted
+    by the names endpoint, and by the writes of records, filter entries, routing rules and lists. The
+    groups and the rule are one changeset.
+  - `GET /dns/client-groups?covers=192.0.2.128/26` returns the groups that hold exactly that prefix,
+    that contain it, or that overlap it, each marked as such. A form uses it to offer an existing
+    group when someone types an address.
+
+  `GET /dns/client-groups/{key}` includes `used_by`: how many records, filter entries, routing rules
+  and lists name the group. `DELETE /dns/client-groups/{key}` on a group that is in use is refused
+  with `in_use` and the same counts, with the number of records that would be left with no answer.
+  The request says what to do with the references to go ahead:
+
+  | Query | Effect |
+  | --- | --- |
+  | `?references=remove` | Delete the group and remove what names it |
+  | `?references=move&to={key}` | Delete the group, and name the other group in its place |
+
+  Either is one change, and one revert undoes it. A script that sends a plain `DELETE` can
+  therefore never remove rules by accident.
 - **Recent clients.** `GET /dns/clients/recent` lists addresses seen lately by a node, so that a form
-  can offer them. It leaves out the node's own queries. It is node-local data.
+  can offer them, each with when it was first and last seen and how many of its queries were
+  answered and blocked. It leaves out the node's own queries. It is node-local data.
 - **Settings.** `GET /config` returns, for each key, its label, type, bounds, default, scope, the
   role needed to change it and whether a change needs a restart, with the values.
 - **Blocklists.** Each list reports its display name, state, progress of a download, counts of lines
@@ -97,20 +120,24 @@ Some endpoints deserve a note:
   to use a new version that was refused because it had shrunk too much.
 - **Filters.** `/dns/filters` holds the allow and block entries added by hand. They are not called
   names, to keep them apart from the names in a zone.
+- **Pausing blocking.** `PUT /dns/blocking/pause` takes a duration and returns the time at which
+  blocking resumes. Sending it again replaces that time. `DELETE` resumes blocking at once, and `GET`
+  says whether blocking is paused and until when. Writing needs the role `editor`. What a pause does is
+  in [0010](0010-dns-engine.md).
 - **Upstreams.** `POST /dns/upstreams/test` tries an upstream that has not been saved and returns
   what it answered and how fast.
 - **Password.** `PUT /auth/password` lets any user change their own password, given the current one.
 - **Joining.** `POST /cluster/joinable` lets this node be joined for a limited time, and needs root.
   `POST /setup/join` does the same on a fresh node, and needs the setup code. `/cluster/joins/{id}`
-  reports the steps of a join in progress. `POST /cluster/merge` is root's request to merge with
-  another cluster, which [0005](0005-clustering-design.md) requires on both.
+  reports the steps of a join in progress.
 - **Changesets.** `POST /changesets/{id}/reapply` applies again one changeset that an automatic
   revert undid, as a new changeset on probation. Reverting the revert would bring back all of them,
   the faulty one included.
-- **Conflict export.** `GET /cluster/conflicts/export` returns every side of the open conflicts, so
-  that nothing is lost by choosing.
-- **Conflicts.** `POST /cluster/conflicts/preview` takes a proposed resolution and returns whether
-  the result would be valid, before anything is applied.
+- **Changes set aside.** `/cluster/set-aside` lists the changes that the primary could not make
+  again after a split, as [0006](0006-clustering-data.md) describes: for each, the author, the node,
+  the reason, the value in use and the value that was wanted. `apply` makes the change as a new,
+  validated write, and can fail with `validation_failed` like any other. `discard` closes the entry.
+  Both need root. The list also says which nodes still hold changes that no primary has answered for.
 - **Cluster-wide observation.** `/cluster/stats` and `/cluster/querylog` ask every reachable node and
   combine the answers.
 - **Setup.** See "Security" below.
@@ -140,7 +167,7 @@ ever served by the primary.
 
 | Header | Purpose |
 | --- | --- |
-| `ETag` | The resource's version, derived from its packet version |
+| `ETag` | The resource's version: the `seq` of the changeset that last wrote it |
 | `Retry-After` | Set with retryable errors |
 | `X-Request-Id` | An ID for this request, also written to the logs of every node that handled it |
 
@@ -197,7 +224,8 @@ totals are never shown as complete:
 - `code` is stable and meant for programs. `message` is meant for people and may change.
 - For `validation_failed`, `details` lists each problem with the path of the field it concerns, so
   that a form can show it in place.
-- For `in_use`, `details` lists what depends on the item, so that a dialog can name it.
+- For `in_use`, `details` lists what depends on the item, so that a dialog can name it, and how the
+  request can be sent again to deal with it.
 - `retryable` says whether the same request may succeed later without any change.
 
 | Status | Codes |
@@ -206,19 +234,23 @@ totals are never shown as complete:
 | 401 | `unauthenticated` |
 | 403 | `forbidden`, `safe_mode` |
 | 404 | `not_found`, `unknown_node` |
-| 409 | `conflict_unresolved`, `write_requires_primary`, `in_use` |
+| 409 | `write_requires_primary`, `in_use` |
 | 412 | `version_mismatch` |
 | 413 | `too_large` |
 | 429 | `rate_limited` |
-| 503 | `no_primary`, `node_unreachable`, `halted` |
+| 503 | `no_primary`, `handover`, `node_unreachable`, `halted` |
 
 Refusals that come from the cluster's state always say which condition holds and what clears it.
 
 ### Limits
 
 - Request bodies are limited to 512 KiB by default, so that a routed request always fits in one
-  frame between nodes. Larger imports are streamed and applied in batches, as in
-  [0006](0006-clustering-data.md).
+  frame between nodes. Larger imports are streamed.
+- One changeset holds at most 1,000 items. A request that changes more, which is an import or a
+  delete of a client group that thousands of records name, is written as several changesets, as in
+  [0006](0006-clustering-data.md). The primary commits them together, so the request still succeeds
+  or fails as a whole, and the audit page shows them as one.
+- A record has at most 32 answers.
 - Logins are rate limited per address and per user. The limit is kept by each node, so a cluster
   allows that many attempts on each node.
 - The API is not designed for more than about 100 requests per second.

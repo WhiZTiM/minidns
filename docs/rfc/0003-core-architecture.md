@@ -61,7 +61,7 @@ C4Container
         }
         Container_Boundary(cp, "Control path") {
             Container(api, "HTTP API and UI", "net/http, embedded files", "Authentication, roles, request routing")
-            ContainerDb(cfg, "Configuration store", "SQLite", "Versioned packets and DNS tables")
+            ContainerDb(cfg, "Configuration store", "SQLite", "Items, their journal and the API's index")
             Container(clu, "Cluster", "TLS, port 6813", "Election, links, sync, relay")
             Container(hl, "Health", "Go", "Assertions, safe mode")
         }
@@ -74,8 +74,8 @@ C4Container
     Rel(admin, api, "HTTPS")
     Rel(api, cfg, "Writes, on the primary")
     BiRel(api, clu, "Routes requests")
-    Rel(clu, cfg, "Stores what sync delivers")
-    BiRel(clu, peers, "Heartbeats, packets")
+    Rel(clu, cfg, "Stores what the journal delivers")
+    BiRel(clu, peers, "Heartbeats, journal entries")
     Rel(cfg, eng, "New snapshot, swapped atomically")
     Rel(hl, eng, "Observes")
     Rel(hl, clu, "Eligibility, revert")
@@ -90,7 +90,7 @@ back into the control path while answering.
 | Listeners | Sockets, client access control, message parsing | [0010](0010-dns-engine.md) |
 | DNS engine | The query pipeline, cache and upstream groups | [0010](0010-dns-engine.md) |
 | Blocklist store | Downloading, compiling and looking up lists | [0011](0011-blocklist-design.md) |
-| Configuration store | All dynamic configuration, as versioned packets in SQLite | [0004](0004-configuration.md), [0006](0006-clustering-data.md) |
+| Configuration store | All dynamic configuration, as items with a journal in SQLite | [0004](0004-configuration.md), [0006](0006-clustering-data.md) |
 | Cluster | Membership, election, links, sync and request relay | [0005](0005-clustering-design.md) |
 | HTTP API | Authentication, authorisation, routing to the right node | [0008](0008-api-design.md), [0013](0013-administration.md) |
 | UI | Static files embedded in the binary, using only the API | [0009](0009-ui-design.md) |
@@ -103,9 +103,9 @@ back into the control path while answering.
   half-applied change. The engine never calls the configuration store, the cluster or the API while
   answering.
 - **Dependencies point one way.** The engine knows nothing about clustering or HTTP. The cluster layer
-  moves packets and does not interpret DNS data. Changes made by users reach the
-  configuration store only through the API on the primary. Every node, the primary included, also
-  stores what it receives by sync.
+  moves journal entries and does not interpret DNS data. Changes made by users reach the
+  configuration store only through the API on the primary. A standby stores what the primary's
+  journal delivers.
 - **Every write is validated as a whole** before a snapshot is built from it. If the result is invalid,
   the node keeps the last valid snapshot and reports the problem.
 - **Boundaries to the outside are interfaces**: clock, network transport, file system and randomness.
@@ -163,7 +163,7 @@ One process and one data directory:
 
 ```
 data/
-  config.db        configuration packets and DNS tables (SQLite)
+  cluster.db        configuration items and their journal (SQLite)
   local.db         statistics and other node-local state (SQLite)
   node.key, node.crt
   lists/           downloaded lists and the compiled blocklist
@@ -186,5 +186,5 @@ data/
 
 1. Should the API and UI be able to listen on a different address from DNS by default, so that guests
    on the network can resolve names but not reach the UI?
-2. Is one `config.db` for both packets and derived DNS tables right, or should derived tables live in
+2. Is one `cluster.db` for both items and derived DNS tables right, or should derived tables live in
    memory only? See [0010](0010-dns-engine.md).

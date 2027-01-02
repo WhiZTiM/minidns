@@ -46,8 +46,8 @@ version keeps only what every other document depends on.
 - High write rates. Configuration changes are small and rare, and the API is not expected to exceed
   100 requests per second.
 
-Local DNSSEC validation, and serving DoT and DoH to clients, are planned for later phases and are
-not in the first versions.
+Serving DoT to clients is planned for v2, and serving DoH and local DNSSEC validation for v4. None of
+them is in the first versions.
 
 ### Clustering in brief
 
@@ -85,8 +85,9 @@ flowchart TB
   the primary.
 - Writes are refused while there is no primary.
 - Every node keeps a link to every other node.
-- After a network split, set-like data is merged automatically and a report says what the merge set
-  aside. For other data, a user chooses which side is authoritative.
+- Every change is an entry in one journal, which standbys follow in order.
+- After a network split, one primary stays. It makes the other side's changes again where nothing is
+  in their way, sets the rest aside in a list, and tells the operator.
 
 See [0005](0005-clustering-design.md), [0006](0006-clustering-data.md) and
 [0007](0007-cluster-health.md).
@@ -99,7 +100,7 @@ See [0005](0005-clustering-design.md), [0006](0006-clustering-data.md) and
 | [0003](0003-core-architecture.md) | Architectural blocks and how they fit together |
 | [0004](0004-configuration.md) | What is stored, static and dynamic configuration, node overrides |
 | [0005](0005-clustering-design.md) | Roles, election, write routing, links, healing and halting |
-| [0006](0006-clustering-data.md) | Replicated datasets, versions, sync and merging |
+| [0006](0006-clustering-data.md) | The journal, how standbys follow it, copies of the database, healing after a split |
 | [0007](0007-cluster-health.md) | Assertions, health levels and safe mode |
 | [0008](0008-api-design.md) | HTTP API paths, headers and envelope |
 | [0009](0009-ui-design.md) | Web UI |
@@ -150,5 +151,5 @@ questions left for the maintainer, are in
 
 Review [0002](0002-product-requirements.md) and [0003](0003-core-architecture.md) first, because the
 others depend on them. Then build in the order of the phases in 0002. Two parts should be in place from
-the first version, because adding them later would mean migrations: configuration stored as versioned
-packets, and the API envelope. A single node is a cluster of one.
+the first version, because adding them later would mean migrations: configuration stored as items
+with a journal of changes, and the API envelope. A single node is a cluster of one.

@@ -98,9 +98,17 @@ address.
   address. Most rules do not need a winner between them. Where one does, which is two routing rules
   for the same domain, the group with the lower key wins and the write returns a warning.
 
-Rules can name a client group, or a literal address or CIDR. A literal stays inside the rule that
-uses it. It is matched in the same way as a group, and is not a separate item that could be deleted
-from under the rule.
+A rule names client groups by key, and never an address or a CIDR of its own. An address is written
+in a group and nowhere else:
+
+- **A VLAN is a client group** with the subnets of that VLAN, in IPv4 and IPv6. minidns never sees a
+  VLAN tag, only the address that a query comes from.
+- **Renumbering is one edit.** Change the subnet in the group, and every record, filter entry,
+  routing rule and list that names the group follows.
+- **"What uses this subnet?" has an answer.** The group lists everything that names it.
+- **A rule for one subnet that has no group yet** does not need a detour. The UI creates and names the
+  group from the place where the rule is written, and the API saves both in one changeset
+  ([0008](0008-api-design.md), [0009](0009-ui-design.md)).
 
 A device with both IPv4 and IPv6 addresses is two addresses, and may land in different groups unless
 the group lists both. The UI warns when a group has addresses of only one family.
@@ -108,6 +116,37 @@ the group lists both. The UI warns when a group has addresses of only one family
 minidns sees the address a query arrives from. A router or tunnel that rewrites source addresses
 hides the real client, and every rule by client then sees the router. The lookup page always shows
 "you are this address, in these groups" so that this is noticed.
+
+#### Deleting a group that is in use
+
+A group that hundreds of records name must not have to be removed from each by hand first, and
+deleting it must not change who sees what by accident. A delete therefore says what happens to the
+references, and the group and its references change in one changeset, which one undo puts back.
+
+| Request | Effect |
+| --- | --- |
+| Delete, and say nothing about references | Refused with `in_use` and a count of what names the group. Nothing changes |
+| Delete and **remove** the references | Each reference is removed as in the table below |
+| Delete and **move** the references to another group | The other group's key takes the place of this one everywhere |
+
+Removing never widens a rule. It can take an answer away from some clients, and it can never hand
+one to clients who did not have it.
+
+| Reference | When it is removed |
+| --- | --- |
+| An answer of a record, for this group only | The answer is removed. The record's other answers stay |
+| An answer of a record, for several groups | Only this group is taken out of the answer |
+| A record left with no answers | The record is deleted. The refusal counts these separately, so that the person sees it first |
+| A filter entry or a routing rule for this group | Deleted |
+| A list that applies to this group only | Switched off. It is not widened to everyone |
+| A list that applies to several groups, or excepts this one | The group is taken out |
+
+When references are moved and the other group already has a rule in the same place, such as a filter
+entry for the same name, the other group's rule stays and the moved one is dropped. The response says
+how many.
+
+A removal that touches more items than one changeset may hold is written as several, with the group
+deleted in the last ([0006](0006-clustering-data.md)).
 
 ### Custom zones and records
 
@@ -137,7 +176,7 @@ a child zone.
   "ttl": 300,
   "answers": [
     { "clients": ["vpn"],                      "values": ["192.0.2.200"] },
-    { "clients": ["guests", "192.0.2.64/26"],   "action": "nxdomain" },
+    { "clients": ["guests", "iot"],             "action": "nxdomain" },
     { "values": ["192.0.2.10"] }
   ]
 }
@@ -147,15 +186,17 @@ a child zone.
 flowchart LR
     q["nas.home.example.com A"] --> a1{"Client in<br/>group vpn?"}
     a1 -- "yes" --> v1["192.0.2.200"]
-    a1 -- "no" --> a2{"Client in guests<br/>or 192.0.2.64/26?"}
+    a1 -- "no" --> a2{"Client in guests<br/>or iot?"}
     a2 -- "yes" --> v2["NXDOMAIN"]
     a2 -- "no" --> a3["No condition:<br/>192.0.2.10"]
 ```
 
 - Answers are tried in order and the first whose condition matches is used. The order is the order of
   the list inside the record.
-- `clients` lists one or more client groups, addresses or CIDRs. An answer without `clients` matches
+- `clients` lists the keys of one or more client groups. An answer without `clients` matches
   everyone, and can only be last.
+- A record has at most 32 answers. The limit is checked by the program, so a release can raise it
+  without changing the database.
 - An answer gives values, or one of three actions:
   - `nodata`: an empty answer for this type.
   - `nxdomain`: the name does not exist for these clients.
@@ -179,7 +220,7 @@ For each record of the name, take the first answer that matches the client, if a
 | nothing at all | **Unlisted** | What the zone's `unlisted` setting says |
 
 This is evaluated for every query, from whatever records exist. It needs no rule that the records of
-a name agree, and it gives the same result on every node after a merge.
+a name agree, and it gives the same result on every node.
 
 "Unlisted" goes straight to the zone's setting. It does not fall back to a wildcard, or an exact name
 would stop hiding a wildcard for some clients only.
@@ -212,7 +253,7 @@ record with a special answer for VPN clients, hands those clients an address the
   only, it writes `nodata` for the others. This is the endpoint the UI uses.
 - A write to a single record that leaves the name's records with different client conditions is
   accepted with a warning.
-- Records of one name that disagree after a merge raise a minor assertion naming them.
+- Records of one name that disagree raise a minor assertion naming them.
 
 Two restrictions avoid common accidents in a zone whose setting is `forward`:
 
@@ -322,6 +363,19 @@ answer for other types, with a TTL of 10 seconds so that allowing a name takes e
 NXDOMAIN is the alternative. An Extended DNS Error is added so that clients which understand it can
 say the name was blocked.
 
+**Pausing blocking** turns off every block for a limited time, as the quickest test of whether blocking
+broke a site:
+
+- Stage 4 then blocks nothing, whether by hand or by a list, and stage 8 skips the CNAME check. Custom
+  records, routing rules and the names answered locally work as before.
+- It applies to every client, and to every node of a cluster.
+- A pause always has an end, at most 24 hours ahead. The end is stored as a time in the replicated
+  configuration, so neither a restart nor a change of primary leaves blocking off.
+- Each node compares that time with its own clock. A node whose clock is wrong resumes early or late.
+- Answers given during a pause stay in the caches of clients until their TTL runs out.
+
+**Blocking on a schedule** comes in v2. Its design is open. See the open questions.
+
 ### Routing rules and upstream groups
 
 An **upstream** is one resolver address with a protocol: UDP with TCP fallback, DoT or DoH. An
@@ -404,23 +458,69 @@ never through minidns itself.
 
 ### Snapshots
 
-Configuration is immutable in memory. A change builds a new snapshot from the tables below and swaps
-it in atomically, so queries take no lock and never see a half-applied change. Both copies exist
-briefly during a swap, and memory budgets allow for that.
+Configuration is immutable in memory. A change makes a new snapshot and swaps it in atomically, so
+queries take no lock and never see a half-applied change.
+
+A snapshot holds one index for each kind of item: the prefix table for clients, the exact and
+wildcard tables for records, the zones, the entries allowed and blocked by hand, the routing rules,
+the upstream groups, and a reference to the current compiled blocklists.
+
+A snapshot is not rebuilt from the database at each change. A changeset already says which items
+changed, so it is applied to the snapshot in memory, in the same way on the primary and on a standby:
 
 ```mermaid
 flowchart LR
-    w["Write committed<br/>to config.db"] --> b["Build new snapshot<br/>from the tables"]
-    b --> v{"Valid?"}
+    w["Changeset committed<br/>to cluster.db"] --> c["Copy the indexes of the<br/>kinds it touches, apply it"]
+    c --> v{"Valid?"}
     v -- "no" --> keep["Keep the current snapshot,<br/>report the failure"]
     v -- "yes" --> swap["Atomic pointer swap"]
     swap --> newq["New queries read<br/>the new snapshot"]
     swap --> oldq["Queries in progress finish<br/>on the old one, then it is freed"]
 ```
 
-A snapshot contains the prefix table for clients, the exact and wildcard tables for records, the
-zones, the tables for names allowed and blocked by hand, the routing rules, and a reference to the
-current compiled blocklists.
+- **Only what changed is copied.** Adding one record copies the record index and shares every other
+  index with the snapshot before. With 10,000 records that is estimated at about a millisecond and a
+  megabyte of short-lived memory. Neither figure has been measured.
+- **The DNS cache is told what changed.** A changed record or filter entry evicts that name. A changed
+  client group or routing rule empties the cache.
+- **The whole is read from `cluster.db` only at start,** and after a node took a copy of the
+  database.
+
+What a change sets off, by kind:
+
+| Changed | In memory | Besides |
+| --- | --- | --- |
+| Record, filter entry | Copy that index | Evict the name from the cache |
+| Zone | Rebuild the list of zones. A record finds its zone at lookup | Evict names under the zone |
+| Client group | Rebuild the prefix table | Empty the cache |
+| Upstream, upstream group | Rebuild the groups | Close and open connections |
+| Routing rule | Rebuild the rule index | Empty the cache |
+| List subscription | Update the list of subscriptions | Download and compile, off the query path ([0011](0011-blocklist-design.md)) |
+| Setting | None | The component that owns the key is reconfigured |
+
+#### Lookups behind interfaces
+
+The resolver does not reach into the snapshot's maps. Each stage asks through a small Go interface,
+such as "the records of this name", "the filter entries for this name and its parents" and "the
+routing rules for this domain and its parents". The snapshot in memory is the one implementation.
+
+This leaves room for a later one that answers from `cluster.db` on a board with very little memory,
+behind the same interfaces, without touching the resolver. It is not built now, for these reasons:
+
+- **The saving is small.** All the configuration of a home with 10,000 records is estimated at 3 to
+  5 MB. Blocklists, the DNS cache and statistics use far more, and each of those already has a
+  limit. The low-memory profile in [0004](0004-configuration.md) is made of those limits.
+- **Most lookups are misses.** Nearly every query is for a name with no record here, so a cache of
+  recent hits does not help. A disk-backed lookup needs a set of all names in memory to say "not
+  here" without reading, which is already much of what the full index costs.
+- **DNS would depend on the database.** Today a node whose `cluster.db` is busy or damaged keeps
+  answering from memory.
+
+The storage is shaped so that it stays possible. An item's id is the key that a lookup would use,
+with the name first: every record of `nas.home.example.com` is one range read of the primary key of
+`item`, from `nas.home.example.com/`, and needs no index. If it is built, it is for records, filter
+entries and routing rules only, which are the kinds that can be large. Zones, groups, upstreams and
+settings are in memory in every profile.
 
 ### DNS library
 
@@ -445,164 +545,65 @@ a fixed 10-minute cache time, which we would replace with one based on the recor
 
 ### Tables
 
-`config.db` holds the replicated configuration. The source of truth is the packets, as defined in
-[0006](0006-clustering-data.md). A packet can have several rows while it has siblings.
+`cluster.db` holds the replicated configuration in two tables, as defined in
+[0006](0006-clustering-data.md): `item`, with one row for each configured thing, and the journal of
+changesets. Both are in [`app/sql-schema.sql`](../../app/sql-schema.sql), which says what each table
+and column is for, and lists each kind of item with its id and its value.
 
-```sql
-CREATE TABLE packet (
-  type     TEXT    NOT NULL,
-  id       TEXT    NOT NULL,
-  sibling  BLOB    NOT NULL,           -- digest of version and value
-  schema   INTEGER NOT NULL,
-  value    BLOB    NOT NULL,           -- JSON
-  version  BLOB    NOT NULL,           -- version vector, by node and incarnation
-  term     INTEGER NOT NULL,           -- the tenure: term and primary
-  primary_id TEXT  NOT NULL,
-  origin   TEXT    NOT NULL,
-  deleted  INTEGER NOT NULL DEFAULT 0,
-  PRIMARY KEY (type, id, sibling)
-) WITHOUT ROWID;
+There is no table for each kind of DNS data. A home has a few thousand items, and up to about 10,000
+records at the most. All of it is read at start and held in memory, where the API lists, filters and
+pages it, and where references are checked.
 
-CREATE TABLE tenure (
-  term INTEGER NOT NULL, primary_id TEXT NOT NULL,
-  PRIMARY KEY (term, primary_id)
-) WITHOUT ROWID;
-
-CREATE TABLE tenure_parent (            -- a tenure that followed a merge has several parents
-  term INTEGER NOT NULL, primary_id TEXT NOT NULL,
-  parent_term INTEGER NOT NULL, parent_primary_id TEXT NOT NULL,
-  PRIMARY KEY (term, primary_id, parent_term, parent_primary_id)
-) WITHOUT ROWID;
-
-CREATE TABLE changeset (               -- replicated journal
-  id          TEXT PRIMARY KEY,
-  term        INTEGER NOT NULL, primary_id TEXT NOT NULL,
-  author      TEXT,
-  summary     TEXT,
-  idempotency TEXT UNIQUE,
-  state       TEXT NOT NULL,           -- probation, good, reverted
-  before      BLOB NOT NULL            -- previous value of each packet it changed
-);
-
-CREATE TABLE purge_floor (             -- per origin, below which deletion markers were removed
-  node TEXT NOT NULL, incarnation INTEGER NOT NULL, counter INTEGER NOT NULL,
-  PRIMARY KEY (node, incarnation)
-) WITHOUT ROWID;
-```
-
-The API needs to list, filter and page through DNS data, and to check references. For that, typed
-tables are maintained from the value in use of each packet, in the same transaction as each write.
-They can be rebuilt from `packet` at any time, and are never synced themselves.
+The diagram shows how the things relate. It is a model of the data, not of tables: each box that is
+marked as an item is one row of `item`, and the other boxes are lists inside that row's value.
 
 ```mermaid
 erDiagram
     ZONE ||--o{ RECORD : "holds, by longest suffix"
-    RECORD ||--|{ RECORD_ANSWER : "answers, in order"
-    RECORD_ANSWER ||--o{ RECORD_ANSWER_CLIENT : "for these clients"
-    CLIENT_GROUP ||--|{ CLIENT_GROUP_PREFIX : "addresses and CIDRs"
-    CLIENT_GROUP ||--o{ RECORD_ANSWER_CLIENT : "named by"
+    RECORD ||--|{ RECORD_ANSWER : "answers, in order, inside the record"
+    CLIENT_GROUP ||--|{ CLIENT_GROUP_PREFIX : "addresses and CIDRs, inside the group"
+    CLIENT_GROUP }o--o{ RECORD_ANSWER : "named by, by key"
     CLIENT_GROUP |o--o{ ROUTING_RULE : "condition, optional"
-    CLIENT_GROUP ||--o{ LIST_SCOPE : "includes or excepts"
-    CLIENT_GROUP |o--o{ NAME_OVERRIDE : "scope, optional"
-    LIST_SUBSCRIPTION ||--o{ LIST_SCOPE : "applies to"
-    UPSTREAM_GROUP ||--|{ UPSTREAM_GROUP_MEMBER : "ordered members"
-    UPSTREAM ||--o{ UPSTREAM_GROUP_MEMBER : "member of"
+    CLIENT_GROUP }o--o{ LIST_SUBSCRIPTION : "included or excepted, by key"
+    CLIENT_GROUP |o--o{ FILTER_ENTRY : "scope, optional"
+    UPSTREAM_GROUP }o--|{ UPSTREAM : "ordered members, by key"
     UPSTREAM_GROUP ||--o{ ROUTING_RULE : "chosen by"
 ```
 
-```sql
-CREATE TABLE zone (
-  name TEXT PRIMARY KEY,                -- lower case
-  unlisted TEXT NOT NULL                -- forward or not_found
-);
-CREATE TABLE record (
-  id INTEGER PRIMARY KEY,
-  name TEXT NOT NULL,                   -- full name, lower case
-  wildcard INTEGER NOT NULL,
-  type INTEGER NOT NULL,
-  ttl INTEGER NOT NULL,
-  zone TEXT NOT NULL REFERENCES zone(name),  -- worked out: the longest zone the name falls under
-  UNIQUE (name, wildcard, type)
-);
-CREATE TABLE record_answer (
-  record_id INTEGER NOT NULL REFERENCES record(id),
-  position INTEGER NOT NULL,
-  action TEXT NOT NULL,                 -- values, nodata, nxdomain, forward
-  rdata BLOB,
-  PRIMARY KEY (record_id, position)
-);
-CREATE TABLE record_answer_client (     -- no rows means everyone
-  record_id INTEGER NOT NULL,
-  position INTEGER NOT NULL,
-  client_group TEXT REFERENCES client_group(key),
-  prefix TEXT,                          -- a literal address or CIDR, when no group is named
-  FOREIGN KEY (record_id, position) REFERENCES record_answer(record_id, position)
-);
-CREATE TABLE client_group (key TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE);
-CREATE TABLE client_group_prefix (
-  client_group TEXT NOT NULL REFERENCES client_group(key),
-  prefix TEXT NOT NULL,
-  PRIMARY KEY (client_group, prefix)
-);
-CREATE TABLE upstream (
-  key TEXT PRIMARY KEY, address TEXT NOT NULL, protocol TEXT NOT NULL, bootstrap TEXT
-);
-CREATE TABLE upstream_group (
-  key TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE, strategy TEXT NOT NULL
-);
-CREATE TABLE upstream_group_member (
-  upstream_group TEXT NOT NULL REFERENCES upstream_group(key),
-  upstream TEXT NOT NULL REFERENCES upstream(key),
-  position INTEGER NOT NULL,
-  PRIMARY KEY (upstream_group, upstream)
-);
-CREATE TABLE routing_rule (
-  domain TEXT NOT NULL DEFAULT '',      -- '' means any domain
-  client_group TEXT NOT NULL DEFAULT '',-- '' means everyone
-  upstream_group TEXT NOT NULL REFERENCES upstream_group(key),
-  PRIMARY KEY (domain, client_group)
-);
-CREATE TABLE list_subscription (
-  url TEXT PRIMARY KEY,
-  name TEXT NOT NULL,
-  kind TEXT NOT NULL,                   -- block or allow
-  enabled INTEGER NOT NULL,
-  scope TEXT NOT NULL,                  -- everyone or groups
-  refresh_seconds INTEGER NOT NULL
-);
-CREATE TABLE list_scope (
-  url TEXT NOT NULL REFERENCES list_subscription(url),
-  client_group TEXT NOT NULL REFERENCES client_group(key),
-  excepted INTEGER NOT NULL,            -- 1: scope is everyone, and this group is left out
-  PRIMARY KEY (url, client_group)       -- 0: scope is groups, and this group is included
-);
-CREATE TABLE name_override (
-  name TEXT NOT NULL,
-  include_subdomains INTEGER NOT NULL,
-  client_group TEXT NOT NULL DEFAULT '',-- '' means everyone
-  kind TEXT NOT NULL,                   -- block or allow
-  PRIMARY KEY (name, include_subdomains, client_group)
-);
-```
+| Thing | Stored as | Id | Holds inside its value |
+| --- | --- | --- | --- |
+| Zone | item `zone` | the zone's name | what happens to unlisted names |
+| Record | item `record` | name / type, such as `nas.home.example.com/1` | the TTL and the ordered answers, each with its values or action and the keys of its client groups |
+| Client group | item `client_group` | its key | the display name and the prefixes |
+| Filter entry | item `filter_entry` | name / subdomains or not / client group | allow or block |
+| Upstream | item `upstream` | its key | protocol, host, port and the rest |
+| Upstream group | item `upstream_group` | its key | the strategy and the ordered keys of its upstreams |
+| Routing rule | item `routing_rule` | domain / client group | the key of the upstream group |
+| List subscription | item `list_subscription` | the URL | name, kind, refresh, and the keys of the groups it applies to or excepts |
 
-Columns that mean "everyone" hold an empty string and not NULL. SQLite treats NULLs in a key as
-distinct from each other, which would allow duplicate rows.
+What follows from storing a thing as one row:
 
-Settings, users and cluster members have similar tables, described in their own RFCs.
+- **One edit is one small write.** Changing an answer of a record rewrites that record's row, of a
+  few hundred bytes, and appends one journal entry.
+- **An order cannot be half changed.** The answers of a record and the members of an upstream group
+  are lists in one value.
+- **Deleting a thing takes its parts with it.** No answer or prefix is left behind.
+- **A reference is a key, and the program keeps it true.** The database does not know that a record
+  names a client group. The primary refuses a write that names a group, an upstream or an upstream
+  group that does not exist, and a delete says what happens to what names the item, as above.
+- **A part that means "everyone" is empty** in an id, such as a routing rule for `corp.example.com`
+  and all clients: `corp.example.com/`.
 
-`local.db` holds data that belongs to one node:
+Settings, users and cluster members are items too, described in their own RFCs.
 
-```sql
-CREATE TABLE stat_bucket (
-  start INTEGER NOT NULL, kind TEXT NOT NULL, key TEXT NOT NULL, count INTEGER NOT NULL,
-  PRIMARY KEY (start, kind, key)
-) WITHOUT ROWID;
-CREATE TABLE last_known_good (id INTEGER PRIMARY KEY CHECK (id = 1), changeset TEXT, snapshot BLOB);
-```
+`local.db` holds what belongs to one node: its counters and marks, the clients it has seen with
+their counts, the state of its list downloads and its statistics. Those have tables of their own,
+because they are written often or read by range. They are in the schema file too.
 
 Blocklist entries are not in SQLite. See [0011](0011-blocklist-design.md).
 
-The database is opened in WAL mode with a small page cache. All writes go through one connection.
+Both databases are opened in WAL mode with a small page cache. All writes to one go through one
+connection.
 
 ## Alternatives
 
@@ -641,16 +642,26 @@ are not adopted here.
 
 ### Tables
 
-- **Typed tables as the source of truth**, with version columns on each row and no `packet` table. One
-  copy of the data instead of two, but sync and merge would then need code for each table, and a node
-  could not store a type it does not know.
-- **Packets only**, with the API filtering in memory. The least storage, and reasonable at these sizes.
-  It gives up constraints and makes paging through a few thousand records hand-written code.
+- **Typed tables as the source of truth**, with no `item` table. The database could then enforce
+  references and sort and page for the API. The journal would need a form for each table, a node
+  could not store a kind that it does not know, and each new kind would be a migration on every node.
+- **Typed tables beside `item`**, maintained from each value in the same transaction. An earlier
+  draft proposed this for the API. It is a second copy that can disagree with the first, in a file
+  that must be identical on every node, for data that fits in memory many times over.
+- **A row for each answer of a record.** Two people who changed different answers of one record on
+  the two sides of a split would then not conflict. Reordering would touch several rows, a lookup
+  would be a range read, and deleting a record would have to delete its answers.
+- **An address or a CIDR written in a rule**, beside group keys. It saves creating a group for a
+  subnet that is used once. The same subnet then ends up written in many rules, a renumbering means
+  finding each of them, and deleting or moving a group misses them. The UI gives the shortcut
+  instead, by creating the group where the rule is written.
+- **Answering from SQLite on the query path**, with a cache of recent answers in front, to save
+  memory. See "Lookups behind interfaces" for why it waits.
 
 ## Open questions
 
-1. Are derived typed tables worth the second copy, or should the API read packets and filter in
-   memory? At home scale either would work.
+1. Is 32 answers for one record the right limit, and should a limit on items of each kind exist at
+   all, beside the limit on the whole database?
 2. Should wildcards match at any depth, as proposed, or follow zone-file rules?
 3. Should clients be identifiable by something other than address, such as MAC address? IPv6 privacy
    addresses change, which defeats a rule for one device, and a node on another VLAN cannot see MAC
@@ -660,3 +671,6 @@ are not adopted here.
    name in a signed public zone fails on clients that validate for themselves.
 6. Which Extended DNS Error code should a blocked answer carry: 15 (Blocked) or 17 (Filtered)?
 7. Should rebinding protection be on by default, with a list of exempt domains?
+8. How should blocking on a schedule work in v2? It needs a time zone that is the same on every node, a
+   rule for the change to and from summer time, and a safe behaviour on a board that starts with the
+   wrong time.

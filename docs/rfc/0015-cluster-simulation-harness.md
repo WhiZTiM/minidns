@@ -14,8 +14,9 @@ simulated one. Both run the same scenarios and check the same invariants.
 
 ## Motivation
 
-The clustering design in [0005](0005-clustering-design.md) allows two primaries during a split and
-relies on merging afterwards. Whether that is safe depends on behaviour under failures that are rare
+The clustering design in [0005](0005-clustering-design.md) allows two primaries during a split, and
+[0006](0006-clustering-data.md) relies on making one side's changes again on the other's history
+afterwards. Whether that is safe depends on behaviour under failures that are rare
 in normal use: one-way links, clocks that jump, a node that restarts in the middle of a sync. These
 have to be produced on demand and repeated exactly.
 
@@ -64,22 +65,25 @@ Checked continuously where possible, and always at the end of a scenario:
 2. **One primary after settling.** Among nodes that can reach each other, there is at most one primary
    once the election timings have passed, and exactly one if any of them is eligible.
 3. **Convergence.** After all faults are healed and settling time has passed, all nodes have the same
-   packet hash, primary and term.
-4. **No silent loss.** After convergence, every write that was acknowledged is in use, or is a sibling
-   in a conflict shown to the user, or is listed in a merge report.
-5. **No resurrection.** A deleted item does not come back, unless an add-wins rule says it should.
-6. **Revocations hold.** A user or token removed on either side of a split is removed after the merge.
-7. **Membership limit.** No join or merge is accepted that would make more than eight members. If two
-   sides of a split each added nodes and the total exceeds eight, membership changes other than
-   removal are refused until it does not.
+   last journal entry, by `seq` and `chain`, and the same primary and term.
+4. **No silent loss.** After convergence, every write that was acknowledged is in use or is listed as
+   set aside. The one exception is a node with more changes than the primary accepts from one node,
+   which must have raised an alert and kept its saved file.
+5. **No resurrection.** A deleted item does not come back unless a later change creates it again.
+6. **Revocations hold.** A user or token removed on either side of a split is removed after it heals.
+7. **Membership.** No join is accepted that would make more than eight members. A change of members
+   or weights made on the side of a split that gave way is never applied without a person.
 8. **Same blocking.** After convergence, every node gives the same answer for the same name and
    client.
 9. **Refusals are clear.** Every refused write has an error code that matches the node's state.
 10. **Bounded resources.** No queue or memory use grows without limit during a long fault.
-11. **Order does not matter.** Two nodes that hold the same packets use the same values, whatever
-    order they received them in.
+11. **One history.** Two nodes with the same `seq` and `chain` hold the same items, byte for byte. A
+    standby's journal is always the start of its primary's, unless the standby is loading a copy.
 12. **Always repairable.** Whenever at least one node is running with an intact database, some node
     is eligible to be primary.
+13. **A handover is safe.** Whatever fails during a handover, writes are accepted again within its
+    timeouts, and two nodes that can reach each other are never both primary once those have passed.
+14. **Always valid.** The configuration in use on any node passed validation on a primary.
 
 ### The simulator
 
@@ -174,31 +178,47 @@ short.
 ### Scenarios to write first
 
 1. Two nodes: the primary fails, and returns.
-2. Two nodes: split, a write on each side to a set, heal.
-3. Two nodes: split, a write on each side to the same record, heal, resolve.
+2. Two nodes: split, a write on each side to different items, heal. Both are in use.
+3. Two nodes: split, a write on each side to the same record, heal. One is in use, the other is set
+   aside, and "apply anyway" puts it in use.
 4. Three nodes in a line where the ends cannot reach each other: heartbeats passed on, requests
-   relayed, and a primary that must collect a distant node's writes before it accepts more.
+   relayed, and a primary that must fetch a distant node's entries before it accepts more.
 5. A one-way link between the primary and a standby.
 6. The highest-weight node flaps every few seconds.
 7. A standby is offline for a long time, with many changes and deletions meanwhile.
 8. A removed node tries to return.
 9. A node's clock jumps a year forwards, and another's a year backwards.
-10. A node is killed in the middle of a sync, and in the middle of a multi-batch changeset.
+10. A node is killed in the middle of the stream, between `begin` and `commit` of a large changeset,
+    and while it loads a copy of the database.
 11. Eight nodes with random partitions and healing for a simulated day.
-12. A split leaves the cluster with more than eight members.
+12. Each side of a split adds a node. Neither addition is applied on the other side without a person.
 13. A changeset that breaks DNS on one node: safe mode and revert.
-14. Mixed versions: a newer primary writes a packet type an older standby does not know.
+14. Mixed versions: a newer primary writes an item type an older standby does not know, and an older
+    standby is offered a copy with a newer schema.
 15. A blocklist update during a split.
 16. Two links between the sides of a split heal in the same second.
-17. A node is restored from an old copy of its disk: one that had been primary, and one that never
-    wrote anything.
+17. A node is restored from an old copy of its disk: one that had been primary and writes again
+    before it meets the others, and one that never wrote anything.
 18. A node restarts alone while every other member is down, and must become primary.
 19. A restarted node's heartbeats are accepted at once by nodes that saw its earlier ones.
-20. A deletion marker has been removed everywhere, and an old copy of the deleted item arrives late.
+20. A node that missed a deletion returns after the journal was pruned. It takes a copy, and the
+    item stays deleted.
 21. Two sides of a split each make a change that is valid alone and invalid together: one deletes a
-    client group, the other uses it.
+    client group, the other uses it. The second is set aside as invalid.
 22. A change breaks DNS on the primary, and another change follows it within the probation period.
 23. An internet outage follows an unrelated change: nothing is reverted and a primary remains.
+24. The highest-weight node returns while writes keep arriving: the handover completes, and no write
+    is lost or applied twice.
+25. A handover in which the link fails after the offer was sent, and one in which the primary is
+    killed while frozen.
+26. A handover that fails three times: the primary stays, and an alert is raised.
+27. A primary is killed after it answered a write and before it sent it. It returns, and the change
+    is made again.
+28. The root password is reset from the shell of a standby, with a primary and without one.
+29. The former primary of the side that gave way fails straight after a split heals. Another node of
+    its side delivers the changes.
+30. A standby's item is changed behind the journal's back. The next entry that touches it fails its
+    check, and the standby takes a copy.
 
 ## Alternatives
 
@@ -210,8 +230,8 @@ short.
   Rules inside each container's namespace are enough here.
 - **A library that fakes time for a whole container.** It works by intercepting system calls, which is
   unreliable with Go binaries that do not use the C library.
-- **Formal modelling** of the election and merge rules, for example in TLA+. Valuable, and it does not
-  replace testing the code. It could be added for the merge rules in particular.
+- **Formal modelling** of the election, handover and replay rules, for example in TLA+. Valuable, and
+  it does not replace testing the code. It could be added for the handover in particular.
 
 ## Open questions
 

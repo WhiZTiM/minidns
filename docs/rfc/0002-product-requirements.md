@@ -40,13 +40,14 @@ without anyone in the house noticing. When something does need attention, the UI
 | Block ads | Pick from suggested lists or paste a URL. The UI shows download progress, the number of names and memory used. |
 | Why is this blocked? | Search a name. The UI shows whether it is blocked, which lists contain it, the matching line, and offers to allow it. |
 | Allow a site | Allow a name, for everyone or for some clients. It takes effect in seconds. |
+| Is it the blocker? | Pause blocking for a few minutes and try the site again. Blocking comes back by itself. |
 | Local name | Create a zone such as `home.example.com` and add records, including wildcards. |
 | Split horizon | Give a record an answer for some clients: clients in `192.0.2.0/25` get one address and everyone else gets another. |
 | Different upstreams | Send a domain, or some clients, to a different group of upstreams. |
 | Add a node | On the first node, generate a cluster key with one command, put it in `config.yaml` and restart. Install minidns on a second machine with the same key. A fresh node is ready to be joined, and one that was already set up can be opened for joining by root. Add its address in the UI of the first. It takes the cluster's configuration in place of its own, syncs and starts answering. |
 | A standby fails | Clients use the other DNS server. The UI shows the node as unreachable. Nothing else changes. |
 | The primary fails | The standby with the highest weight takes over within seconds. Writes are refused during the change, with a clear message. |
-| A split heals | Lists merge by themselves, and a report says what the merge set aside. If other data was changed on both sides, the UI asks which side is authoritative. |
+| A split heals | One primary stays. Changes made on the other side are made again by themselves where nothing is in their way. The rest are listed with who made them, each with "Apply anyway", and the operator is told. |
 | A bad change | A change that stops DNS from working is reverted automatically, and the UI explains what happened. |
 | Upgrade | Replace the binary one node at a time. Mixed versions keep working. |
 | Back up and restore | Export configuration as one JSON file. Import it into a fresh node. |
@@ -60,8 +61,8 @@ without anyone in the house noticing. When something does need attention, the UI
    subnets it is directly connected to, so that a misconfigured node is not an open resolver.
 3. All nodes in a cluster block and resolve alike once they have synced.
 4. Every refusal of a write says why and whether to retry.
-5. No change is lost silently. After a merge, every acknowledged change is in use, in a conflict that
-   a user must settle, or listed in a merge report.
+5. No change is lost silently. After a split heals, every acknowledged change is in use, or is
+   listed for a person to apply or discard.
 6. Configuration can be exported and imported.
 7. One binary, with no required external services. The UI is embedded.
 8. Secrets, query logs and details of the network stay on the nodes. Writing query logs to disk is off
@@ -114,18 +115,18 @@ as many small objects. Otherwise the garbage collector's own overhead can exceed
 ```mermaid
 flowchart LR
     mvp["MVP<br/>one node: forward,<br/>cache, zones, blocking"] --> v1["v1<br/>split horizon, users,<br/>statistics, safe mode"]
-    v1 --> v2["v2<br/>clustering"]
-    v2 --> v3["v3<br/>conflict comparison,<br/>rolling upgrades"]
-    v3 --> v4["v4<br/>serve DoT and DoH,<br/>DNSSEC validation"]
+    v1 --> v2["v2<br/>clustering, serve DoT,<br/>scheduled blocking"]
+    v2 --> v3["v3<br/>rolling upgrades,<br/>key rotation"]
+    v3 --> v4["v4<br/>serve DoH,<br/>DNSSEC validation"]
 ```
 
 | Phase | Contents |
 | --- | --- |
-| MVP | One node. Forwarding to several upstreams over UDP and TCP, cache, custom zones and records, blocklists and allowlist within the memory budget, API with the cluster envelope, root user, a minimal UI, health endpoint. Storage is already in packets, and the clock and transport are already swappable. |
-| v1 | Rules by client (split horizon), upstream groups by domain or client, upstream DoT and DoH, users and roles, statistics and query log, export and import, assertions and single-node safe mode, a complete UI. |
-| v2 | Clustering: join, election by weight, request routing, sync, blocklist distribution, cluster health. Because splits will happen as soon as clustering exists, v2 also includes conflict detection, provisional values, the merge report, a minimal way to choose the authoritative side, automatic revert by the primary and quarantine of a standby. The simulation harness gates this release. |
-| v3 | A full comparison view for conflicts, rolling upgrade checks, cluster key rotation, cluster-wide statistics. |
-| v4 | Serving DoT and DoH to clients, local DNSSEC validation, and whatever earlier phases showed to be missing. |
+| MVP | One node. Forwarding to several upstreams over UDP and TCP, cache, custom zones and records, blocklists and allowlist within the memory budget, pausing blocking, API with the cluster envelope, root user, a minimal UI, health endpoint. Storage is already items with a journal, and the clock and transport are already swappable. |
+| v1 | Rules by client (split horizon), upstream groups by domain or client, upstream DoT and DoH, users and roles, statistics and query log, Prometheus metrics, export and import, assertions and single-node safe mode, a complete UI. |
+| v2 | Clustering: join, election by weight, request routing, sync, blocklist distribution, cluster health. Because splits will happen as soon as clustering exists, v2 also includes handing a split's changes to the primary, the list of changes that were set aside, the handover to a returning node, operator alerts in their first form, automatic revert by the primary and quarantine of a standby. The simulation harness gates this release. Apart from clustering, v2 adds serving DoT to clients, blocking on a schedule, and import from Pi-hole. |
+| v3 | Rolling upgrade checks, cluster key rotation, cluster-wide statistics. |
+| v4 | Serving DoH to clients, local DNSSEC validation, and whatever earlier phases showed to be missing. |
 
 ## Alternatives
 

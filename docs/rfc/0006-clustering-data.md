@@ -2,243 +2,432 @@
 
 - Status: Draft
 - Author: TBD
-- Date: 2026-12-26
+- Date: 2027-01-02
 
 ## Summary
 
-This RFC lists the datasets that are replicated across a cluster and describes how they are versioned,
-synced and merged. The unit of replication is the **packet**: one small, versioned value that is
-always replaced whole. Large content, mainly blocklists, travels separately as compressed files
-identified by their hash.
+The cluster has **one history**. Only the primary changes the configuration, and it records every
+change as an entry in a **journal**, in the same SQLite transaction as the change itself. Each entry
+is one transaction: a numbered **changeset** that lists the rows it wrote and deleted. Standbys
+receive the entries in order and apply each one as one transaction. A standby that is too far behind
+takes a **copy** of the primary's database, made with SQLite's online backup, and continues from the
+journal position that the copy holds.
 
-After a split, set-like datasets merge automatically and every value that the merge sets aside is
-recorded in a merge report. For the rest, both values are kept and a user chooses which side is
-authoritative.
+Entries are linked by a hash chain, so two nodes can tell with one comparison whether they hold the
+same history. When they do not, after a split or after a primary failed with entries it had not yet
+sent, one node stays primary. The others hand it the entries it lacks, take its history, and the
+primary makes each of those changes again if nothing has changed underneath it. A change that cannot
+be made again is set aside, listed, and the operator is told.
+
+This replaces the draft of 2026-12-26, which gave every value a version vector and merged state
+between any two nodes. The reasons are in the
+[research note](../agent-research/2026-12-31-006-cluster-design-simpler.md) and under Alternatives.
 
 ## Motivation
 
-[0005](0005-clustering-design.md) says which node accepts writes. It deliberately allows two primaries
-during a split, so the data itself must record enough history to be merged safely afterwards, without
-relying on clocks, and so that every node reaches the same result whatever order it hears things in.
+- [0005](0005-clustering-design.md) lets only a primary write. With one writer at a time, an ordered
+  journal is the natural thing to replicate, and it is what SQLite, DNS zone transfer and most
+  replicated databases do.
+- A home cluster is two to five nodes, a few thousand rows and a handful of changes a day. A whole
+  copy of the configuration is a few megabytes at most. A design may therefore say "take the whole
+  thing again" whenever that is simpler than being clever.
+- Two primaries can still exist during a split, because there is no quorum. That is expected to be
+  rare, and two conflicting edits during one rarer still. The design heals what it safely can, and
+  asks a person about the rest. It must never lose a change without saying so.
+- Small boards run from SD cards. Every commit is a sync to the card, so the design counts commits.
 
 ## Proposal
 
-### Replicated datasets
+### Two databases
 
-| Dataset | Packet ID | Merge class |
+As in [ADR 0003](../adr/0003-sqlite-for-storage.md):
+
+| File | Holds | Replicated |
 | --- | --- | --- |
-| Zones | The zone's name | Authoritative |
-| Records, with their answers by client | The full name, whether it is a wildcard, and the type | Authoritative |
-| Client groups | The group's key | Authoritative |
-| Upstreams | The upstream's key | Authoritative |
-| Upstream groups | The group's key | Authoritative |
-| Routing rules | The domain and client group they match | Authoritative |
-| Blocklist and allowlist subscriptions | The URL | Add-wins set |
-| Names allowed or blocked by hand | The name, whether subdomains are included, and the client group | Add-wins set |
-| Settings | The key | Authoritative |
-| Node overrides | The node and the key | Authoritative |
-| Users | The user name | Users, see below |
-| API tokens | The token's ID | Remove-wins set |
-| Session signing keys | The key's ID | Add-wins set |
-| Cluster members and weights | The node ID | Authoritative |
-| Blocklist content manifest | The subscription | Latest fetch wins |
-| Tenures | The term and primary | Add-only |
-| Changeset journal | The changeset ID | Add-only, except its state, which only moves forward |
-| Safe mode state | One packet | Latest tenure wins |
+| `cluster.db` | Two tables: the configuration, and the journal of its changes | Yes |
+| `local.db` | This node's own state: statistics, download state, peers' addresses, its boot counter | No |
 
-**IDs are natural keys.** Wherever two items must not share a name, the name is the ID. Two sides of
-a split that each create the zone `home.example.com`, or a user `alice`, then produce two versions of one
-packet, which the merge rules handle, and not two packets that break a uniqueness rule. A client
-group's key is chosen when it is created and never changes. Its display name can.
+The journal is in the same file as the rows it describes. A change and its journal entry are then
+one transaction: both happen or neither does, with one sync to disk, and there is nothing to
+reconcile after a power failure.
 
-Not replicated: static configuration, the cluster key, node keys, the DNS cache, statistics, the query
-log and each node's last known good configuration. Health is carried in heartbeats and not stored.
+`cluster.db` holds nothing else. Nothing in it belongs to one node, so any node's file is a valid
+copy for any other node. Nothing in it is derived either: indexes for the API are built in memory,
+from the typed configuration that Go builds anyway. The tables are in the
+[schema](../../app/sql-schema.sql).
 
-### Packets
+### What is replicated
 
-| Field | Purpose |
+Every configured thing is one row of the table `item`: a type, an ID, and a value as JSON.
+
+| Items | ID |
 | --- | --- |
-| `type`, `id` | What the packet is, for example a list subscription |
-| `schema` | Format version of the value |
-| `value` | The content, as JSON |
-| `version` | A version vector: a counter for each node and incarnation that has written the packet |
-| `tenure` | The term and primary under which it was written |
-| `origin` | The node that made the write |
-| `deleted` | Marks a deletion, so that it spreads like any other change |
+| Zones | The zone's name |
+| Records, with their answers by client | The full name, whether it is a wildcard, and the type |
+| Client groups, upstreams, upstream groups | The key |
+| Routing rules | The domain and client group they match |
+| Blocklist and allowlist subscriptions | The URL |
+| Names allowed or blocked by hand | The name, whether subdomains are included, and the client group |
+| Settings, and overrides for one node | The key, or the node and the key |
+| Users, API tokens, session signing keys | The user name, or the ID |
+| Cluster members and weights | The node ID |
+| Blocklist content manifests | The subscription |
+| Safe mode state | One item |
+| Changes that were set aside after a split | The ID of the changeset |
 
-- **Sets are made of packets.** Each subscription or allowed name is its own packet, so two nodes
-  adding different entries never conflict.
-- **Versions do not use clocks.** Small boards often have no battery-backed clock, and may need DNS
-  before they can set the time. A version vector also shows whether one change followed another or
-  the two were made independently, which a timestamp cannot.
-- **Counters come from one sequence for each node**, which never goes back to zero. A packet that is
-  deleted and created again therefore always has a higher counter than any old copy of it.
-- **Defaults are not stored.** Otherwise two fresh nodes would conflict over settings nobody chose.
-- **Unknown types or schemas** are stored and passed on but not applied, so nodes can be upgraded one
-  at a time.
+- **IDs are natural keys.** Where two things must not share a name, the name is the ID. Two sides of
+  a split that both create the zone `home.example.com` then change the same row, which replay
+  notices, and do not create two rows that break a uniqueness rule.
+- **A set is many items.** Each subscription or allowed name is its own row, so changes on two sides
+  of a split usually touch different rows.
+- **A deleted item has no row.** Nothing marks a deletion. A node that was away cannot bring an item
+  back, because nodes never send each other rows to merge: they send journal entries.
+- **Defaults are not stored**, so a release can improve them.
+- **Only the primary validates.** A standby stores a value as it was sent, even of a type or schema
+  it does not know. See "Mixed versions".
 
-### Incarnations
+Not replicated: static configuration, the cluster key, node keys, the DNS cache, statistics, the
+query log and each node's mark of its last known good journal entry. Health is carried in heartbeats.
 
-A node's counter must never be reused for a different value. That would happen if a node were
-restored from an old disk image or VM snapshot, or discarded its database and started again: it would
-issue a version that other nodes already hold, with different content, and they would never notice.
+### The journal
 
-Each node therefore has an **incarnation** number, and versions name the node and incarnation
-together.
+One journal entry is one **changeset**: everything that one accepted request changed. It is one row
+of the table `journal`.
 
-- A node that starts with an empty or replaced database takes a new incarnation. The new number is
-  one higher than the highest it holds itself or that any reachable member holds for it, which it
-  learns in the handshake or the sync, before it may write. Its own memory is not enough: a disk
-  image restored from an older incarnation would otherwise pick a number that was already used.
-- A node that sees, during sync, that others hold a higher counter for its current incarnation than
-  it does itself knows that it has gone back in time.
-- So does a node that has received less of some other node's writes than the point below which a
-  neighbour has already removed deletion markers. This catches a standby that never wrote anything
-  itself. Such a node may still hold items whose deletion it can no longer learn about, including
-  users that were removed.
-- In both cases the node discards its database, takes a new incarnation and syncs from the
-  beginning as a standby before it may write or accept a login.
-- A sync from the beginning also copies the source's counts of what it has received from each node,
-  and its removal points, in the same transaction as the packets. Without them the fresh copy would
-  still look behind a removal point, and would be discarded again without end. The same applies to
-  a node that has just joined.
+| Column | Holds |
+| --- | --- |
+| `seq` | The position in the history. A 64-bit counter that goes up by one with every entry |
+| `id` | A random ID. It stays the same if the change is later made again on another history |
+| `chain` | The hash chain up to and including this entry |
+| `head` | A small JSON object: the `id`, the term and the primary that wrote it, its kind, the author with address and time, a summary, and the idempotency key of the request |
+| `changes` | JSON, one change to a line. For each item: its type and ID, its value **before** and its value **after** |
 
-### Siblings
+The kinds are `user`, `system`, `reset`, `revert`, `replay` and `aside`. The time is for display
+only and decides nothing. The idempotency key lets a retry be recognised by whichever node is
+primary.
 
-When two versions of a packet were written independently, neither includes the other. Both are kept,
-as **siblings**, until a later write includes them both.
+`head` and `changes` are stored exactly as they are sent to a standby and as they are hashed. There
+is one encoding of an entry, not one for the tables and another for the wire.
 
-A node never picks one sibling and throws the other away during sync. If it did, two nodes that
-heard the same writes in a different order could end with the same version and different values. The
-value a node **uses** is computed from the whole set of siblings by a fixed rule for the packet's
-merge class, so every node with the same siblings uses the same value.
+A change with no `before` created the item, and one with no `after` deleted it.
 
-### Tenures and sides
+- `after` is what a standby writes.
+- `before` is what an undo puts back, on whichever node is primary ([0007](0007-cluster-health.md)).
+  It is also the test when a change is made again after a split.
+- Both together are the "what changed" view of the audit log.
 
-Each time a node becomes primary it starts a **tenure**: its term and its node ID. Every write is
-stamped with the tenure it was made under. A small add-only table records the parents of each tenure:
-the tenure the new primary was following before, and the tenures of the nodes it collected writes from
-while taking over. A tenure that follows a merge therefore has more than one parent. A node's tenure is
-recorded as a parent only if taking over ended holding everything that node reported. If it ended
-by timeout for that node, the node is not a parent, so writes of its that arrive later belong to
-another side and can conflict, as they should.
+**The chain.** An entry's chain is the SHA-256 of three hashes in a row: the previous entry's chain,
+the SHA-256 of `head`, and the SHA-256 of `changes`. The chain before the first entry is the SHA-256
+of the cluster's ID, so two clusters never share one.
 
-```mermaid
-flowchart LR
-    r5["term 5, A"] --> r6["term 6, B"]
-    r5 --> r6b["term 6, C<br/>(other side of a split)"]
-    r6 --> r7["term 7, D"]
-    r7 --> r8["term 8, D<br/>(after the split heals)"]
-    r6b --> r8
-```
+- Two nodes with the same `seq` and `chain` hold the same entries with the same content, from the
+  first to that one. That single comparison replaces a comparison of all the data.
+- `seq` alone is not enough. After a split, both sides issue entry 103 with different content.
+- The chain uses no clock and no counter other than `seq`.
 
-Sides are worked out from the packets in conflict, using this table. Two siblings are on the **same
-side** if the tenure of one is an ancestor of the tenure of the other. The sides offered to a user are
-the latest tenures among the siblings in conflict that are not ancestors of one another. In the
-picture, a packet written in term 6 under C and in term 7 under D has two sides: "the side that ended
-with D" and "the side that ended with C".
-
-Every node holds the same table and the same siblings, so nodes cannot disagree about who was on
-which side, however and wherever the split healed. Nothing is recorded at the moment two primaries
-meet.
-
-### Changesets
-
-One API write may change several packets. They form a **changeset**, which has an ID and is committed
-in one transaction on the primary.
-
-The changeset journal is replicated. For each changeset it holds:
-
-- the ID, the author, the tenure and a summary
-- the idempotency key of the request, so that a retry is recognised by whichever node is primary
-- the previous value of each packet it changed, so that it can be reverted by whichever node is
-  primary
-
-The journal keeps recent changesets for the audit log and for safe mode in
-[0007](0007-cluster-health.md).
-
-### Sync
-
-Heartbeats double as gossip. Each carries one hash covering the IDs, versions and **value digests** of
-all the node's packets, siblings included. Covering the values means that two nodes which somehow
-hold the same version with different content will see different hashes and repair it.
+### A write on the primary
 
 ```mermaid
 sequenceDiagram
-    participant A as Node A
-    participant B as Node B
-    A->>B: heartbeat, hash h1
-    B->>A: heartbeat, hash h2
-    alt hashes match
-        Note over A,B: in sync, nothing more is sent
-    else hashes differ
-        A->>B: packet IDs, versions and digests
-        B->>A: packet IDs, versions and digests
-        A->>B: packets and siblings B lacks
-        B->>A: packets and siblings A lacks
-        Note over A,B: each stores the round in one transaction
-        Note over A,B: each then validates and builds a snapshot
-    end
+    participant U as Client
+    participant P as Primary
+    participant S as Standby
+    U->>P: PUT /api/v1/dns/zones/home.example.com/names/nas
+    P->>P: validate against the whole configuration
+    P->>P: one transaction: write the items,<br/>append changeset 104 with its chain
+    P-->>U: 200, changeset 104
+    P->>S: begin 104, changes, commit 104
+    S->>S: one transaction: write the items,<br/>append changeset 104
+    S-->>P: ack 104
+    P->>P: build a snapshot, swap it in
+    S->>S: build a snapshot, swap it in
 ```
 
-1. If the hashes match, the nodes are in sync and nothing more is sent.
-2. If they differ, the nodes compare lists of packet IDs, versions and digests.
-3. Only what is missing is transferred, in either direction.
-4. **A sync round is stored in one transaction.** Everything received in the round is written
-   together, or not at all.
-5. **Storing and applying are separate.** A node always stores what it receives, so that its hash
-   matches its neighbours'. It then validates the configuration as a whole and builds a snapshot. If
-   that fails, it keeps serving its last valid snapshot and reports the problem. It does not refuse
-   the data, which would make it sync again every few seconds for ever.
+1. The primary validates the request against the configuration as it would be afterwards.
+2. In one transaction it writes the items and appends the changeset. A failure leaves nothing.
+3. It answers the client.
+4. It wakes the sender for each standby, which streams the new entry.
 
-After a write, the primary sends its new hash at once instead of waiting for the next heartbeat.
-Packets are transferred only between direct neighbours, and reach the rest one link at a time.
+The primary answers once the change is on its own disk. It does not wait for a standby, so a primary
+that fails at the wrong moment can hold an entry nobody else has. That entry is not lost: it is
+handled like the other side of a split when the node returns. Open question 1 asks whether to wait
+briefly for one standby.
 
-Validation is a fixed function of the packets. It gives the same result on every node of the same
-version.
+### The stream to standbys
 
-### Size and batching
+A standby opens the stream by saying where it is: its last `seq` and `chain`. If the primary holds
+that entry with that chain, it sends what follows, and keeps the stream open for new entries.
 
-Changes are small and rare. A packet is usually well under a few kilobytes, and the design is tuned
-for that.
+```json
+{ "t": "begin", "seq": 104, "size": 412,
+  "head": { "id": "k3f9", "term": 7, "primary": "<node id>", "kind": "user", "author": "ada",
+            "at": 1798848000000, "summary": "Change nas.home.example.com" } }
+```
 
-- A packet's value is limited to 64 KiB.
-- A larger change, such as importing ten thousand records, is split into batches that each fit in one
-  frame. The batches share the ID of the sync round and the receiving node stores them together once the
-  last one has arrived. An incomplete round is discarded after a timeout and synced again.
-- Batches are compressed when that makes them smaller.
-- A sync after a long absence uses the same batching, so it never needs memory in proportion to the
-  whole dataset.
+```json
+{ "type": "record", "id": "nas.home.example.com/1",
+  "before": { "schema": 1, "value": { "ttl": 300, "answers": [{ "action": "values", "values": ["192.0.2.10"] }] } },
+  "after":  { "schema": 1, "value": { "ttl": 300, "answers": [{ "action": "values", "values": ["192.0.2.11"] }] } } }
+{ "type": "filter_entry", "id": "ads.example.com/0/",
+  "before": { "schema": 1, "value": { "kind": "allow" } } }
+```
 
-### Deletions
+```json
+{ "t": "commit", "seq": 104, "chain": "<sha-256>" }
+```
 
-A deletion is a packet with `deleted` set. It cannot be removed at once, or a node that was away
-would bring the item back.
+The middle block is `changes`, shown here with one change to a line. It travels as bytes, in frames
+of at most 64 KiB, between `begin` and `commit`.
 
-- Each heartbeat says how far the node has received every other node's writes, as the highest counter
-  for each node and incarnation.
-- A deletion marker may be removed once **every member** has received it.
-- Each node remembers, for each origin, the point below which it has removed markers. If a packet
-  arrives that the node does not hold, and the write that produced it is below that point for its
-  origin, the packet is ignored. This stops a delayed or repeated message from bringing a deleted
-  item back. Only the counter of the packet's own last write is compared, so an old packet that is
-  still held and unchanged is not affected.
-- Markers that may be removed are left out of the hash and out of the lists exchanged in sync, so
-  that nodes which remove them at different moments still agree. One that is offered anyway is
-  ignored.
+- **`begin` and `commit` are the transaction.** A standby starts applying at `begin` and makes
+  nothing durable before it has the matching `commit`. A stream that ends in between leaves no trace,
+  and the standby asks again from its last committed entry.
+- **A standby checks before it commits.** Each `before` must be what the standby holds for that
+  item, `seq` must be the next one, and the chain it computes must equal the chain in `commit`. Any
+  mismatch means its data is not what the primary's history says it should be. It does not guess: it
+  takes a copy of the database, described below.
+- **Values are carried as the primary wrote them** and are never encoded again, so every node hashes
+  the same bytes.
+- **A large changeset spans many frames.** A changeset may change 1,000 items and its `changes` may
+  be 4 MiB at most. An import of ten thousand records is therefore about ten changesets, as
+  "Writing less to disk" describes.
+- **An `ack` after each commit** tells the primary how far the standby is. The primary keeps this in
+  memory, for the cluster page, for the handover in [0005](0005-clustering-design.md), and for
+  open question 1.
+- **Any node that is ahead can serve the stream.** Standbys of one primary hold the same history, so
+  a standby with no direct link to the primary follows a neighbour, and the chain proves what it
+  receives.
 
-An unreachable member holds this back for as long as it stays a member. That is one more reason to
-remove a node that is not coming back.
+The set of operations is fixed: write an item, delete an item. The journal carries no SQL. See
+Alternatives.
+
+### Writing less to disk
+
+`cluster.db` syncs to disk at every commit. Commits are therefore grouped wherever grouping loses
+nothing:
+
+- **One request is one changeset and one commit,** however many items it changes, up to the limit
+  below.
+- **A request that changes more than 1,000 items is several changesets and still one commit.** An
+  import, or the delete of a client group that thousands of records name, is cut into changesets of
+  at most 1,000 items, in an order in which each is valid after the ones before it: what is named
+  first, what names it after, deletions last. The primary commits them in one SQLite transaction, so
+  the request succeeds or fails as a whole there. Each carries the `id` of the first as `batch` in
+  its `head`, so that the audit page shows them as one and an undo takes them all, newest first. A
+  standby applies them one after the other, and may be between two of them for a moment. Each is
+  valid, so that is a configuration which works.
+- **Requests that wait together commit together.** If several writes are queued when the primary
+  takes the write lock, it puts them in one SQLite transaction. Each is still its own changeset with
+  its own `seq`, and each client is answered after the shared commit.
+- **A standby commits in groups.** While more entries are arriving, it applies them in one SQLite
+  transaction, up to a limit of entries and bytes, and commits when the stream pauses. A changeset is
+  never split across two commits.
+- **Work that minidns does by itself is one changeset.** A refresh of seven lists writes one `system`
+  changeset with seven manifests, not seven.
+
+### Keeping the journal short
+
+Each node prunes its own journal by count, never by the clock. Two things are removed at different
+ages:
+
+- **The changes** (`before` and `after`), which are the bulk. Suggested: keep those of the last 1,000
+  changesets. The column is emptied in older rows.
+- **The rows themselves**, much later. What is left of one is small, and it is what lets a node that
+  was away for a long time still find the last entry it shares with the primary. Suggested: the last
+  50,000.
+
+A standby that asks for entries whose changes the sender no longer keeps gets a copy of the database
+instead.
+
+### A copy of the database
+
+These RFCs already use "snapshot" for the form of the configuration that Go builds in memory, so the
+file is called a copy here. In replication terms it is a snapshot.
+
+A node takes a copy when it is new, when it is too far behind for the journal, when a check in the
+stream fails, when its own `cluster.db` is damaged, and when its history has forked.
+
+```mermaid
+sequenceDiagram
+    participant S as Standby
+    participant P as Primary
+    S->>P: my head is seq 40, chain c40
+    P-->>S: too old for the journal: take a copy
+    P->>P: online backup of cluster.db to a temporary file
+    P-->>S: copy: size, SHA-256, head seq 1812, chain c1812
+    loop frames of at most 64 KiB
+        P-->>S: binary frame
+    end
+    S->>S: check the hash, the integrity, the schema version<br/>and that the head is as announced
+    S->>S: one transaction: replace both tables<br/>from the file
+    S->>S: build a snapshot, swap it in
+    S->>P: my head is seq 1812, chain c1812
+    P->>S: begin 1813 ...
+```
+
+- **The primary makes the copy with SQLite's online backup**, a few pages at a time, so writes go on
+  meanwhile. The copy is a consistent database as of one journal position, which it carries inside
+  it. The driver, `modernc.org/sqlite`, provides the backup calls.
+- **The standby loads it in one transaction.** It attaches the file and replaces the items and the
+  journal in its own `cluster.db`. Readers carry on, and a failure leaves the standby as it was.
+- **It then follows the journal from the copy's position.**
+- **The copy is checked like any input from a peer:** a size limit before the transfer, the hash
+  after it, SQLite's integrity check, and a schema version that this node knows. A copy that fails is
+  deleted and asked for again, with increasing delays.
+- One copy is made at a time. A copy is reused for other standbys while the head has not moved.
+
+**A backup on the node itself.** The same online backup also protects a node that has nobody to copy
+from. Each node writes its `cluster.db` to a backup file in the data directory, at most once a day
+and only if the journal has moved since the last one, and keeps the newest. A single node whose
+`cluster.db` is damaged starts from that file, in safe mode, and says how old it is. In a cluster
+the file is not needed, because a neighbour's copy is newer. This replaces the whole copy of the
+configuration that `local.db` used to hold, which was rewritten after every change.
+
+### When histories fork
+
+Two nodes have **forked** when neither history is the start of the other. It happens in three ways:
+
+- a split in which both sides had a primary that accepted a change
+- a primary that failed holding entries it had not sent, while another node took over
+- the root password reset from a node's shell while it had no primary ([0013](0013-administration.md))
+
+One rule covers all three. **The primary's history stands. Every other node hands the primary what
+the primary lacks, and takes the primary's history.** Which node is the primary is decided in
+[0005](0005-clustering-design.md): when two primaries meet, the higher-ranked one stays.
+
+```mermaid
+flowchart TB
+    meet["A node starts to follow a primary"] --> cmp{"Compare seq and chain"}
+    cmp -- "mine is the start of the primary's" --> ff["Follow the stream"]
+    cmp -- "the primary's is the start of mine" --> fetch["The primary fetches my extra entries<br/>and appends them as they are"]
+    cmp -- "forked" --> find["Find the last entry we share"]
+    find --> save["Save my cluster.db as a file beside it"]
+    save --> out["One transaction: load the primary's copy"]
+    out --> offer["Offer the primary my later changesets,<br/>read from the saved file"]
+    offer --> replay["The primary makes each change again,<br/>or sets it aside"]
+```
+
+1. **Find the fork.** The two nodes compare chains at chosen positions, halving the range each time,
+   until they know the last `seq` at which they agree. That takes a handful of small messages.
+2. **Save the old file.** Before a node gives up its own history it writes its `cluster.db` to a file
+   beside it, with SQLite's online backup. That file now holds the only copy of the node's
+   changesets after the fork.
+3. **Take the primary's history,** by loading a copy of its database in one transaction.
+4. **Offer what the primary lacks.** The node reads its changesets after the fork from the saved
+   file, in order, and sends them to the primary. It leaves out `system` changesets.
+
+There is no table of changes waiting to be offered. A changeset is still waiting if it is in a saved
+file, after the fork, and its `id` is not in the journal that the node now follows. The primary
+gives every changeset it handles an entry with the same `id`, so the node works this out again after
+every reconnection and restart, and offers what is left. A saved file with nothing left to offer is
+kept for a person to look at, and removed once two newer ones exist.
+
+Every node on the side that gave way does this, not only its former primary. They offer the same
+changesets, and the primary handles each `id` once. The changes therefore survive even if the former
+primary fails straight after the split heals.
+
+If the primary's history is simply shorter than a node's, nothing has forked. The primary fetches
+the extra entries and appends them unchanged. A new primary does this with every reachable node
+before it accepts writes, which is the `taking over` state in [0005](0005-clustering-design.md).
+
+### Making a change again
+
+The primary handles an offered changeset through the ordinary write path, with one extra condition.
+
+| The offered changeset | What the primary does | Journal entry |
+| --- | --- | --- |
+| Has an `id` that is already in its journal | Nothing | None |
+| Every item it touched is still as its `before` says, and the result is valid | Makes the change | `replay`, with the first author and time |
+| Every item it touched already has the value it wanted | Nothing to change | `replay`, with no changes |
+| An item was changed here since | Sets it aside: `changed_since` | `aside` |
+| The result would not pass validation, for example it refers to an item that is gone | Sets it aside: `invalid` | `aside` |
+| It builds on an earlier offered change that was set aside | Sets it aside: `depends` | `aside` |
+| It changes cluster members or weights | Sets it aside: `membership` | `aside` |
+| No shared entry could be found | Sets it aside: `too_old` | `aside` |
+
+Every offered changeset ends as exactly one entry in the primary's journal, with the `id` it always
+had. The journal's `id` is unique, so a changeset cannot be handled twice, however many nodes offer
+it and however often. A node does not offer `system` changesets, such as list manifests: no person
+made them, and the primary makes its own.
+
+Three exceptions, all for safety:
+
+- **A removal of a user, a token or a session signing key always applies,** whatever happened to the
+  item here. Access that someone revoked stays revoked. Only a removal that would leave no root user
+  is set aside, as `invalid`.
+- **A shell reset of the root password always applies.** It is a changeset of the kind `reset`.
+- **A change of members or weights never applies by itself.** It could change who is primary, or
+  bring back a node that was removed on purpose.
+
+The primary goes on accepting writes while it replays. A replayed change is validated against a
+valid configuration, so the result is always valid. There are no repair rules.
+
+```mermaid
+sequenceDiagram
+    participant P1 as pi-1, weight 200, stays primary
+    participant P2 as pi-2, weight 100, was primary during the split
+    Note over P1,P2: split. Both change nas.home.example.com. pi-2 also adds a blocklist
+    Note over P1,P2: the link returns. pi-2 steps down and follows pi-1
+    P2->>P1: my head is seq 103, chain x
+    P1-->>P2: mine is seq 102, chain y
+    P1->>P2: compare chains: we agree up to seq 101
+    P2->>P2: save the old file. Load pi-1's copy
+    P2->>P1: offer 102 (change nas), 103 (add a blocklist)
+    P1->>P1: 102: nas was changed here since. Set aside, as seq 103
+    P1->>P1: 103: nothing in the way, and valid. Replayed, as seq 104
+    P1->>P2: stream 103, 104
+    P2->>P2: apply. Both ids are in the journal now: nothing left to offer
+    Note over P1,P2: same seq and chain. One change is listed for a person
+```
+
+### Changes that were set aside
+
+A change that was set aside is an item like any other, of the type `set_aside`. Its ID is the ID of
+the changeset, and its value says who made the change, on which node, why it was not made, and what
+it wanted to write. The `aside` entry in the journal is the changeset that creates this item. So it
+reaches every node in the ordinary way, it is in every copy, and it does not disappear when the
+journal is shortened.
+
+- The UI lists these items as "changes that were not applied", each with **Apply anyway** and
+  **Discard**.
+- Apply anyway is an ordinary validated changeset that writes the wanted values and deletes the
+  `set_aside` item. Discard is one that only deletes it.
+- Nothing is locked meanwhile. The value on the primary is in use, and other writes carry on.
+- A `set_aside` item may be larger than other items, up to 1 MiB. If a set-aside changeset still
+  does not fit, its item lists the items it touched without their values. Apply anyway is then not offered, and the values are in the file
+  that the node saved.
+
+The requirement in [0002](0002-product-requirements.md) that no change is lost silently is met in
+this way: after a split, every acknowledged change is in use or is listed for a person.
+
+### Telling the operator
+
+A list in the UI is only seen by someone who opens the UI. Some events need a person soon, so the
+cluster raises an **operator alert** for them.
+
+| Alert | Raised when |
+| --- | --- |
+| `changes_set_aside` | A replay set at least one change aside |
+| `changes_undelivered` | A node holds changes in a saved file that no primary has handled, for longer than a set time |
+| `cannot_follow` | A standby cannot apply the stream or load a copy, after retries |
+| `handover_failed` | A handover in [0005](0005-clustering-design.md) was given up |
+
+
+How an alert reaches a person, by webhook, e-mail or a push service, is for a later RFC. Until then
+the code calls one small interface, and its only implementation writes the alert to the log and
+raises the matching assertion in [0007](0007-cluster-health.md), which puts a banner in the UI. An
+alert is raised by the primary, or by the node it concerns when no primary can be reached. It names
+the node and the changesets.
 
 ### Blocklist content
 
-List subscriptions are packets. The lists themselves are too large to be packets, and are handled as
-files:
+List subscriptions are items. The lists themselves are too large for the journal, and are handled as
+files ([ADR 0002](../adr/0002-nodes-sync-blocklists-and-compile-their-own.md)):
 
 1. The primary downloads each list, normalises it and stores it compressed.
    See [0011](0011-blocklist-design.md).
-2. It writes a manifest packet for the subscription: the content hash, size, entry count and when it
-   was fetched.
+2. It writes a manifest item for the subscription: the content hash, size, entry count and when it
+   was fetched. The manifests of one refresh are one `system` changeset.
 3. A standby that sees a manifest with a hash it does not have fetches the file from a neighbour, in
    chunks, and checks the hash.
 4. Each node compiles its own lookup structure from the files, with its own hash key.
@@ -251,7 +440,7 @@ sequenceDiagram
     P->>H: GET list, conditional
     H-->>P: body, streamed to disk
     P->>P: normalise, compress, hash
-    P->>S: manifest packet with the content hash
+    P->>S: changeset with the manifest
     S->>S: hash not held locally
     loop chunks of at most 64 KiB, rate limited
         S->>P: get chunk
@@ -263,156 +452,111 @@ sequenceDiagram
 ```
 
 All nodes therefore block from identical lists, and only one of them needs to reach the list's host.
-If both sides of a split fetched, the manifest from the higher tenure is used, because either copy is a
-valid list.
+If both sides of a split fetched, the manifest in the primary's history is used, because either copy
+is a valid list. Manifests from the other side are dropped and not set aside.
 
-A manifest is written by the primary itself and not by a user. It is recorded in the audit log, but it
-is not a changeset and is not subject to probation in [0007](0007-cluster-health.md). A list that
-fails to compile is simply not swapped in.
+A manifest is not subject to probation in [0007](0007-cluster-health.md). A list that fails to
+compile is simply not swapped in.
 
-### Merging
+### Mixed versions
 
-When siblings exist, the packet's merge class decides the value in use.
+Nodes are upgraded one at a time, so two versions run together for a while.
 
-```mermaid
-flowchart TB
-    s["A packet arrives"] --> inc{"Does one version<br/>include the other?"}
-    inc -- "yes" --> later["Keep the later one,<br/>drop the earlier"]
-    inc -- "no" --> same{"Same value?"}
-    same -- "yes" --> comb["Keep one, with the<br/>versions combined"]
-    same -- "no" --> sib["Keep both as siblings"]
-    sib --> cls{"Merge class"}
-    cls -- "set classes, users" --> auto["Use the value the rule picks.<br/>Record the others in the merge report"]
-    cls -- "authoritative" --> prov["Use the provisional value.<br/>Halt writes to this packet.<br/>Show the conflict"]
-    prov --> user["Root chooses the authoritative side"]
-    user --> write["Ordinary write that includes all siblings"]
-```
+- **Values are opaque to a standby.** It stores and passes on an item of a type or schema it does not
+  know, and leaves it out of the snapshot it builds. It cannot become primary until it is upgraded.
+- **Only the primary decides.** Validation and replay run on one node, so nodes of different versions
+  never have to reach the same result independently.
+- **The stream has a format version,** agreed in the handshake. The chain is computed over the bytes
+  of `head` and `changes`, so a node can check it without understanding either.
+- **A copy has the schema version of the node that made it.** A node migrates an older copy before
+  loading it, and refuses a newer one: it keeps serving what it has and raises `cannot_follow`.
+  Upgrading the standbys before the primary avoids this.
 
-| Merge class | Value in use when siblings differ |
+### Limits on what a peer sends
+
+Cluster messages are untrusted input, even from a member.
+
+The limits are checked by the program, on the primary before it accepts a change and on a standby
+before it stores one. The database's schema does not repeat them, so a release can raise a limit
+without a migration. A standby that is sent more than its own limits allow cannot follow until it is
+upgraded, so a limit is raised in the standbys first.
+
+| What | Limit |
 | --- | --- |
-| Add-wins set | A live sibling beats a deletion. Among live siblings, the higher tenure, then the lower origin ID. |
-| Remove-wins set | A deletion beats a live sibling, so revoked access stays revoked. |
-| Latest tenure wins | The higher tenure, then the lower origin ID. |
-| Users | A deletion wins. Otherwise the lower role wins. A password set by the shell reset in [0013](0013-administration.md) beats any other; otherwise the password from the higher tenure. |
-| Authoritative | The provisional value, until a user decides. |
+| The value of an item | 64 KiB, and 1 MiB for a `set_aside` item |
+| A frame | 64 KiB of content |
+| The `head` of a changeset | 4 KiB |
+| The `changes` of a changeset | 4 MiB |
+| Items changed by one changeset | 1,000. Ten thousand records in one would be about 2.5 MB, too near the limit above |
+| Answers of one record | 32 |
+| Time between `begin` and `commit` | A timeout, after which the transaction is abandoned |
+| A copy of the database | 64 MiB, announced before the transfer and enforced during it |
+| Changesets offered by one node | Refused while 1,000 from that node are set aside and undecided. They stay in its saved file |
+| Messages to find a fork | Bounded by the logarithm of the entries kept |
 
-For every class except authoritative, the primary then writes the chosen value as an ordinary write
-that includes all siblings, which removes them everywhere. The merge report entry described below is
-part of the same changeset, so it cannot be lost between choosing and writing.
-
-Only a primary writes, with one exception: the root password reset in
-[0013](0013-administration.md), which must work when there is no primary.
-
-A changeset's state in the journal is `probation`, `good` or `reverted`, in that order. A merge keeps
-the later one, so two primaries in a split cannot leave it undecided. Probation is timed on the
-primary's own monotonic clock.
-
-The set classes are simple CRDTs: any two nodes that hold the same siblings use the same value, in
-whatever order they received them.
-
-Records are not merged as sets. If each side moved a host to a different address, a union would
-answer with both, and one of them would be wrong.
-
-### The merge report
-
-Automatic rules set some writes aside: an add-wins set drops a deletion, a remove-wins set drops an
-edit, and "higher tenure" drops a value. Each of these was acknowledged to some user.
-
-Every sibling that an automatic rule sets aside is recorded in a **merge report** in the audit log:
-what it was, who wrote it, under which tenure, and what was used in its place. After a merge the UI
-says that a report exists and links to it. The requirement in
-[0002](0002-product-requirements.md) that no change is lost silently is met in this way: a change is
-either in use, in a conflict that a user must settle, or in a merge report.
-
-### References between packets
-
-Merging one packet at a time can leave the whole configuration inconsistent even when no single packet
-conflicts. One side deletes the client group `vpn` while the other adds an answer that refers to it.
-One side demotes one root user while the other removes the only other root.
-
-Validation therefore runs as part of every merge, and its repairs are fixed rules that every node
-applies in the same way:
-
-| Problem after a merge | What every node does meanwhile | Shown as |
-| --- | --- | --- |
-| Something refers to a deleted client group, upstream or upstream group | The deleted item stays in use until nothing refers to it | A structural conflict naming both |
-| A zone was deleted while records fall under it and under no other zone | The zone stays in use while they do | A structural conflict naming both |
-| For one client, a name's alias record and another of its records both give values | The alias is used for that client | A structural conflict naming the records |
-| No root user remains | The root that was demoted or removed under the highest tenure stays root | A banner on every page, as for a halting condition, because this may restore an account that was removed on purpose |
-| Two members have the same name | The one with the higher node ID gets a suffix | A warning |
-| More than eight members | All stay members. Membership changes other than removal halt | A halting condition |
-| Two client groups contain the identical prefix | The group with the lower key is treated as the more specific | A warning |
-
-A structural conflict is cleared by an ordinary write: restoring the group, or removing the answer
-that refers to it.
-
-Records of one name that disagree about clients are not in this table. The engine gives them a
-defined result in [0010](0010-dns-engine.md), and they raise a minor assertion.
-
-The table cannot be proved complete. Two further rules make sure that a merge never leaves the
-cluster unable to repair itself:
-
-- A node whose merged configuration fails validation for a reason the table does not cover keeps its
-  last valid snapshot, reports the failure and **stays eligible**. A primary therefore still exists
-  to accept the write that repairs it.
-- A release may not make validation stricter for an existing packet schema. Stricter rules need a
-  new schema version, so that nodes of different versions agree on what is valid.
-
-### Choosing the authoritative side
-
-When at least one authoritative packet has siblings that differ:
-
-- All siblings are kept, and every node's UI and health show the conflict.
-- All nodes use the same **provisional** value: the sibling from the higher tenure, or from the lower
-  origin ID if the tenures are equal. This depends only on fields stored in the packets, so it does
-  not change when weights change or a node is removed.
-- Writes to the packets in conflict are refused. This is a halting condition in
-  [0005](0005-clustering-design.md). Everything else stays writable. A conflict over the member list
-  halts all writes except its own resolution.
-- A user with the root role resolves it by naming the side whose data is authoritative: "keep what
-  the side that ended with node D had". For each packet in conflict, the sibling with the latest
-  tenure that is D's tenure or an ancestor of it is kept.
-- If a split had three sides and a packet has no sibling from the chosen side, that packet stays in
-  conflict for a second choice.
-- The UI shows the differences first, and allows choosing dataset by dataset for anyone who wants
-  finer control. The server checks that the combined result is valid before applying it.
-- Resolving is an ordinary write that includes all siblings, so it spreads like any other change.
-- If two primaries on the same side both wrote a packet independently, for example one failed with a
-  write that had not synced and its successor wrote again, the earlier one is recorded in the merge
-  report.
-
-Packets that only one side changed are never in conflict. They are simply applied.
+A message that breaks a limit or a check closes the link with a reason. It never panics and never
+leaves a partial write.
 
 ## Alternatives
 
-- **Latest timestamp wins:** simple, but silently discards changes and depends on correct clocks.
-- **Pick a winner during sync and discard the loser.** Simpler storage, with one row for each packet.
-  It was the earlier draft, and it is wrong: nodes that hear the same writes in a different order can
-  end with the same version and different values.
-- **Record the sides when two primaries meet.** Several pairs of nodes can meet at the same moment
-  with slightly different data, and would record different sides. Deriving sides from tenures needs no
-  record of the meeting.
-- **Resolve every conflict packet by packet.** Precise, but a split that touched twenty records would
-  present twenty questions. Choosing a side is one decision, with the detail available on request.
-- **Each node downloads its own lists**, as in the first draft. No transfer between nodes, but nodes
-  can end up blocking differently if one download fails or the list changes between fetches.
-- **A replicated log** of operations. Natural with a single primary, but it cannot represent two
-  primaries without the same per-item versions on top.
+- **Merge state with version vectors and siblings.** The draft of 2026-12-26. Any two nodes could
+  exchange data in any order and reach the same result. It needed version vectors, siblings, five
+  merge classes, tenures with parents, deletion markers with removal points, incarnations, a table
+  of repair rules that could not be proved complete, and a promise that every future release merges
+  exactly as every past one did. It could hold a conflict open until root chose a side, and merge two
+  established clusters. Neither is worth that cost in a home.
+- **A table for each part of an entry,** as the schema had until this draft: one for the entry, one
+  row for each change, one for set-aside changes, one for a node's outbox, and an index table for
+  the API. Five tables more, each with rules for when it is written, shortened and copied. One row
+  for an entry stores it as it is sent and hashed. A set-aside change as an item needs no mechanism
+  of its own. The saved file is the outbox. The cost is a limit of 4 MiB for one changeset, and
+  lookups by author or idempotency key that read the heads of recent rows instead of an index.
+- **Node state in `cluster.db`.** The boot counter and the highest term were there, so that they
+  could not be lost with `local.db`. Every copy then had to leave them out, and the file was no
+  longer the same on every node. They are in `local.db` now, and
+  [0005](0005-clustering-design.md) says what a node does if it loses them.
+- **SQL statements in the journal.** The entry would hold the text of each `INSERT`, `UPDATE` and
+  `DELETE` with its values, and a standby would execute it. It is the most general form, and it is
+  how this design was first sketched. Three things count against it here. The configuration is one
+  table of rows, so every statement would be "write this row" or "delete this row", which is what a
+  change already says. A statement must mean the same on every version of minidns and of SQLite
+  during an upgrade, with no function that depends on the node. And a standby would execute SQL that
+  a peer sent, which needs an allowlist or an authorizer to be safe. A statement also does not say
+  what it replaced, so a replay after a split could not tell a safe change from one that overwrites
+  someone else's.
+- **The journal in one file and the rows in another.** The two commits cannot be atomic, so a crash
+  between them needs a marker and a redo at the next start, and every write costs two syncs to the
+  SD card.
+- **Replace the database file with the copy,** instead of loading it in a transaction. Fewer writes,
+  but every open connection must be closed and reopened, and a crash between the renames needs its
+  own recovery.
+- **Undo the forked entries in place with their `before` values,** instead of loading a copy. Less
+  data moves, but it is a second way of reaching the primary's state, used only in the rarest case.
+  A copy is small, and that path has to work anyway.
+- **Merge at the node that is about to become primary.** Every standby would then have to move to a
+  rewritten history. Replaying at the acting primary means the others keep following.
+- **Majority vote (Raft).** No fork can ever happen. But two nodes tolerate no failure, as
+  [0005](0005-clustering-design.md) explains.
+- **Latest timestamp wins.** Simple, but it discards changes silently and depends on correct clocks.
+- **Each node downloads its own lists.** Nodes can end up blocking differently if one download fails
+  or the list changes between fetches.
 - **Server-chosen opaque IDs.** They allow renaming without changing the key, but two sides that
-  create the same name then produce two packets and a broken uniqueness rule.
+  create the same name then produce two rows and a broken uniqueness rule.
 
 ## Open questions
 
-1. Should a standby fall back to downloading a list itself if it cannot fetch it from a neighbour?
-2. Is a merge report enough for values that an automatic rule set aside, or should some of them be
-   conflicts that a user must settle? A name allowed by hand on one side and blocked on the other is
-   the clearest case.
-7. When a merge leaves no root user, should the last root be restored automatically, as proposed, or
-   should resetting root from a node's shell be the only way back?
-3. A conflict freezes only the packets in conflict. Is that right, or should it freeze the whole
-   dataset so that nobody builds on a provisional value?
-4. How long is the changeset journal kept? A suggested starting point is the last 200 changesets or
-   30 days, and always everything still in probation.
-5. Should resolving a conflict be open to the admin role, or root only as proposed?
-6. How long may an unreachable member hold back the removal of deletion markers before the UI
-   suggests removing it?
+1. Should the primary wait up to about a second for one standby to acknowledge a change before it
+   answers, when a standby is reachable? A stranded change then needs a crash and a lost link in the
+   same second. It delays a write when a standby is slow, and a second mode has to be tested.
+2. How much journal to keep: 1,000 changesets with their changes and 50,000 entries, as suggested?
+   The audit log is limited by the same numbers.
+3. Are the three exceptions right: a removal of access always applies, a shell reset always applies,
+   a change of membership never applies by itself?
+4. Should a name allowed on one side and blocked on the other be set aside as proposed, or should a
+   rule decide?
+5. Should "apply anyway" and "discard" be open to the admin role, or to root only, as
+   [0013](0013-administration.md) has it?
+6. How many saved files to keep after forks, and should the UI offer them for download?
+7. Should a standby fall back to downloading a list itself if it cannot fetch it from a neighbour?
+8. How does the copy of the database travel: in frames on the cluster link, as proposed, or by an
+   HTTP `GET` with `Range`, which ADR 0002 leans towards for blocklist files?

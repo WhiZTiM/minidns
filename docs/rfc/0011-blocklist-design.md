@@ -169,7 +169,7 @@ and its entries. An empty bucket takes no space, so its two offsets are equal.
 flowchart LR
     e["Entry in bucket 0x3fa2<br/>48-bit hash, subdomain flag, set 17"] --> st["Sets<br/>17 = lists 2 and 5"]
     st --> lt["Lists<br/>2 = subscription A<br/>5 = subscription B"]
-    lt --> sub["Subscriptions in config.db,<br/>and their normalised files"]
+    lt --> sub["Subscriptions in cluster.db,<br/>and their normalised files"]
 ```
 
 The header and body checksums are checked when the file is opened, with its length. The checksum of a bucket
@@ -325,7 +325,7 @@ never affects the other lists.
   compile everything again.
 - **A setting on each list to include subdomains.** It would help with lists of plain names that mean it.
   Pi-hole's list table has none. It can be added later without changing the format.
-- **A small number for each subscription, kept in `config.db`.** 2 bytes instead of 16 for each list, but the
+- **A small number for each subscription, kept in `cluster.db`.** 2 bytes instead of 16 for each list, but the
   number must never be used again, even after the database is restored.
 - **A set of lists as a bit mask in each entry.** Limits the number of lists to the width of the mask
   and wastes space when most names are on one list.

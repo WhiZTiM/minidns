@@ -14,7 +14,7 @@ JSON, not Protocol Buffers, for messages between nodes, and no gRPC.
 
 ## Motivation
 
-The hard bugs in this system will be in clustering: elections, splits and merges under failures and
+The hard bugs in this system will be in clustering: elections, splits, handovers and healing under failures and
 odd timing. Those cannot be tested reliably with real clocks and real networks. The ability to fake
 them has to be designed in from the first package, because adding it later means touching every call
 to `time.Now`.
@@ -139,14 +139,14 @@ gRPC is not used in either case. Messages are length-prefixed frames on one TLS 
 | Schema | Go structs and tests | `.proto` files, checked by the generator |
 | Compatibility | Unknown fields ignored by convention | Unknown fields kept by design |
 | Debugging | Readable in a log or packet capture | Needs a decoder |
-| Packets | Values are already JSON for the API | Values would be converted or wrapped |
+| Items | Values are already JSON for the API | Values would be converted or wrapped |
 
-**Proposal: JSON** for all control messages and packets, and **raw binary frames** for bulk content
-such as blocklist chunks.
+**Proposal: JSON** for all control messages and journal entries, and **raw binary frames** for bulk
+content such as blocklist chunks and copies of the database.
 
-- Traffic is light: heartbeats every two seconds and occasional small packets. Encoding cost cannot
-  matter.
-- Packet values are JSON in the database and in the API. Sending them as they are avoids a second
+- Traffic is light: heartbeats every two seconds and occasional small journal entries. Encoding cost
+  cannot matter.
+- Item values are JSON in the database and in the API. Sending them as they are avoids a second
   schema for the same data.
 - Being able to read a captured exchange is worth a great deal while the protocol is young.
 - The one bulky thing, blocklist content, is not encoded in either format.

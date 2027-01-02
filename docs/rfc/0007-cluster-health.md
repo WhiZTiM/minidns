@@ -52,11 +52,14 @@ matters for safe mode.
 | `sys.memory` | major | Memory in use is below the configured limit | Yes |
 | `cluster.primary_known` | major | The node knows a primary | No |
 | `cluster.eligible` | major | At least one node is eligible to be primary | No |
-| `cluster.converged` | minor | The node's packet hash matches the primary's | No |
-| `cluster.conflicts` | major | No unresolved conflicts | No |
-| `cluster.quarantined` | major | This node is serving from its last known good configuration | No |
+| `cluster.converged` | minor | The node's last journal entry is the primary's | No |
+| `cluster.following` | major | This node can apply the primary's journal, or load a copy of its database | No |
+| `cluster.set_aside` | major | No change that was set aside after a split awaits a decision | No |
+| `cluster.undelivered` | major | This node holds no changes that a primary has still to answer for | No |
+| `cluster.handover` | minor | No handover to a higher-ranked node was given up | No |
+| `cluster.quarantined` | major | This node is serving from its last known good configuration, or would be and cannot | No |
 | `cluster.members` | major | At most eight members, and no member unreachable for long | No |
-| `cluster.versions` | minor | All members can apply all packet schemas in use | No |
+| `cluster.versions` | minor | All members can apply all item types and schemas in use | No |
 | `sys.clock` | minor | The clock is plausible, checked against other members | No |
 
 Assertions are declared in code in one registry. Thresholds are dynamic settings and can be
@@ -64,7 +67,7 @@ overridden for one node. An assertion must be cheap and must not block the query
 from those that are about upstreams, it must not depend on the internet: `dns.self_query` asks for a
 name that is answered locally.
 
-Each assertion marked "from configuration" also declares which kinds of packet can cause it to fail.
+Each assertion marked "from configuration" also declares which kinds of item can cause it to fail.
 `dns.upstream.any` names upstreams, upstream groups and routing rules. `sys.memory` names settings
 and list subscriptions.
 
@@ -72,6 +75,10 @@ To avoid flapping, an assertion changes state only after several consecutive res
 
 Assertions are checks of the running system. They are different from the validation of a change
 before it is committed, which looks only at the data.
+
+Each operator alert in [0006](0006-clustering-data.md) has an assertion here: `cluster.set_aside`,
+`cluster.undelivered`, `cluster.following` and `cluster.handover`. Until alerts have an RFC of their own
+and a way to reach a person, raising the assertion is how an alert shows.
 
 ### Health levels
 
@@ -113,11 +120,12 @@ member is unhealthy.
 | Endpoint | Purpose | Authentication |
 | --- | --- | --- |
 | `GET /healthz` | For keepalived, Docker and monitors. Returns 200 unless the node is unhealthy, with the level in the body | None |
+| `GET /metrics` | For Prometheus, in its text format. Holds no queried names and no client addresses | None |
 | `GET /api/v1/health` | Level and every assertion with its last result and explanation | Viewer |
 | `GET /api/v1/cluster/health` | The same for all members, from heartbeats | Viewer |
 
-`/healthz` always answers for the node that received it and is never routed. It reveals only the
-level.
+`/healthz` and `/metrics` always answer for the node that received them and are never routed.
+`/healthz` reveals only the level. Prometheus reads each node of a cluster separately.
 
 ### Safe mode
 
@@ -128,14 +136,14 @@ this far.
 **Probation.** Every changeset is on probation for a short period after the primary applies it, 60
 seconds by default. A changeset becomes **good** when its probation ends without it being blamed,
 whether or not later changesets have arrived meanwhile. The journal in
-[0006](0006-clustering-data.md) holds the previous value of every packet changed by a changeset that
-is still on probation, and it is replicated, so any node that becomes primary can revert them.
+[0006](0006-clustering-data.md) holds the previous value of every item that a changeset changed, and
+it is replicated, so any node that becomes primary can revert those still on probation.
 
 **Blame.** A changeset is blamed on a node only when all of these hold:
 
 - an assertion marked "from configuration" starts to fail
 - that assertion was passing on the node immediately before it applied the change
-- the changeset changed a packet of a kind that the assertion declares
+- the changeset changed an item of a kind that the assertion declares
 - the node applied the change as it happened, and not while catching up after an absence
 
 An internet outage that follows an edit to a record therefore blames nothing. One that follows an
@@ -144,10 +152,11 @@ described below.
 
 **When the primary is the one that fails.** The primary reverts by itself:
 
-1. It writes one **revert**: a changeset that restores the previous values of every packet changed by
+1. It writes one **revert**: a changeset that restores the previous values of every item changed by
    the changesets still on probation. It is validated like any write.
-2. The revert syncs like any other write, so the cluster converges on data that works.
-3. The cluster enters safe mode. The safe mode state is a replicated packet, so it survives a change
+2. The revert reaches the standbys like any other changeset, so the cluster converges on data that
+   works.
+3. The cluster enters safe mode. The safe mode state is a replicated item, so it survives a change
    of primary.
 
 All nodes run the same configuration. A change that is broken everywhere therefore breaks the
@@ -176,12 +185,12 @@ that node. Reverting it for the whole cluster would be wrong, so the standby **q
 
 1. It rebuilds its snapshot from its own last known good configuration and serves from that. DNS
    recovers at once on this node.
-2. It keeps storing packets, so its data stays in step with the cluster. Only the snapshot it serves
-   from is older.
+2. It keeps following the journal, so its data stays in step with the cluster. Only the snapshot it
+   serves from is older.
 3. It raises `cluster.quarantined`, naming the changeset, and reports it in its heartbeat. Every
    node's UI shows a banner that offers root two actions: revert the changeset for the cluster, or
    fix the node, for example with a node override. If later changesets have changed the same
-   packets, the revert restores only the packets that nothing has changed since, lists the rest, and
+   items, the revert restores only the items that nothing has changed since, lists the rest, and
    is validated like any write.
 4. It leaves quarantine when a later configuration passes on it.
 
@@ -190,9 +199,17 @@ eligible: it may then take over. It reverts nothing by itself, because the chang
 may be old and have later work built on it. It enters safe mode, keeps serving from its last known
 good configuration, and leaves the decision to root.
 
-**Last known good.** Each node keeps, in `local.db`, the most recent configuration under which its
-own assertions passed for a probation period. This copy is local and is not synced. It is used for
-quarantine and for startup.
+**Last known good.** Each node remembers, in `local.db`, the newest journal entry under which its own
+assertions passed for a probation period. It keeps no copy of that configuration. When it needs it,
+for quarantine or at startup, it works it out in memory: the items as they are, with the `before`
+values of every later journal entry put back, newest first. `cluster.db` is not changed, so the node
+keeps following the journal.
+
+The mark is local and is not synced. If the entry it names is no longer in the node's journal, or
+the changes after it were removed, the node has nothing to go back to. That can happen after it took
+a copy of the database, or after more than the kept number of changesets. The node then keeps the
+configuration it has, reports `cluster.quarantined` as failing with that reason, and leaves the rest
+to root and to the other nodes.
 
 **In safe mode:**
 
@@ -213,7 +230,8 @@ probation can act.
 - A revert never touches users, tokens, session signing keys, cluster members or weights. Restoring
   one of those would give back access that someone had deliberately removed, or change who is
   primary. Changes to them are not subject to probation.
-- If a split is in progress, the revert is an ordinary write and merges like one.
+- If a split is in progress, the revert is an ordinary changeset, and is handled like one when the
+  split heals.
 - Blocklist updates are not changesets. A list that fails to compile is simply not swapped in.
 
 ## Alternatives

@@ -112,7 +112,7 @@ secrets and the names that somebody looks up. Keep it that way in handlers.
 | `refusingAuthenticator` | Everybody gets 401, except on public routes | Sessions and API tokens, [RFC 0013](../rfc/0013-administration.md) |
 | `InsecureDevAuthenticator` | Everybody is root, only with `--dev` and only on loopback addresses | Nothing. Remove it when people can sign in |
 | `refusingCSRFVerifier` | Every write with a session cookie gets 403 | A check against the session |
-| `forgetfulIdempotencyStore` | **It lets requests through: a retry is applied twice** | A lookup in the changesets of `config.db` |
+| `forgetfulIdempotencyStore` | **It lets requests through: a retry is applied twice** | A lookup in the journal of `cluster.db` |
 | `routeToNode` | A request for another node gets `node_unreachable` | The relay over the cluster link, [RFC 0005](../rfc/0005-clustering-design.md) |
 
 Safe mode, a halted cluster and the limit on logins have no step yet. The first two belong after the role, and the limit

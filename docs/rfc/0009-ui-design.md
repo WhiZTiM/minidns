@@ -18,8 +18,8 @@ It does not choose a framework. That needs its own ADR.
 
 ## Motivation
 
-The UI is how most administrators will meet every other design in these RFCs. Clustering, conflicts
-and safe mode are only as understandable as the UI makes them.
+The UI is how most administrators will meet every other design in these RFCs. Clustering, healing
+after a split and safe mode are only as understandable as the UI makes them.
 
 It is also used under pressure. People open it when a site does not load or when "the internet is
 down", often on a phone. The answer to "why?" has to be close to where they start.
@@ -95,7 +95,7 @@ BLOCKING
   Allowed and blocked     Names added by hand
 
 SYSTEM
-  Cluster                 Tabs: Nodes | Health | Conflicts (shown only while there are any)
+  Cluster                 Tabs: Nodes | Health | Not applied (shown only while there are any)
   Settings                Tabs: Settings | Users | Tokens | Audit | Backup
 ```
 
@@ -114,7 +114,7 @@ SYSTEM
 | Upstreams | Servers with state, which group is the default | Strategy, bootstrap addresses, routing rules |
 | Blocklists | Lists with size, age and errors | Refresh interval, line counts by reason |
 | Allowed and blocked | Names, with the clients they apply to | |
-| Cluster | Nodes, primary, sync state, problems | Weights, links, relayed paths, terms, packet hashes |
+| Cluster | Nodes, primary, sync state, problems | Weights, links, relayed paths, terms, journal positions |
 | Settings | Common settings, grouped | The whole registry with dotted keys, node overrides |
 
 "Advanced" is a closed section or tab in the place where the feature belongs, not a mode that is
@@ -139,9 +139,9 @@ At most one is shown in full, in this order, with "and 1 more" beside it:
 | --- | --- | --- | --- |
 | 1 | This node cannot be reached | "Lost contact with pi-2. Retrying." | Links to the other nodes' addresses |
 | 2 | Safe mode | "2 changes were reverted because DNS stopped working on pi-1. Only root can make changes." | Review |
-| 3 | Conflicts | "Two nodes changed the same items while disconnected. These items cannot be changed until you choose which to keep." | Resolve |
+| 3 | Changes that were set aside | "2 changes made on pi-2 while it was disconnected were not applied." | Review |
 | 3a | A quarantined node | "pi-2 is using its last working configuration, because a change stopped DNS there." | Review |
-| 3b | No root user was left after a merge | "admin was kept as root, because a merge left no root user." | Confirm or change |
+| 3b | A handover was given up | "pi-1 could not take over as primary. pi-2 is still the primary." | Details |
 | 4 | No primary | "The cluster is choosing a primary. Changes can be saved again in a few seconds." | None. It clears itself |
 | 5 | Another halting condition | The reason and what clears it, from the API | Depends on the condition |
 | 6 | Reading a node that may be behind | "Showing data from pi-2, which may be out of date." | None |
@@ -183,7 +183,8 @@ add `100.64.0.0/10`, which some VPNs and internet providers use, and leaves it o
 - Every number links to the query log with the matching filter.
 - A user who may not read the query log does not see top names or top clients either, because they
   reveal the same things.
-- "Pause blocking" needs an API that does not exist yet. See the open questions.
+- "Pause blocking" offers 5, 30 and 60 minutes. While blocking is paused, every page shows the time
+  left, with "Resume now". Viewers see the time left without the buttons.
 
 The phone puts problems first and keeps the name search at the bottom, within reach of a thumb.
 
@@ -281,15 +282,40 @@ record and adds exceptions.
 
 #### Choosing clients
 
-One field covers every kind of client, so the user does not decide between a "group" and an
-"address" first. Several entries can be added, and any of them is enough.
+A rule is always for client groups, and an address is written only in a group
+([0010](0010-dns-engine.md)). The user should never have to leave a rule to make a group first, so
+one field does both: it finds a group, and it makes one.
 
-Typing an address or a CIDR offers it directly, with what it covers: "192.0.2.128/26, 64 addresses.
-The same as group Guests. Use Guests?" Choosing "New group" opens a panel in place, inside the
-editor.
+The field is a combobox that holds chips. Several groups can be added, and any of them is enough.
+What it offers depends on what is typed:
 
-The group is created when the name is saved, not before, so that cancelling the editor leaves
-nothing behind.
+| Typed | Offered, in this order |
+| --- | --- |
+| Nothing yet | The groups used most, then clients seen lately that are in no group |
+| Part of a name, such as `gue` | Groups whose name or key matches, each with its subnets beside it: "Guests · 192.0.2.128/26, 2001:db8:0:2::/64" |
+| An address or a CIDR, such as `192.0.2.128/26` | The group that holds exactly that: "Guests is exactly this". Then groups that contain it or overlap it, marked as wider or as overlapping. Then "New group for 192.0.2.128/26, 64 addresses" |
+| A name that matches nothing, such as `printers` | "New group 'printers'" |
+| The name of a device seen lately, such as `tv` | The device with its address, which leads to the same choices as typing the address |
+
+Choosing a group that is wider than what was typed says so before it is added: "IoT is all of
+192.0.2.128/25, 126 more addresses than you typed."
+
+**A new group is made in place.** Choosing "New group" opens a small panel under the field, inside
+the editor, with two things to fill in:
+
+- The name, with the key worked out from it and shown beneath. The focus starts here.
+- The addresses, already holding what was typed. More can be added, and a note appears if they are
+  of one family only.
+
+Enter adds the group to the rule as a chip marked "new". Escape closes the panel and keeps what was
+typed in the field.
+
+The group is created when the rule is saved, in the same changeset, and not before. Cancelling the
+editor therefore leaves nothing behind, and one undo removes the rule and the group together. A new
+group can be used in other answers of the same editor before it is saved.
+
+The same field is used wherever a rule is for some clients: the answers of a name, allowed and
+blocked names, routing rules, and whom a list applies to.
 
 #### Making mistakes hard
 
@@ -382,7 +408,20 @@ The same editor, with one answer open at a time. The buttons and the summary sta
 ### Client groups
 
 The drawer for a group lists everything that uses it, because changing its addresses changes all of
-them at once. It also shows overlaps: "192.0.2.70 is also in Kids".
+them at once. It also shows overlaps: "192.0.2.70 is also in Kids". A VLAN is a group with the
+subnets of that VLAN, and the empty state of the page says so.
+
+**Deleting a group that is in use** must not mean removing it from hundreds of names by hand first.
+The dialog says what depends on the group and offers the two ways on:
+
+- The text: "Guests is used by 214 names, 3 routing rules, 12 blocked names and 1 list. Those rules
+  will be removed. No rule will be widened to other clients." If names would be left with no answer,
+  it adds: "9 names answer only for Guests and will be deleted", with a link that lists them.
+- "Delete group and its rules" removes them.
+- "Move rules to another group…" shows the client field, and then deletes the group.
+- "Cancel" has the initial focus.
+
+Either is one change, and the message that follows offers "Undo".
 
 ### Upstreams
 
@@ -413,7 +452,7 @@ from the query log, with a field for the name.
 - "If pi-1 fails, pi-2 takes over" replaces an explanation of weights. "Prefer this node as primary"
   in a node's menu sets the weights, and warns that changes are refused for about 10 seconds.
 - "Advanced" shows weights as numbers, which links are up, which nodes are reached only through
-  others, terms and packet hashes.
+  others, terms and journal positions.
 - Each node shows two separate things: its health, and whether it could be primary. A node whose
   upstreams are all down is unhealthy and can still be primary. A node that cannot be primary says
   why: still syncing, an older version, a damaged database, or quarantined.
@@ -430,23 +469,26 @@ this node to be joined", for root, with a time limit.
 If clustering is off on this node, the page says so and gives the command that generates a key,
 where to put it and that a restart is needed.
 
-### Conflicts
+### Changes that were not applied
 
-Shown when a split has healed and both sides changed the same authoritative data. Only root can
-resolve it. Others see the same page without the buttons.
+Shown when a split has healed and the primary could not make some of the other side's changes again,
+as [0006](0006-clustering-data.md) describes. Only root can decide. Others see the same page without
+the buttons.
 
-- A side is named after the node that was primary on it last: "the side that ended with pi-2".
-- Some problems have no sides: a client group that was deleted on one side and used on the other,
-  for example. They are listed separately, each with a link to the ordinary form that clears it.
-- Only the items listed are locked. Everything else can still be changed.
-- The button names the side that will be kept and changes with the selection.
-- It opens one confirmation: "Discard pi-2's version of 2 items? This cannot be undone."
-- "Combined" lists what merged without help, and the merge report lists every value that an
-  automatic rule set aside, with who wrote it.
-- "Choose separately" adds a pi-1 or pi-2 choice to each heading, such as Records and Settings. The
-  server checks the combination before it is offered, because records from one side may refer to a
-  client group that exists only on the other.
-- Clocks are not trusted, so sides are identified by node and author. Times appear only as
+- One row for each change, all of the same height: what was changed, who made it, on which node, and
+  why it was not applied. A row opens downwards to show the value in use beside the value that was
+  wanted.
+- The reason is in plain words: "Changed on pi-1 in the meantime", "No longer valid: the client
+  group vpn is gone", "Depends on a change above", "Changes who is in the cluster", "Too old to
+  compare".
+- **Apply anyway** writes the wanted value over the one in use, after one confirmation that shows
+  both. It is validated like any write, and shows the usual errors if it fails.
+- **Discard** closes the entry, after a confirmation. The change stays in the audit log.
+- Nothing is locked meanwhile. Every item can still be changed in the ordinary way.
+- Changes that were made again without help are in the audit log, marked with the node they came
+  from.
+- If a node still holds changes that no primary has answered for, the page names the node.
+- Clocks are not trusted, so a change is identified by node and author. Times appear only as
   "according to pi-2's clock".
 - With more than two sides, the choice is a list with one column per side in the comparison.
 
@@ -509,18 +551,18 @@ flowchart LR
     res -- "retryable, or<br/>no response" --> retry["Form stays open:<br/>Try again"]
     retry -- "same key if<br/>nothing was edited" --> save
     res -- "fields are wrong, or<br/>changed by someone else" --> fix["Form stays open:<br/>errors or both versions"] --> save
-    res -- "safe mode, conflict<br/>or halted" --> wait["Form stays open:<br/>what has to be settled first"]
+    res -- "safe mode<br/>or halted" --> wait["Form stays open:<br/>what has to be settled first"]
 ```
 
 **When a write is refused**, the form stays open with everything in it:
 
 | Response | What the user sees |
 | --- | --- |
-| `no_primary`, `node_unreachable` | "Not saved. The cluster is choosing a primary." with "Try again", which becomes available when the status says writes are accepted |
+| `no_primary`, `handover`, `node_unreachable` | "Not saved. The cluster is choosing a primary." with "Try again", which becomes available when the status says writes are accepted |
 | Timeout, or no response | "We do not know whether this was saved." with "Try again". The same idempotency key makes this safe |
 | `version_mismatch` | "Sam changed this while you were editing." Shows both versions, with "Use theirs" and "Keep editing mine" |
 | `validation_failed` | Errors next to the fields, and focus moves to the first one |
-| `safe_mode`, `conflict_unresolved`, `halted` | The matching banner's text and link. No "Try again", as trying again will not help |
+| `safe_mode`, `halted` | The matching banner's text and link. No "Try again", as trying again will not help |
 | `forbidden` | "Your role no longer allows this." |
 | `unauthenticated` | A sign-in dialog over the form. After signing in the form is as it was |
 | `rate_limited` | "Try again" after the time in `Retry-After` |
@@ -539,8 +581,9 @@ is disabled with the reason beside it.
 | --- | --- | --- |
 | Reversible at once | Turning a list off, removing an allowed name | None. The message offers "Undo", which is an ordinary new write |
 | Deletes something | Records, lists, empty groups | A dialog that names the item: "Delete printer.home.example.com?" |
-| Has dependents | Client groups, upstreams and zones in use | The dialog lists what is affected. Deletion is refused while a rule or record depends on the item, with links to each |
-| Affects access or the cluster | Removing a node, demoting a root user, a merge, an import that replaces data | The user types the name of the item |
+| Has dependents | Upstreams and zones in use | The dialog lists what is affected. Deletion is refused while a rule or record depends on the item, with links to each |
+| Has dependents that can go with it | Client groups in use | The dialog counts what is affected and offers to remove those rules or to move them to another group, as under "Client groups" |
+| Affects access or the cluster | Removing a node, demoting a root user, an import that replaces data | The user types the name of the item |
 
 Buttons name the effect: "Delete 24 names", not "OK". The safe choice has the initial focus.
 
@@ -615,16 +658,17 @@ Below about 768 px:
 - Tables become cards. The first column is the title, and a card omits empty fields.
 - Drawers and dialogs fill the screen, with the buttons fixed at the bottom.
 - Controls are at least 44 px high, and fields use 16 px text, so that phones do not zoom in.
-- Nothing is missing from the phone. Conflicts show the two sides one above the other.
+- Nothing is missing from the phone. A change that was not applied shows its two values one above
+  the other.
 
 ### Delivery
 
 | Phase in [0002](0002-product-requirements.md) | UI |
 | --- | --- |
-| MVP | Shell without cluster parts, setup, a small dashboard, Lookup, Blocklists, Allowed and blocked, Local DNS with the simple editor, Upstreams without rules |
+| MVP | Shell without cluster parts, setup, a small dashboard, pausing blocking, Lookup, Blocklists, Allowed and blocked, Local DNS with the simple editor, Upstreams without rules |
 | v1 | Query log, Client groups, answers by client, routing rules, Users, Settings, Health and safe mode for one node |
-| v2 | Cluster page, status control with nodes, node selector, node overrides, banners for writes |
-| v3 | Conflicts, cluster-wide safe mode, totals across nodes |
+| v2 | Cluster page, status control with nodes, node selector, node overrides, banners for writes, changes that were not applied, blocking schedules, import from Pi-hole |
+| v3 | Cluster-wide safe mode, totals across nodes |
 
 ### Criteria for the framework
 
@@ -654,7 +698,7 @@ The ADR should weigh candidates, including none, on:
   things, and hidden settings would still have an effect.
 - **Optimistic updates.** They feel faster, but this product has a normal state in which writes are
   refused.
-- **Letting safe mode, conflicts and health each have a navigation entry.** They matter rarely, and
+- **Letting safe mode, changes that were not applied and health each have a navigation entry.** They matter rarely, and
   the banners lead to them when they do.
 
 ## Open questions
@@ -673,9 +717,11 @@ of them, in [0008](0008-api-design.md) and [0010](0010-dns-engine.md):
 - Lookup takes a type, several clients and an unsaved draft, and returns the steps.
 - Logging in, logging out and lookup are served by the node that received them.
 - Recently seen clients, setup with a code, settings metadata, blocklist status, field paths in
-  errors, an "in use" error, warnings on writes, the changeset ID of a write, and a check of a
-  conflict resolution before it is applied all have endpoints or fields.
+  errors, an "in use" error, warnings on writes and the changeset ID of a write all have endpoints
+  or fields.
 - Routing rules have a defined winner, and the default upstream group is a setting.
+- A rule names client groups only. A group is found or made in the field where the rule is written,
+  and a group in use can be deleted together with what names it.
 
 Still open:
 
@@ -690,9 +736,8 @@ Still open:
 ### Decisions
 
 1. Which framework, or none? This needs an ADR, using the criteria above.
-2. Should there be a "pause blocking" action, and should it cover every node, one node or one client
-   group? People coming from other blockers will expect it. It needs an expiry that survives a
-   change of primary.
+2. Should blocking also be paused for one client group, once client groups exist in v1? The MVP pauses
+   it for everyone, on every node.
 3. Who may allow a site? [0002](0002-product-requirements.md) wants household members to do this
    without being able to break the network, but the lowest role that can do it, editor, can also
    change zones and blocklists. Options are a new role, a narrower editor, or requests that an

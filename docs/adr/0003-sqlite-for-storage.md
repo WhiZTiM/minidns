@@ -17,15 +17,15 @@ database.
 
 1. **SQLite is the store, through `modernc.org/sqlite`,** a translation of SQLite to Go that needs no cgo.
    The code uses `database/sql` and SQL. There is no ORM, query builder or migration library.
-2. **There are two files in the data directory.** `config.db` holds what nodes sync, and `local.db` what
+2. **There are two files in the data directory.** `cluster.db` holds what nodes sync, and `local.db` what
    belongs to one node.
-3. **`local.db` can be lost, `config.db` cannot.** A damaged `local.db` is renamed to `local.db.damaged` and
-   created again, with a warning in the log. A damaged `config.db` is an error and is left as it is.
+3. **`local.db` can be lost, `cluster.db` cannot.** A damaged `local.db` is renamed to `local.db.damaged` and
+   created again, with a warning in the log. A damaged `cluster.db` is an error and is left as it is.
 4. **Migrations are numbered SQL files inside the program,** a sequence for each database. The number of the
    last one applied is in `PRAGMA user_version`. Each runs in one transaction together with the new
    number, so a failure leaves the version before it.
 5. **There is no way back to an older schema.** A program refuses a database that is newer than it knows.
-6. **Each database is in WAL mode, with one connection for writes and up to two for reads.** `config.db`
+6. **Each database is in WAL mode, with one connection for writes and up to two for reads.** `cluster.db`
    syncs to disk at every commit (`synchronous=FULL`). `local.db` does so only at checkpoints (`NORMAL`),
    which saves writes to the SD card, and may lose its last few transactions in a power failure.
 
@@ -79,7 +79,7 @@ These were not measured again:
 - **Files such as JSON or YAML.** No dependency, but no transactions over several items and no journal that
   can be searched.
 - **A migration library.** It would add a dependency for about 100 lines of code.
-- **Moving a damaged `config.db` aside too.** DNS would start, but without the household's configuration,
+- **Moving a damaged `cluster.db` aside too.** DNS would start, but without the household's configuration,
   and in a cluster an empty node could be taken for a valid one.
 
 ## Consequences
@@ -92,7 +92,7 @@ These were not measured again:
   one yet.
 - Only damage that shows when a file is opened is found at the start. Damage in a page that is not read then
   shows as an error later. A full check would read the whole file, which delays the start on an SD card.
-- Starting from the last known good configuration when `config.db` is damaged
+- Starting from an automatic backup when `cluster.db` is damaged
   ([RFC 0016](../rfc/0016-failure-modes.md)) is not built yet. Until then minidns cannot open its databases
   in that case.
 - The data directory must be on a file system that supports WAL mode, which network file systems often do not.

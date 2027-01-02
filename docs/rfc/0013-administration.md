@@ -25,11 +25,11 @@ system would be more to build, test and explain than this need justifies.
 | `viewer` | Someone who wants to look | Read DNS data, statistics, health and cluster state |
 | `editor` | Someone who manages names | Everything a viewer can, and change zones, records, client groups, blocklists and allowed or blocked names |
 | `admin` | Someone who runs the service | Everything an editor can, and change upstreams, routing rules, settings and node overrides, manage users up to admin, read the audit log, export and import |
-| `root` | The owner | Everything an admin can, and manage cluster membership and weights, resolve conflicts, leave safe mode, manage other root and admin users |
+| `root` | The owner | Everything an admin can, and manage cluster membership and weights, apply or discard changes that were set aside, leave safe mode, manage other root and admin users |
 
 ```mermaid
 flowchart LR
-    subgraph root["root: cluster membership, conflicts, safe mode, admins"]
+    subgraph root["root: cluster membership, set-aside changes, safe mode, admins"]
         subgraph admin["admin: upstreams, rules, settings, users, audit, export"]
             subgraph editor["editor: zones, records, client groups, blocklists, names"]
                 viewer["viewer: read DNS data,<br/>statistics, health"]
@@ -47,7 +47,7 @@ flowchart LR
 | Create and remove viewers and editors | | | yes | yes |
 | Create and remove admins | | | | yes |
 | Add or remove nodes, change weights | | | | yes |
-| Resolve conflicts, leave safe mode | | | | yes |
+| Apply or discard changes that were set aside, leave safe mode | | | | yes |
 | Write while in safe mode | | | | yes |
 
 - Whether viewers can read the query log is a setting, off by default, because the log shows what
@@ -70,13 +70,13 @@ flowchart LR
   there is no primary. That is when it is most likely to be needed. It takes effect on that node at
   once, because logging in is served locally.
 - It is the one write that a node which is not primary may make. It changes one user and nothing
-  else. It is stamped with a tenure of its own: the highest term the node has seen, with this node,
-  and the tenure the node last followed as its parent. The node's next real claim takes a higher
-  term, so the two never collide.
-- The new password is marked as a reset. When users are merged in
-  [0006](0006-clustering-data.md), a reset password beats any other, and between two resets the
-  one from the higher tenure wins. Otherwise a reset made during a split could lose to an older
-  password and stop working once the cluster is whole.
+  else. The node appends it to its own journal as a changeset of the kind `reset`. If the node
+  follows a primary, or finds one later, its history has forked from the primary's by that one
+  entry. That is handled like any fork in [0006](0006-clustering-data.md): the node offers the
+  changeset to the primary and takes the primary's history.
+- The primary always applies a `reset`, whatever happened to the user meanwhile. Otherwise a reset
+  made during a split could lose to an older password and stop working once the cluster is whole.
+  Between two resets of one user, the one that the primary handles last is in use.
 
 ### Authentication
 
@@ -96,14 +96,15 @@ flowchart LR
 
 ### Replication
 
-Users and tokens follow the rules in [0006](0006-clustering-data.md). If one side of a split removed
-a user or revoked a token, it stays removed after the merge. If a user's role was changed on both
-sides, the lower role is kept. If the password was changed on both sides, the one from the later
-tenure is kept, unless one was a shell reset, which wins.
-None of these needs a person to decide, and each is listed in the merge report.
+Users and tokens are items, and follow [0006](0006-clustering-data.md). If one side of a split
+removed a user or revoked a token, it stays removed once the split heals, whichever side's primary
+stays: such a removal always applies. A shell reset always applies too. Any other change to a user
+that was made on the side that gave way, such as a new role or password, is made again if the user
+was not changed on the primary's side meanwhile. Otherwise it is set aside for root to apply or
+discard.
 
-One case does need a person. If a merge would leave no root user at all, the root that was demoted or
-removed last stays root, and every page says so until a root user confirms or changes it.
+Healing a split cannot leave the cluster without a root user. The primary validates every change it
+makes again, and one that would remove or demote the last root is set aside as invalid.
 
 ### Audit log
 

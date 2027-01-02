@@ -65,6 +65,7 @@ checked from memory. Each item should still be confirmed against the text when i
 
 | Feature | Reference |
 | --- | --- |
+| Serving DNS over TLS, in v2 | RFC 7858 |
 | DNS cookies | RFC 7873 |
 | Padding of queries to encrypted upstreams | RFC 7830, RFC 8467 |
 | Prefetching of popular names before they expire | |
@@ -74,7 +75,6 @@ checked from memory. Each item should still be confirmed against the text when i
 
 | Feature | Reference |
 | --- | --- |
-| Serving DNS over TLS | RFC 7858 |
 | Serving DNS over HTTPS | RFC 8484 |
 | Discovery of our own encrypted resolver | RFC 9462, RFC 9463 |
 | Local DNSSEC validation | RFC 4033, RFC 4034, RFC 4035 |
@@ -115,8 +115,8 @@ with the code.
 ## Open questions
 
 1. Is trusting the upstream for DNSSEC enough until priority 3?
-2. Should serving DoT and DoH move earlier? Android's "Private DNS" needs DoT, and some users will want
-   it from the start.
+2. Where does the certificate for serving DoT come from? Android's "Private DNS" with a hostname refuses
+   a certificate that does not match it or that the device does not trust.
 3. Should EDNS Client Subnet be removed by default, or passed on when a rule says so?
 4. Is DNS64 needed at all for the intended users?
 5. Should there be a mode that answers blocked AAAA or HTTPS queries differently, to work around
