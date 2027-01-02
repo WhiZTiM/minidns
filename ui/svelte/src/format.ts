@@ -25,6 +25,15 @@ export function formatMinutes(n: number): string {
   return `${n} ${n === 1 ? 'minute' : 'minutes'}`
 }
 
+// "4 minutes", "11 hours", "23 days"
+export function formatDuration(milliseconds: number): string {
+  const minutes = Math.floor(milliseconds / 60_000)
+  if (minutes < 60) return formatMinutes(minutes)
+  const hours = Math.floor(minutes / 60)
+  if (hours < 48) return `${hours} ${hours === 1 ? 'hour' : 'hours'}`
+  return `${Math.floor(hours / 24)} days`
+}
+
 export function formatTimeWithSeconds(time: number): string {
   return clockSeconds.format(time)
 }

@@ -205,5 +205,5 @@ test('the sidebar and the bar are one surface, with a round corner where they me
   }
   await page.setViewportSize(phone)
   await expect(content).toHaveCSS('border-top-left-radius', '0px')
-  expect((await content.boundingBox())!.width).toBe(phone.width)
+  await expect.poll(async () => (await content.boundingBox())!.width).toBe(phone.width)
 })

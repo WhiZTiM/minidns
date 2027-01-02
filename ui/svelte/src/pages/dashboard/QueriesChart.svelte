@@ -2,6 +2,7 @@
   import type { Range, Stats } from '../../api/stats'
   import { formatCount } from '../../format'
   import Button from '../../ui/Button.svelte'
+  import ChartFrame from '../../ui/ChartFrame.svelte'
   import { isPhone } from '../../ui/isPhone'
   import Swatch from './Swatch.svelte'
 
@@ -101,8 +102,8 @@
   }}
 />
 
-<div class="block">
-  <div class="head small">
+<ChartFrame isFlush={isTableShown}>
+  {#snippet head()}
     <h3 class="caption">{title}</h3>
     {#if !isTableShown}
       <!-- Always present, so that a screen reader announces what is put into it. -->
@@ -121,7 +122,7 @@
     <span class="switch">
       <Button look="link" onclick={switchView}>{isTableShown ? 'Show as chart' : 'Show as table'}</Button>
     </span>
-  </div>
+  {/snippet}
 
   {#if isTableShown}
     <table aria-label={title}>
@@ -206,17 +207,9 @@
       </svg>
     </div>
   {/if}
-</div>
+</ChartFrame>
 
 <style>
-  .block {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    margin-top: 8px;
-  }
-
-  .head,
   .reading {
     display: flex;
     flex-wrap: wrap;
@@ -259,7 +252,7 @@
   }
 
   thead th {
-    padding: 0 0 6px;
+    padding: 8px 0 6px;
     border-color: var(--line-strong);
     color: var(--text-caption);
     font: 600 var(--type-caption) var(--font-text);
@@ -270,13 +263,7 @@
   }
 
   /* As Table has it. */
-  @media (width >= 768px) {
-    table {
-      overflow: clip;
-      border: 1px solid var(--line-strong);
-      border-radius: var(--radius-surface);
-    }
-
+  @media (width >= 1000px) {
     th,
     td {
       padding-inline: 12px;

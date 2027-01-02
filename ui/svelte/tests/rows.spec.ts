@@ -24,6 +24,7 @@ const tables = [
   '/cluster/health?state=watching',
   '/cluster/health?state=safe-mode',
   '/cluster/health?state=safe-mode-failing',
+  '/cluster/charts',
   '/cluster/conflicts',
   '/cluster/conflicts?state=conflicts',
   '/settings',

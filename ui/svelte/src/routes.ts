@@ -57,6 +57,7 @@ const routes: Route[] = [
   { path: '/cluster', page: ClusterPage },
   { path: '/cluster/weights', page: ClusterPage },
   { path: '/cluster/health', page: ClusterPage },
+  { path: '/cluster/charts', page: ClusterPage },
   { path: '/cluster/conflicts', page: ClusterPage },
   { path: '/cluster/add-node', page: ClusterPage },
   { path: '/cluster/nodes/:node', page: ClusterPage },

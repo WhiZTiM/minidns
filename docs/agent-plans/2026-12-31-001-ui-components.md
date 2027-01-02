@@ -89,6 +89,7 @@ Plain HTML with the base style:
 | Ordered answers and "Try it" | `pages/record/`. The three `record-*` boards are one wide drawer, and "Try it" is a [Disclosure](#disclosure) in it, after the answers. Reordering, its keys and its announcements are written and tested there |
 | "New group" inside the client picker | Part of ClientPicker |
 | Chart, answer bar, device panel, node list | `pages/dashboard/` |
+| Line chart, row chart, trend in a cell, reading of a moment | `pages/cluster/charts/` |
 | Values on each node, in the drawer of a setting | `pages/settings/` |
 
 ## Layout

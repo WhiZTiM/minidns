@@ -10,6 +10,7 @@
   import EmptyState from '../../ui/EmptyState.svelte'
   import LoadingRows from '../../ui/LoadingRows.svelte'
   import Page from '../../ui/Page.svelte'
+  import Charts from './charts/Charts.svelte'
   import Conflicts from './Conflicts.svelte'
   import Health from './Health.svelte'
   import MergeReport from './MergeReport.svelte'
@@ -32,6 +33,7 @@
   const tabs = $derived([
     { text: 'Nodes', href: '/cluster', count: isAlone ? undefined : frame.cluster.nodes.length },
     { text: 'Health', href: '/cluster/health', count: problemCount || undefined },
+    { text: 'Charts', href: '/cluster/charts' },
     ...(conflictCount || isConflicts
       ? [
           {
@@ -47,7 +49,8 @@
     if (isConflicts && conflictCount) return 'Only root can choose which side is kept.'
     return health.data?.safeMode ? 'Only root can leave safe mode.' : 'Only root can change the cluster.'
   })
-  const isNodes = $derived(!isConflicts && route.path !== '/cluster/health')
+  const isCharts = $derived(route.path === '/cluster/charts')
+  const isNodes = $derived(!isConflicts && !isCharts && route.path !== '/cluster/health')
   const shown = $derived(isConflicts ? merge : health)
 
   // Shell reads the cluster itself again.
@@ -74,6 +77,8 @@
 >
   {#if isNodes}
     {#if frame.cluster.isOff}<TurnOn />{:else}<Nodes openName={node} {isRoot} merge={merge.data} onChanged={reload} />{/if}
+  {:else if isCharts}
+    <Charts />
   {:else if shown.data === undefined && shown.error}
     <EmptyState
       kind="failed"
