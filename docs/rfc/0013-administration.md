@@ -84,8 +84,10 @@ flowchart LR
 
 ### Authentication
 
-- **Passwords** are stored as salted hashes made with a deliberately slow function. The cost is chosen
-  so that a login takes a fraction of a second on the reference machine.
+- **Passwords** are stored as salted hashes made with Argon2id
+  ([ADR 0005](../adr/0005-argon2id-for-passwords.md)). The cost is chosen so that a login takes a
+  fraction of a second on the reference machine, and is stored with each hash so that it can be
+  raised.
 - **Sessions** for browsers are signed cookies. The signing keys are replicated, so any node can
   check a session, and they are rotated periodically. A browser sends a cookie only to the host that
   set it, so a user who opens the UI at another node's address logs in again there. Logging in works
@@ -142,8 +144,8 @@ be sent over plain HTTP.
 
 ## Open questions
 
-1. Which password hash? PBKDF2 is in Go's standard library. Argon2id resists hardware attacks better
-   but needs `golang.org/x/crypto` and tens of megabytes for each login, which matters on a Pi 3.
+1. Is 8 MiB and one pass the right default cost for Argon2id? It is to be measured on a Pi Zero W,
+   where a login should take under a second.
 2. Should editors be limited to some zones or some client groups? The proposal says no.
 3. Should two-factor authentication be offered for root?
 4. Should HTTPS with a self-generated certificate be on by default?
