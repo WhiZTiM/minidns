@@ -1,6 +1,6 @@
 # Screenshots of the UI mockups
 
-These are pictures of the mockups for the minidns web UI ([RFC 0009](../../rfc/0009-ui-design.md)), one for each screen and each state of a screen: 164 in all. They are here so that the design can be read on GitHub without opening anything else. Click a picture to see it in full size.
+These are pictures of the mockups for the minidns web UI ([RFC 0009](../../rfc/0009-ui-design.md)), one for each screen and each state of a screen: 169 in all. They are here so that the design can be read on GitHub without opening anything else. Click a picture to see it in full size.
 
 The mockups themselves are in [`../0009/`](../0009/). Open [`../0009/index.html`](../0009/index.html) in a browser to see them; they work offline. Under each picture is the name of the mockup it was taken from, as a link to that file in `../0009/mockups/`. A picture is named like its mockup: `light/lookup.png` shows `light-lookup.dc.html`. The wireframes are not pictured here.
 
@@ -20,6 +20,7 @@ All names and addresses are examples (`example.com`, `192.0.2.0/24`, `2001:db8::
 - [Blocklists](#blocklists)
 - [Allowed and blocked](#allowed-and-blocked)
 - [Cluster](#cluster)
+- [Health](#health)
 - [Settings and users](#settings-and-users)
 - [First-run setup](#first-run-setup)
 - [Menus and top bar](#menus-and-top-bar)
@@ -266,7 +267,7 @@ States:
 
 ## Cluster
 
-The machines that answer DNS together: which one takes over, what minidns checks about itself, and what to do after something went wrong.
+The machines that answer DNS together: which one takes over, and what to do after nodes lost contact and both changed the same items.
 
 ### Nodes
 
@@ -289,30 +290,50 @@ States:
 <tr><td valign="top" width="416"><a href="light/node-add-progress.png"><img src="light/node-add-progress.png" width="400" alt="The node is being added"></a><br><sub>The node is being added · <a href="../0009/mockups/light-node-add-progress.dc.html"><code>light-node-add-progress</code></a></sub></td><td valign="top" width="416"><a href="light/node-add-failed.png"><img src="light/node-add-failed.png" width="400" alt="The node could not be added"></a><br><sub>The node could not be added · <a href="../0009/mockups/light-node-add-failed.dc.html"><code>light-node-add-failed</code></a></sub></td></tr>
 </table>
 
-### Health
+### Conflicts
 
 <table>
-<tr><td valign="top" width="416"><a href="light/health.png"><img src="light/health.png" width="400" alt="Health checks with one node unreachable, light"></a><br><sub>Health checks with one node unreachable, light · <a href="../0009/mockups/light-health.dc.html"><code>light-health</code></a></sub></td><td valign="top" width="416"><a href="dark/health.png"><img src="dark/health.png" width="400" alt="Health checks with one node unreachable, dark"></a><br><sub>Health checks with one node unreachable, dark · <a href="../0009/mockups/dark-health.dc.html"><code>dark-health</code></a></sub></td></tr>
+<tr><td valign="top" width="416"><a href="light/conflicts.png"><img src="light/conflicts.png" width="400" alt="Two nodes changed the same items while disconnected, light"></a><br><sub>Two nodes changed the same items while disconnected, light · <a href="../0009/mockups/light-conflicts.dc.html"><code>light-conflicts</code></a></sub></td><td valign="top" width="416"><a href="dark/conflicts.png"><img src="dark/conflicts.png" width="400" alt="Two nodes changed the same items while disconnected, dark"></a><br><sub>Two nodes changed the same items while disconnected, dark · <a href="../0009/mockups/dark-conflicts.dc.html"><code>dark-conflicts</code></a></sub></td></tr>
 </table>
 
 <table>
-<tr><td valign="top" width="274"><a href="light/health-node.png"><img src="light/health-node.png" width="258" alt="One node fails a check that the others pass"></a><br><sub>One node fails a check that the others pass · <a href="../0009/mockups/light-health-node.dc.html"><code>light-health-node</code></a></sub></td><td valign="top" width="274"><a href="light/health-fine.png"><img src="light/health-fine.png" width="258" alt="All checks pass"></a><br><sub>All checks pass · <a href="../0009/mockups/light-health-fine.dc.html"><code>light-health-fine</code></a></sub></td><td valign="top" width="274"><a href="light/health-watching.png"><img src="light/health-watching.png" width="258" alt="DNS is watched after a change"></a><br><sub>DNS is watched after a change · <a href="../0009/mockups/light-health-watching.dc.html"><code>light-health-watching</code></a></sub></td></tr>
+<tr><td valign="top" width="274"><a href="light/conflicts-separately.png"><img src="light/conflicts-separately.png" width="258" alt="Choosing a side for each item"></a><br><sub>Choosing a side for each item · <a href="../0009/mockups/light-conflicts-separately.dc.html"><code>light-conflicts-separately</code></a></sub></td><td valign="top" width="274"><a href="light/conflicts-confirm.png"><img src="light/conflicts-confirm.png" width="258" alt="Confirming what is discarded"></a><br><sub>Confirming what is discarded · <a href="../0009/mockups/light-conflicts-confirm.dc.html"><code>light-conflicts-confirm</code></a></sub></td><td valign="top" width="274"><a href="light/conflicts-reader.png"><img src="light/conflicts-reader.png" width="258" alt="As seen by someone who may not decide"></a><br><sub>As seen by someone who may not decide · <a href="../0009/mockups/light-conflicts-reader.dc.html"><code>light-conflicts-reader</code></a></sub></td></tr>
 </table>
 
-### Charts
+## Health
+
+How busy minidns is, and whether everything works: graphs of the nodes and the cluster, and the checks that minidns makes of itself. Each node keeps its colour, and a click on a node in a legend keeps it highlighted in every graph.
+
+### Nodes and cluster in graphs
 
 <table>
-<tr><td valign="top" width="416"><a href="light/charts.png"><img src="light/charts.png" width="400" alt="Charts of the cluster, light"></a><br><sub>Charts of the cluster, light · <a href="../0009/mockups/light-charts.dc.html"><code>light-charts</code></a></sub></td><td valign="top" width="416"><a href="dark/charts.png"><img src="dark/charts.png" width="400" alt="Charts of the cluster, dark"></a><br><sub>Charts of the cluster, dark · <a href="../0009/mockups/dark-charts.dc.html"><code>dark-charts</code></a></sub></td></tr>
+<tr><td valign="top" width="416"><a href="light/health.png"><img src="light/health.png" width="400" alt="Graphs of all nodes, light"></a><br><sub>Graphs of all nodes, light · <a href="../0009/mockups/light-health.dc.html"><code>light-health</code></a></sub></td><td valign="top" width="416"><a href="dark/health.png"><img src="dark/health.png" width="400" alt="Graphs of all nodes, dark"></a><br><sub>Graphs of all nodes, dark · <a href="../0009/mockups/dark-health.dc.html"><code>dark-health</code></a></sub></td></tr>
 </table>
 
 <table>
-<tr><td valign="top" width="416"><a href="light/charts-node.png"><img src="light/charts-node.png" width="400" alt="Charts of one node, light"></a><br><sub>Charts of one node, light · <a href="../0009/mockups/light-charts-node.dc.html"><code>light-charts-node</code></a></sub></td><td valign="top" width="416"><a href="dark/charts-node.png"><img src="dark/charts-node.png" width="400" alt="Charts of one node, dark"></a><br><sub>Charts of one node, dark · <a href="../0009/mockups/dark-charts-node.dc.html"><code>dark-charts-node</code></a></sub></td></tr>
+<tr><td valign="top" width="416"><a href="light/health-highlighted.png"><img src="light/health-highlighted.png" width="400" alt="pi-2 kept highlighted, light"></a><br><sub>pi-2 kept highlighted, light · <a href="../0009/mockups/light-health-highlighted.dc.html"><code>light-health-highlighted</code></a></sub></td><td valign="top" width="416"><a href="dark/health-highlighted.png"><img src="dark/health-highlighted.png" width="400" alt="pi-2 kept highlighted, dark"></a><br><sub>pi-2 kept highlighted, dark · <a href="../0009/mockups/dark-health-highlighted.dc.html"><code>dark-health-highlighted</code></a></sub></td></tr>
 </table>
 
-On a phone:
+<table>
+<tr><td valign="top" width="416"><a href="light/health-cluster.png"><img src="light/health-cluster.png" width="400" alt="Who was primary, changes, and the time between the nodes, light"></a><br><sub>Who was primary, changes, and the time between the nodes, light · <a href="../0009/mockups/light-health-cluster.dc.html"><code>light-health-cluster</code></a></sub></td><td valign="top" width="416"><a href="dark/health-cluster.png"><img src="dark/health-cluster.png" width="400" alt="Who was primary, changes, and the time between the nodes, dark"></a><br><sub>Who was primary, changes, and the time between the nodes, dark · <a href="../0009/mockups/dark-health-cluster.dc.html"><code>dark-health-cluster</code></a></sub></td></tr>
+</table>
 
 <table>
-<tr><td valign="top" width="236"><a href="phone/light-charts-phone.png"><img src="phone/light-charts-phone.png" width="220" alt="Charts of the cluster on a phone"></a><br><sub>Charts of the cluster on a phone · <a href="../0009/mockups/light-charts-phone.dc.html"><code>light-charts-phone</code></a></sub></td></tr>
+<tr><td valign="top" width="274"><a href="light/health-choose.png"><img src="light/health-choose.png" width="258" alt="Choosing the nodes to show"></a><br><sub>Choosing the nodes to show · <a href="../0009/mockups/light-health-choose.dc.html"><code>light-health-choose</code></a></sub></td><td valign="top" width="274"><a href="light/health-node.png"><img src="light/health-node.png" width="258" alt="One node"></a><br><sub>One node · <a href="../0009/mockups/light-health-node.dc.html"><code>light-health-node</code></a></sub></td><td valign="top" width="274"><a href="phone/light-health-phone.png"><img src="phone/light-health-phone.png" width="258" alt="Graphs on a phone"></a><br><sub>Graphs on a phone · <a href="../0009/mockups/light-health-phone.dc.html"><code>light-health-phone</code></a></sub></td></tr>
+</table>
+
+### Checks
+
+<table>
+<tr><td valign="top" width="416"><a href="light/health-checks.png"><img src="light/health-checks.png" width="400" alt="What needs attention, and what works, light"></a><br><sub>What needs attention, and what works, light · <a href="../0009/mockups/light-health-checks.dc.html"><code>light-health-checks</code></a></sub></td><td valign="top" width="416"><a href="dark/health-checks.png"><img src="dark/health-checks.png" width="400" alt="What needs attention, and what works, dark"></a><br><sub>What needs attention, and what works, dark · <a href="../0009/mockups/dark-health-checks.dc.html"><code>dark-health-checks</code></a></sub></td></tr>
+</table>
+
+<table>
+<tr><td valign="top" width="274"><a href="light/health-checks-all.png"><img src="light/health-checks-all.png" width="258" alt="All checks, opened"></a><br><sub>All checks, opened · <a href="../0009/mockups/light-health-checks-all.dc.html"><code>light-health-checks-all</code></a></sub></td><td valign="top" width="274"><a href="light/health-checks-fine.png"><img src="light/health-checks-fine.png" width="258" alt="Nothing needs attention"></a><br><sub>Nothing needs attention · <a href="../0009/mockups/light-health-checks-fine.dc.html"><code>light-health-checks-fine</code></a></sub></td><td valign="top" width="274"><a href="light/health-checks-watching.png"><img src="light/health-checks-watching.png" width="258" alt="DNS is watched after a change"></a><br><sub>DNS is watched after a change · <a href="../0009/mockups/light-health-checks-watching.dc.html"><code>light-health-checks-watching</code></a></sub></td></tr>
+</table>
+
+<table>
+<tr><td valign="top" width="274"><a href="phone/light-health-checks-phone.png"><img src="phone/light-health-checks-phone.png" width="258" alt="Checks on a phone"></a><br><sub>Checks on a phone · <a href="../0009/mockups/light-health-checks-phone.dc.html"><code>light-health-checks-phone</code></a></sub></td></tr>
 </table>
 
 ### Safe mode
@@ -323,16 +344,6 @@ On a phone:
 
 <table>
 <tr><td valign="top" width="416"><a href="light/safe-mode-failing.png"><img src="light/safe-mode-failing.png" width="400" alt="Reverting did not help"></a><br><sub>Reverting did not help · <a href="../0009/mockups/light-safe-mode-failing.dc.html"><code>light-safe-mode-failing</code></a></sub></td><td valign="top" width="416"><a href="light/safe-mode-reader.png"><img src="light/safe-mode-reader.png" width="400" alt="As seen by someone who may not leave safe mode"></a><br><sub>As seen by someone who may not leave safe mode · <a href="../0009/mockups/light-safe-mode-reader.dc.html"><code>light-safe-mode-reader</code></a></sub></td></tr>
-</table>
-
-### Conflicts
-
-<table>
-<tr><td valign="top" width="416"><a href="light/conflicts.png"><img src="light/conflicts.png" width="400" alt="Two nodes changed the same items while disconnected, light"></a><br><sub>Two nodes changed the same items while disconnected, light · <a href="../0009/mockups/light-conflicts.dc.html"><code>light-conflicts</code></a></sub></td><td valign="top" width="416"><a href="dark/conflicts.png"><img src="dark/conflicts.png" width="400" alt="Two nodes changed the same items while disconnected, dark"></a><br><sub>Two nodes changed the same items while disconnected, dark · <a href="../0009/mockups/dark-conflicts.dc.html"><code>dark-conflicts</code></a></sub></td></tr>
-</table>
-
-<table>
-<tr><td valign="top" width="274"><a href="light/conflicts-separately.png"><img src="light/conflicts-separately.png" width="258" alt="Choosing a side for each item"></a><br><sub>Choosing a side for each item · <a href="../0009/mockups/light-conflicts-separately.dc.html"><code>light-conflicts-separately</code></a></sub></td><td valign="top" width="274"><a href="light/conflicts-confirm.png"><img src="light/conflicts-confirm.png" width="258" alt="Confirming what is discarded"></a><br><sub>Confirming what is discarded · <a href="../0009/mockups/light-conflicts-confirm.dc.html"><code>light-conflicts-confirm</code></a></sub></td><td valign="top" width="274"><a href="light/conflicts-reader.png"><img src="light/conflicts-reader.png" width="258" alt="As seen by someone who may not decide"></a><br><sub>As seen by someone who may not decide · <a href="../0009/mockups/light-conflicts-reader.dc.html"><code>light-conflicts-reader</code></a></sub></td></tr>
 </table>
 
 ## Settings and users
