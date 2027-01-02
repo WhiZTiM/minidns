@@ -47,7 +47,7 @@ const (
 type synchronousMode string
 
 const (
-	// syncEveryCommit keeps every committed transaction through a power failure. config.db needs this: a
+	// syncEveryCommit keeps every committed transaction through a power failure. cluster.db needs this: a
 	// change that someone saw accepted must not vanish, and a node must not forget which election it
 	// has already claimed. Its writes are rare, so the wait does not matter.
 	syncEveryCommit synchronousMode = "synchronous(FULL)"

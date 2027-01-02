@@ -1,11 +1,12 @@
 -- The first schema of local.db. What each table and column is for is in app/sql-schema.sql.
 
-CREATE TABLE last_known_good (
-  id                    INTEGER PRIMARY KEY CHECK (id = 1),
-  changeset             TEXT    NOT NULL,
-  saved_at              INTEGER NOT NULL,
-  snapshot              BLOB    NOT NULL,
-  quarantined_changeset TEXT
+CREATE TABLE node_state (
+  id                INTEGER PRIMARY KEY CHECK (id = 1),
+  boot_counter      INTEGER NOT NULL DEFAULT 0 CHECK (boot_counter >= 0),
+  highest_term      INTEGER NOT NULL DEFAULT 0 CHECK (highest_term >= 0),
+  good_entry        TEXT,
+  quarantined_entry TEXT,
+  CHECK (quarantined_entry IS NULL OR good_entry IS NOT NULL)
 ) STRICT;
 
 CREATE TABLE process_start (
@@ -44,9 +45,12 @@ CREATE TABLE client (
   address         BLOB    PRIMARY KEY CHECK (length(address) = 16),
   first_seen_at   INTEGER NOT NULL,
   last_seen_at    INTEGER NOT NULL,
+  queries         INTEGER NOT NULL DEFAULT 0 CHECK (queries >= 0),
+  blocked         INTEGER NOT NULL DEFAULT 0,
   name            TEXT    CHECK (length(name) BETWEEN 1 AND 253),
   name_source     TEXT    CHECK (name_source IN ('record', 'reverse_dns')),
   name_checked_at INTEGER,
+  CHECK (blocked BETWEEN 0 AND queries),
   CHECK ((name IS NULL) = (name_source IS NULL)),
   CHECK (name IS NULL OR name_checked_at IS NOT NULL)
 ) STRICT, WITHOUT ROWID;

@@ -1,6 +1,6 @@
 // Package db opens the two SQLite databases of a node and keeps their schema up to date.
 //
-// config.db holds the configuration, which every node of a cluster has. local.db holds what only this
+// cluster.db holds the configuration and its journal, which every node of a cluster has. local.db holds what only this
 // node knows, such as statistics, and can be deleted while minidns is stopped. app/sql-schema.sql
 // describes every table. The packages that read and write the tables build on [Database].
 package db
@@ -15,8 +15,8 @@ import (
 )
 
 const (
-	configFileName = "config.db"
-	localFileName  = "local.db"
+	clusterFileName = "cluster.db"
+	localFileName   = "local.db"
 
 	// damagedSuffix is added to the name of a damaged local.db that is moved out of the way.
 	damagedSuffix = ".damaged"
@@ -24,18 +24,18 @@ const (
 
 // Databases holds both databases of a node. Create it with [Open].
 type Databases struct {
-	Config *Database
-	Local  *Database
+	Cluster *Database
+	Local   *Database
 }
 
 // Open opens the databases in dir, which must exist. It creates a database that is missing, and applies
 // the migrations that an older one lacks.
 //
-// A damaged config.db is an error that matches [ErrDamaged]. It is never replaced, because that would lose
+// A damaged cluster.db is an error that matches [ErrDamaged]. It is never replaced, because that would lose
 // the configuration without anyone noticing. A damaged local.db is moved aside and created again, because
 // DNS must not stay down for the sake of statistics. The logger is told about it.
 func Open(ctx context.Context, dir string, logger *slog.Logger) (*Databases, error) {
-	configMigrations, err := loadMigrations(embeddedMigrations, "migrations/config")
+	clusterMigrations, err := loadMigrations(embeddedMigrations, "migrations/cluster")
 	if err != nil {
 		return nil, err
 	}
@@ -44,11 +44,11 @@ func Open(ctx context.Context, dir string, logger *slog.Logger) (*Databases, err
 		return nil, err
 	}
 
-	// config.db comes first. If it is damaged, local.db is left untouched, with the last configuration
+	// cluster.db comes first. If it is damaged, local.db is left untouched, with the last configuration
 	// that is known to work.
-	config, err := openDatabase(ctx, filepath.Join(dir, configFileName), syncEveryCommit, configMigrations)
+	cluster, err := openDatabase(ctx, filepath.Join(dir, clusterFileName), syncEveryCommit, clusterMigrations)
 	if err != nil {
-		return nil, fmt.Errorf("open %s: %w", configFileName, err)
+		return nil, fmt.Errorf("open %s: %w", clusterFileName, err)
 	}
 	local, err := openDisposableDatabase(
 		ctx,
@@ -58,14 +58,14 @@ func Open(ctx context.Context, dir string, logger *slog.Logger) (*Databases, err
 		logger,
 	)
 	if err != nil {
-		return nil, errors.Join(fmt.Errorf("open %s: %w", localFileName, err), config.Close())
+		return nil, errors.Join(fmt.Errorf("open %s: %w", localFileName, err), cluster.Close())
 	}
-	return &Databases{Config: config, Local: local}, nil
+	return &Databases{Cluster: cluster, Local: local}, nil
 }
 
 // Close closes both databases. Finish all transactions first.
 func (d *Databases) Close() error {
-	return errors.Join(d.Config.Close(), d.Local.Close())
+	return errors.Join(d.Cluster.Close(), d.Local.Close())
 }
 
 // openDisposableDatabase is openDatabase for a database that may be lost. If it is damaged, it is moved

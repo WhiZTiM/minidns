@@ -13,7 +13,7 @@ type IdempotencyStore interface {
 }
 
 // forgetfulIdempotencyStore is a STUB: it knows no key, so A RETRY IS APPLIED TWICE. A lookup in the changesets of
-// config.db will replace it. This is the one stub that lets requests through.
+// cluster.db will replace it. This is the one stub that lets requests through.
 type forgetfulIdempotencyStore struct{}
 
 func (forgetfulIdempotencyStore) FindChangeset(context.Context, string, string) (string, bool, error) {

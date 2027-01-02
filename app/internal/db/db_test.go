@@ -68,7 +68,7 @@ func TestOpenCreatesDatabases(t *testing.T) {
 	}
 	databases := openTestDatabases(t, dir)
 
-	for name, database := range map[string]*Database{"config": databases.Config, "local": databases.Local} {
+	for name, database := range map[string]*Database{"cluster": databases.Cluster, "local": databases.Local} {
 		migrations, err := loadMigrations(embeddedMigrations, "migrations/"+name)
 		if err != nil {
 			t.Fatal(err)
@@ -112,7 +112,7 @@ func TestReopenKeepsData(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := map[string][]byte{}
-	for _, name := range []string{configFileName, localFileName} {
+	for _, name := range []string{clusterFileName, localFileName} {
 		if before[name], err = os.ReadFile(filepath.Join(dir, name)); err != nil {
 			t.Fatal(err)
 		}
@@ -144,7 +144,7 @@ func TestOpenNeedsDirectory(t *testing.T) {
 }
 
 func TestOpenRefusesNewerDatabase(t *testing.T) {
-	for _, name := range []string{configFileName, localFileName} {
+	for _, name := range []string{clusterFileName, localFileName} {
 		t.Run(name, func(t *testing.T) {
 			dir := t.TempDir()
 			openTestDatabases(t, dir).Close()
@@ -205,7 +205,7 @@ func TestDamagedConfigIsRefused(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			dir := t.TempDir()
 			openTestDatabases(t, dir).Close()
-			damage(t, filepath.Join(dir, configFileName))
+			damage(t, filepath.Join(dir, clusterFileName))
 			before := readDir(t, dir)
 
 			_, err := Open(t.Context(), dir, slog.New(slog.DiscardHandler))
@@ -279,8 +279,9 @@ func TestDamagedLocalIsReplaced(t *testing.T) {
 func TestMissingLocalIsCreated(t *testing.T) {
 	dir := t.TempDir()
 	databases := openTestDatabases(t, dir)
-	err := databases.Config.InWriteTx(t.Context(), func(tx *sql.Tx) error {
-		_, err := tx.ExecContext(t.Context(), "INSERT INTO cluster_node_state (id, node) VALUES (1, 'pi-1')")
+	err := databases.Cluster.InWriteTx(t.Context(), func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(t.Context(),
+			"INSERT INTO item (type, id, schema, value, rev) VALUES ('zone', 'home.example.com', 1, x'7b7d', 1)")
 		return err
 	})
 	if err != nil {
@@ -295,7 +296,7 @@ func TestMissingLocalIsCreated(t *testing.T) {
 	if got := queryInt(t, databases.Local.ReadPool(), "SELECT count(*) FROM cluster_peer"); got != 0 {
 		t.Errorf("new local.db has %d peers", got)
 	}
-	if got := queryInt(t, databases.Config.ReadPool(), "SELECT count(*) FROM cluster_node_state"); got != 1 {
-		t.Errorf("config.db has %d rows of node state, want 1", got)
+	if got := queryInt(t, databases.Cluster.ReadPool(), "SELECT count(*) FROM item"); got != 1 {
+		t.Errorf("cluster.db has %d items, want 1", got)
 	}
 }

@@ -19,7 +19,7 @@ func TestMigrationsMatchDocumentedSchema(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"config", "local"} {
+	for _, name := range []string{"cluster", "local"} {
 		t.Run(name, func(t *testing.T) {
 			migrations, err := loadMigrations(embeddedMigrations, "migrations/"+name)
 			if err != nil {

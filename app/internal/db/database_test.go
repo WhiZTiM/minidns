@@ -21,10 +21,10 @@ func TestPragmasOfEveryConnection(t *testing.T) {
 		connections int
 		synchronous int // 0: read connections do not write, so it does not matter
 	}{
-		"config writes": {databases.Config.writes, 1, fullSync},
-		"config reads":  {databases.Config.reads, maxReadConnections, 0},
-		"local writes":  {databases.Local.writes, 1, normalSync},
-		"local reads":   {databases.Local.reads, maxReadConnections, 0},
+		"cluster writes": {databases.Cluster.writes, 1, fullSync},
+		"cluster reads":  {databases.Cluster.reads, maxReadConnections, 0},
+		"local writes":   {databases.Local.writes, 1, normalSync},
+		"local reads":    {databases.Local.reads, maxReadConnections, 0},
 	} {
 		t.Run(name, func(t *testing.T) {
 			// Holding each connection makes the pool open the next one.
@@ -62,10 +62,11 @@ func TestPragmasOfEveryConnection(t *testing.T) {
 }
 
 func TestForeignKeyViolationFails(t *testing.T) {
-	config := openTestDatabases(t, t.TempDir()).Config
-	err := config.InWriteTx(t.Context(), func(tx *sql.Tx) error {
-		_, err := tx.ExecContext(t.Context(), `INSERT INTO changeset_change
-			(seq, item_type, item_id, after_schema, after) VALUES (42, 'record', '1/nas.home.example.com', 1, x'7b7d')`)
+	// ts_sample refers to ts_metric, and no metric 42 exists.
+	local := openTestDatabases(t, t.TempDir()).Local
+	err := local.InWriteTx(t.Context(), func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(t.Context(),
+			"INSERT INTO ts_sample (metric, res_min, bucket_min, samples) VALUES (42, 1, 0, x'0100')")
 		return err
 	})
 	sqliteErr, ok := errors.AsType[*sqlite.Error](err)
