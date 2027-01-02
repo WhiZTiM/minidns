@@ -98,7 +98,7 @@ of the table `journal`.
 | `seq` | The position in the history. A 64-bit counter that goes up by one with every entry |
 | `id` | A random ID. It stays the same if the change is later made again on another history |
 | `chain` | The hash chain up to and including this entry |
-| `head` | A small JSON object: the `id`, the term and the primary that wrote it, its kind, the author with address and time, a summary, and the idempotency key of the request |
+| `head` | A small JSON object: the `id`, the primary that wrote it, its kind, the author with address and time, a summary, and the idempotency key of the request |
 | `changes` | JSON, one change to a line. For each item: its type and ID, its value **before** and its value **after** |
 
 The kinds are `user`, `system`, `reset`, `revert`, `replay` and `aside`. The time is for display
@@ -159,7 +159,7 @@ that entry with that chain, it sends what follows, and keeps the stream open for
 
 ```json
 { "t": "begin", "seq": 104, "size": 412,
-  "head": { "id": "k3f9", "term": 7, "primary": "<node id>", "kind": "user", "author": "ada",
+  "head": { "id": "k3f9", "primary": "<node id>", "kind": "user", "author": "ada",
             "at": 1798848000000, "summary": "Change nas.home.example.com" } }
 ```
 
@@ -230,13 +230,27 @@ Each node prunes its own journal by count, never by the clock. Two things are re
 ages:
 
 - **The changes** (`before` and `after`), which are the bulk. Suggested: keep those of the last 1,000
-  changesets. The column is emptied in older rows.
+  changesets, or of as many of the newest as fit in 16 MiB, whichever is fewer. The column is
+  emptied in older rows. The byte budget is the setting `cluster.journal.changes_bytes`. It can be
+  raised, and is always kept below the limit on a copy of the database, so that a few large imports
+  cannot make the database too large to send to another node.
 - **The rows themselves**, much later. What is left of one is small, and it is what lets a node that
   was away for a long time still find the last entry it shares with the primary. Suggested: the last
   50,000.
 
 A standby that asks for entries whose changes the sender no longer keeps gets a copy of the database
 instead.
+
+Pruning is expected and is logged as information. What it costs is logged as an error, because a
+clear line in the log is worth more in a bug report than a change that quietly went missing:
+
+- **A changeset that waits to be offered and has lost its values.** It is still listed, as set aside
+  with `too_old`: see "Making a change again". The log names its `id`, author and time, and the
+  alert `changes_set_aside` is raised.
+- **A copy of the database that is refused for its size.** The log gives both sizes, and the alert
+  `cannot_follow` is raised.
+- **A write that would take the database past what a copy may hold.** It is refused like any write
+  over a limit, and logged.
 
 ### A copy of the database
 
@@ -288,11 +302,14 @@ Two nodes have **forked** when neither history is the start of the other. It hap
 
 - a split in which both sides had a primary that accepted a change
 - a primary that failed holding entries it had not sent, while another node took over
-- the root password reset from a node's shell while it had no primary ([0013](0013-administration.md))
+- the root password reset from a node's shell while it could reach no primary, or for that node
+  only ([0013](0013-administration.md))
 
 One rule covers all three. **The primary's history stands. Every other node hands the primary what
 the primary lacks, and takes the primary's history.** Which node is the primary is decided in
-[0005](0005-clustering-design.md): when two primaries meet, the higher-ranked one stays.
+[0005](0005-clustering-design.md): when two primaries meet after a fork, the higher-ranked one
+stays. If one primary's history is only the start of the other's, nothing has forked, and the one
+with the longer history stays.
 
 ```mermaid
 flowchart TB
@@ -313,7 +330,14 @@ flowchart TB
    changesets after the fork.
 3. **Take the primary's history,** by loading a copy of its database in one transaction.
 4. **Offer what the primary lacks.** The node reads its changesets after the fork from the saved
-   file, in order, and sends them to the primary. It leaves out `system` changesets.
+   file, in order, and sends them to the primary. It leaves out `system` changesets. An offer is a
+   routed request like a write made through the API, so it reaches a primary to which the node has
+   no direct link, and the primary's answer for each `id` comes back the same way.
+
+A node compares histories with, and loads a copy from, the primary or a neighbour whose last entry
+is one that the primary has stated in a heartbeat. A neighbour that has not yet taken the primary's
+history is no source: the node waits and tries again. Otherwise a node could give up its history for
+one that is itself about to be given up.
 
 There is no table of changes waiting to be offered. A changeset is still waiting if it is in a saved
 file, after the fork, and its `id` is not in the journal that the node now follows. The primary
@@ -325,8 +349,16 @@ Every node on the side that gave way does this, not only its former primary. The
 changesets, and the primary handles each `id` once. The changes therefore survive even if the former
 primary fails straight after the split heals.
 
-If the primary's history is simply shorter than a node's, nothing has forked. The primary fetches
-the extra entries and appends them unchanged. A new primary does this with every reachable node
+**A node that becomes primary handles its own saved files.** If the primary fails or is cut off
+again before it has handled the offers, a node that gave way can end up as primary with its earlier
+changes in a saved file and nobody to offer them to. It therefore puts the waiting changesets of its
+own saved files through "Making a change again" below, before it accepts writes, as part of
+`taking over`. Most of them are made again without anyone noticing.
+
+If the primary's history is simply shorter than that of a node that is not a primary, nothing has
+forked. The primary fetches the extra entries and appends them unchanged. They were written by a
+primary of this same history, so a change of members or weights among them is appended like any
+other. A new primary does this with every reachable node
 before it accepts writes, which is the `taking over` state in [0005](0005-clustering-design.md).
 
 ### Making a change again
@@ -336,13 +368,20 @@ The primary handles an offered changeset through the ordinary write path, with o
 | The offered changeset | What the primary does | Journal entry |
 | --- | --- | --- |
 | Has an `id` that is already in its journal | Nothing | None |
+| Carries an idempotency key that is already in its journal | Nothing. The client retried the request here after the first primary failed, and it was made then | `replay`, with no changes |
 | Every item it touched is still as its `before` says, and the result is valid | Makes the change | `replay`, with the first author and time |
 | Every item it touched already has the value it wanted | Nothing to change | `replay`, with no changes |
 | An item was changed here since | Sets it aside: `changed_since` | `aside` |
 | The result would not pass validation, for example it refers to an item that is gone | Sets it aside: `invalid` | `aside` |
-| It builds on an earlier offered change that was set aside | Sets it aside: `depends` | `aside` |
+| It touches or refers to an item that an earlier change from the same saved file touched, and that change was set aside | Sets it aside: `depends` | `aside` |
 | It changes cluster members or weights | Sets it aside: `membership` | `aside` |
-| No shared entry could be found | Sets it aside: `too_old` | `aside` |
+| No shared entry could be found, or its `before` and `after` were pruned before it could be offered | Sets it aside: `too_old`, with its author, time and summary, and without values if they are gone | `aside` |
+
+`depends` is needed where two changes touch different items. Someone narrows the group `vpn` and
+then adds a record that answers `vpn` differently. If the first is set aside, the second would still
+apply cleanly, because the record is new and `vpn` exists, but to other clients than its author
+meant. "Refers to" means a reference that validation checks: a client group named by a rule, the
+zone of a record, the upstream group of a routing rule.
 
 Every offered changeset ends as exactly one entry in the primary's journal, with the `id` it always
 had. The journal's `id` is unique, so a changeset cannot be handled twice, however many nodes offer
@@ -426,7 +465,11 @@ files ([ADR 0002](../adr/0002-nodes-sync-blocklists-and-compile-their-own.md)):
 1. The primary downloads each list, normalises it and stores it compressed.
    See [0011](0011-blocklist-design.md).
 2. It writes a manifest item for the subscription: the content hash, size, entry count and when it
-   was fetched. The manifests of one refresh are one `system` changeset.
+   was fetched. The manifests of one refresh are one `system` changeset. A primary that can reach no
+   other member, in a cluster that has other members, does not write it. It uses the refreshed list
+   itself, notes it in `list_state`, and writes the manifest once it reaches a member and is still
+   primary. An automatic entry written alone would fork the history of a node that had otherwise
+   only fallen behind.
 3. A standby that sees a manifest with a hash it does not have fetches the file from a neighbour, in
    chunks, and checks the hash.
 4. Each node compiles its own lookup structure from the files, with its own hash key.
@@ -488,7 +531,8 @@ upgraded, so a limit is raised in the standbys first.
 | Items changed by one changeset | 1,000. Ten thousand records in one would be about 2.5 MB, too near the limit above |
 | Answers of one record | 32 |
 | Time between `begin` and `commit` | A timeout, after which the transaction is abandoned |
-| A copy of the database | 64 MiB, announced before the transfer and enforced during it |
+| The `changes` kept in the journal | Those of the last 1,000 changesets, or 16 MiB, whichever is less |
+| A copy of the database | 64 MiB, announced before the transfer and enforced during it. The items and the kept journal together stay below it |
 | Changesets offered by one node | Refused while 1,000 from that node are set aside and undecided. They stay in its saved file |
 | Messages to find a fork | Bounded by the logarithm of the entries kept |
 
@@ -546,7 +590,8 @@ leaves a partial write.
 1. Should the primary wait up to about a second for one standby to acknowledge a change before it
    answers, when a standby is reachable? A stranded change then needs a crash and a lost link in the
    same second. It delays a write when a standby is slow, and a second mode has to be tested.
-2. How much journal to keep: 1,000 changesets with their changes and 50,000 entries, as suggested?
+2. How much journal to keep: 1,000 changesets or 16 MiB with their changes, and 50,000 entries, as
+   suggested?
    The audit log is limited by the same numbers.
 3. Are the three exceptions right: a removal of access always applies, a shell reset always applies,
    a change of membership never applies by itself?

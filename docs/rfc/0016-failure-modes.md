@@ -113,6 +113,8 @@ flowchart LR
 | Every upstream is down, or the internet link is | DNS degrades as in the first table | `dns.upstream.any` | The cluster keeps its primary and accepts writes. Eligibility does not depend on upstreams |
 | No node is eligible | No writes | `cluster.eligible` | Shown on every node. Repair or upgrade one node |
 | The network splits | A primary on each side, both accepting writes | Seen when they meet | The lower-ranked primary steps down. The nodes of its side hand their changes to the primary that stays, which makes each one again if nothing is in its way. The rest are set aside in a list, and the operator is told. Nothing halts |
+| A power cut, and the nodes start before the network between them does | A node that sees nobody could claim and write alone | No member heard since the start | It waits for the settle time before it claims, and answers DNS meanwhile. An admin can end the wait. If it did claim and then meets a primary with a longer history, it gives way whatever its rank |
+| A node that gave way after a split becomes primary before its changes were handled | Those changes would wait in a file with nobody to offer them to | A saved file with changesets that are not in the journal | It handles its own saved file before it accepts writes |
 | A one-way link | Disagreement about who is reachable | Heartbeats with reachability | A link counts only if messages flow both ways |
 | A node flaps | Repeated elections | Election counter | Hold time before taking over. Increasing delays |
 | A node returns after a long absence | Stale data | Its last journal entry | It follows the journal or takes a copy, as a standby, before it can become primary |
@@ -120,7 +122,8 @@ flowchart LR
 | A node is removed while it holds changes that never synced | Those changes are not applied | Shown at removal | The UI warns and asks for confirmation. The removed node keeps its data for export |
 | A change from the other side of a split no longer fits, for example it uses a client group that was deleted meanwhile | Could leave no usable configuration | Validation when the primary makes the change again | The change is set aside as invalid. The configuration in use has always passed validation |
 | A primary fails before it sent its last change | That change is missing until the node returns | The journals have forked when it returns | The node hands the change to the primary, which makes it again or sets it aside |
-| A handover to a returning node fails | The higher-ranked node does not become primary | Timeouts in the handover | The primary accepts writes again. After three attempts it stays primary and the operator is told |
+| A handover to a returning node fails, or either node restarts during it | The higher-ranked node does not become primary | The freeze timeout, and the node's boot counter | The primary accepts writes again within the freeze timeout at the latest. A freeze is never stored, so a restart ends it. After three attempts the primary stays primary and the operator is told |
+| Large imports fill the journal | The database could grow past what can be copied to another node | The size of the changes kept | They are pruned by bytes as well as by count. What that costs is logged as an error and raised as an alert |
 | A standby's data is not what the journal says it should be | Wrong configuration on one node | The `before` values and the chain, checked for every entry | It takes a copy of the database |
 | A node holds changes that no primary answers for | Those changes are not in use | `cluster.undelivered` | It offers them again at every reconnection, and the operator is told. Its saved file keeps them |
 | A restarted node's heartbeats look old | It would be ignored | Boot counter | Heartbeats are ordered by boot counter and sequence |
@@ -137,7 +140,7 @@ flowchart LR
 | Failure | Effect | Detected by | Compensation |
 | --- | --- | --- | --- |
 | The API is overloaded or attacked | The UI is slow | Rate counters | Rate limits, body size limits. The query path does not share its resources |
-| A write is retried after a timeout | A duplicate change | Idempotency key, replicated with the changeset | Applied once, even if the primary changed in between |
+| A write is retried after a timeout | A duplicate change | Idempotency key, replicated with the changeset | Applied once, even if the primary changed in between: an offered change whose key is already in the journal is not made again |
 | Two people edit the same thing | One edit overwritten | `If-Match` | The second write is refused and the UI shows the newer value |
 | The UI is opened on a node that cannot reach the primary | Writes fail | `no_primary` or `node_unreachable` | Reads from `self` still work. The banner explains |
 | A password is guessed | Unauthorised access | Failed login counter | Rate limiting, slow hashes, audit log |

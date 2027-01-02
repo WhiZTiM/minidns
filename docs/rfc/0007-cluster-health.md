@@ -201,7 +201,9 @@ when the internet fails just after an upstream was edited, and a person can tell
 - **A changeset that cannot be applied to the snapshot** leaves the snapshot as it was. The primary
   tries this before it commits, so there the write is refused. A standby that cannot apply what the
   primary accepted, which should only happen between versions, keeps answering from the snapshot it
-  has and fails `dns.snapshot.valid`, naming the changeset.
+  has and fails `dns.snapshot.valid`, naming the changeset. From then on it builds each new snapshot
+  from the whole database and not from the one it kept, until one is valid, so that the change it
+  could not apply is not left out for good ([0010](0010-dns-engine.md)).
 - **A failure while answering one query** ends that query and no other. It is counted and logged.
 
 After these two, a configuration can only stop the process by exhausting memory or by a fault in the

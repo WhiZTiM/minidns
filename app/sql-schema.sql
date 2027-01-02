@@ -1,4 +1,4 @@
--- minidns: SQLite schema, seventh draft for review. Nothing in the code uses it yet.
+-- minidns: SQLite schema, eighth draft for review. Nothing in the code uses it yet.
 --
 -- It follows RFC 0006 as revised on 2027-01-02, which is a draft. How nodes follow the journal, copy
 -- the database and heal after a split is described there and not repeated here.
@@ -96,8 +96,9 @@ CREATE TABLE item (
   id     TEXT    NOT NULL,                                 -- the item's natural key
   schema INTEGER NOT NULL CHECK (schema >= 1),             -- format of value, for this type
   value  BLOB    NOT NULL,                                 -- JSON, byte for byte as sent
-  -- The seq of the journal entry that last wrote it. The API gives it out as the ETag, and a write
-  -- that names another rev is refused: someone else changed the item in between.
+  -- The seq of the journal entry that last wrote it. The API gives it out as the ETag, together
+  -- with a short digest of value, because two sides of a split can reach the same seq. A write that
+  -- names another ETag is refused: someone else changed the item in between.
   rev    INTEGER NOT NULL CHECK (rev >= 1),
   PRIMARY KEY (type, id)
 ) STRICT, WITHOUT ROWID;
@@ -223,6 +224,8 @@ CREATE TABLE item (
 --   sys.download.stall_timeout       30s        blocklist.stallTimeout
 --   sys.download.timeout             10m        blocklist.downloadTimeout
 --   cluster.heartbeat.interval       2s         RFC 0005
+--   cluster.settle_time              5m         RFC 0005, how long a node that starts alone waits
+--   cluster.journal.changes_bytes    16MiB      RFC 0006, kept below the limit on a copy
 --   clients.retention                30d        proposed, see client in local.db
 --   stats.top.size                   25         proposed, see stat_bucket. From 10 to 255
 --   querylog.memory.entries          10000      proposed, RFC 0004
@@ -244,7 +247,7 @@ CREATE TABLE item (
 -- again.
 --
 --   head      JSON, small. Who, when, and what kind of change:
---               { "id": "k3f9", "term": 7, "primary": "<node id>", "kind": "user",
+--               { "id": "k3f9", "primary": "<node id>", "kind": "user",
 --                 "author": "ada", "address": "192.0.2.40", "via": "<node id>", "at": 1798848000000,
 --                 "summary": "Change nas.home.example.com", "idempotency": "...", "reverts": "...",
 --                 "batch": "k3f1" }
@@ -303,20 +306,19 @@ PRAGMA user_version = 1;
 --
 -- What this node must remember about itself between restarts.
 --
--- Two numbers that other nodes compare, and that should therefore not go back:
---   * boot_counter goes up at every start, and puts this node's heartbeats in order across restarts.
---   * highest_term is the highest election number that this node has seen or claimed, saved before
---     it claims to be primary.
+-- One number that other nodes compare, and that should therefore not go back:
+--   * boot_counter goes up at every start. It puts this node's heartbeats in order across restarts,
+--     and lets a primary that waits for this node in a handover see that it has restarted.
 --
--- Good to know. local.db may be lost, and may lose its last write in a power failure. Neither number
--- is trusted alone for that reason. In the handshake a member says the highest boot counter that it
--- has seen from this node, and this node carries on above it. A term is also at least the term of
--- the last journal entry, and a term claimed twice does no harm to the data: the chain tells two
--- histories apart, not the term (RFC 0005, RFC 0006).
+-- Good to know. local.db may be lost, and may lose its last write in a power failure. The number is
+-- not trusted alone for that reason. In the handshake a member says the highest boot counter that it
+-- has seen from this node, and this node carries on above it (RFC 0005).
+--
+-- There is no election term. Rank picks the primary and the chain tells two histories apart
+-- (RFC 0005, RFC 0006).
 CREATE TABLE node_state (
   id           INTEGER PRIMARY KEY CHECK (id = 1),
-  boot_counter INTEGER NOT NULL DEFAULT 0 CHECK (boot_counter >= 0),
-  highest_term INTEGER NOT NULL DEFAULT 0 CHECK (highest_term >= 0)
+  boot_counter INTEGER NOT NULL DEFAULT 0 CHECK (boot_counter >= 0)
 ) STRICT;
 
 -- ================================================================================================

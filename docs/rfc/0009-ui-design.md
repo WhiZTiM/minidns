@@ -114,7 +114,7 @@ SYSTEM
 | Upstreams | Servers with state, which group is the default | Strategy, bootstrap addresses, routing rules |
 | Blocklists | Lists with size, age and errors | Refresh interval, line counts by reason |
 | Allowed and blocked | Names, with the clients they apply to | |
-| Cluster | Nodes, primary, sync state, problems | Weights, links, relayed paths, terms, journal positions |
+| Cluster | Nodes, primary, sync state, problems | Weights, links, relayed paths, journal positions |
 | Settings | Common settings, grouped | The whole registry with dotted keys, node overrides |
 
 "Advanced" is a closed section or tab in the place where the feature belongs, not a mode that is
@@ -452,7 +452,7 @@ from the query log, with a field for the name.
 - "If pi-1 fails, pi-2 takes over" replaces an explanation of weights. "Prefer this node as primary"
   in a node's menu sets the weights, and warns that changes are refused for about 10 seconds.
 - "Advanced" shows weights as numbers, which links are up, which nodes are reached only through
-  others, terms and journal positions.
+  others and journal positions.
 - Each node shows two separate things: its health, and whether it could be primary. A node whose
   upstreams are all down is unhealthy and can still be primary. A node that cannot be primary says
   why: still syncing, an older version, a damaged database, or in safe mode.

@@ -68,6 +68,11 @@ flowchart LR
 - The reset works on any node and in any cluster state, including while writes are halted and while
   there is no primary. That is when it is most likely to be needed. It takes effect on that node at
   once, because logging in is served locally.
+- If the node can reach a primary, the reset is sent there as an ordinary write of the kind `reset`,
+  and reaches every node through the journal. If it cannot, or if the command is run with
+  `--this-node-only`, the node writes the entry to its own journal. That forks its history on
+  purpose, and it is brought back as [0006](0006-clustering-data.md) describes. The option is for
+  someone who wants to get into one node that they have cut off from the others.
 - It is the one write that a node which is not primary may make. It changes one user and nothing
   else. The node appends it to its own journal as a changeset of the kind `reset`. If the node
   follows a primary, or finds one later, its history has forked from the primary's by that one

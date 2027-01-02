@@ -139,6 +139,9 @@ Some endpoints deserve a note:
 - **Safe mode.** `GET /safe-mode` says whether the node that received the request only forwards,
   since when and after which failed starts. `POST /safe-mode/leave` starts it normally, and needs
   admin. Both are answered by the node that received them unless `X-Host` names another.
+- **Starting alone.** A node that waits for the other nodes after a start refuses writes with
+  `no_primary`, and `details` says that it is waiting and for how many more seconds.
+  `POST /cluster/settle/skip` ends the wait on the node that received it, and needs admin.
 - **Changes set aside.** `/cluster/set-aside` lists the changes that the primary could not make
   again after a split, as [0006](0006-clustering-data.md) describes: for each, the author, the node,
   the reason, the value in use and the value that was wanted. `apply` makes the change as a new,
@@ -173,7 +176,7 @@ ever served by the primary.
 
 | Header | Purpose |
 | --- | --- |
-| `ETag` | The resource's version: the `seq` of the changeset that last wrote it |
+| `ETag` | The resource's version: the `seq` of the changeset that last wrote it, followed by a short digest of its stored value. The `seq` alone is not enough, because two sides of a split can both reach it with different values |
 | `Retry-After` | Set with retryable errors |
 | `X-Request-Id` | An ID for this request, also written to the logs of every node that handled it |
 

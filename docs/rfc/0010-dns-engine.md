@@ -478,6 +478,12 @@ flowchart LR
     swap --> oldq["Queries in progress finish<br/>on the old one, then it is freed"]
 ```
 
+- **After a failed apply, the next snapshot is built from the database.** A node that kept its
+  snapshot because a changeset could not be applied does not apply the next changeset on top of it:
+  the snapshot would then lack the one that failed, while the journal says that the node is up to
+  date. It marks the snapshot as behind, and on every later changeset builds a whole snapshot from
+  `cluster.db`, as at a start, until one is valid. Only then does it apply changesets in memory
+  again.
 - **Only what changed is copied.** Adding one record copies the record index and shares every other
   index with the snapshot before. With 10,000 records that is estimated at about a millisecond and a
   megabyte of short-lived memory. Neither figure has been measured.

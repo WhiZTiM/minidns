@@ -65,7 +65,7 @@ Checked continuously where possible, and always at the end of a scenario:
 2. **One primary after settling.** Among nodes that can reach each other, there is at most one primary
    once the election timings have passed, and exactly one if any of them is eligible.
 3. **Convergence.** After all faults are healed and settling time has passed, all nodes have the same
-   last journal entry, by `seq` and `chain`, and the same primary and term.
+   last journal entry, by `seq` and `chain`, and the same primary.
 4. **No silent loss.** After convergence, every write that was acknowledged is in use or is listed as
    set aside. The one exception is a node with more changes than the primary accepts from one node,
    which must have raised an alert and kept its saved file.
@@ -79,10 +79,12 @@ Checked continuously where possible, and always at the end of a scenario:
 10. **Bounded resources.** No queue or memory use grows without limit during a long fault.
 11. **One history.** Two nodes with the same `seq` and `chain` hold the same items, byte for byte. A
     standby's journal is always the start of its primary's, unless the standby is loading a copy.
-12. **Always repairable.** Whenever at least one node is running with an intact database, some node
-    is eligible to be primary.
-13. **A handover is safe.** Whatever fails during a handover, writes are accepted again within its
-    timeouts, and two nodes that can reach each other are never both primary once those have passed.
+12. **Always repairable.** Whenever at least one node is running with an intact database that its
+    version can apply, some node is eligible to be primary, once the settle time has passed. A node
+    that is too old for the items in use says so, and is repaired by upgrading it.
+13. **A handover is safe.** Whatever fails during a handover, including a restart of either node,
+    writes are accepted again within the freeze timeout, and two nodes that can reach each other are
+    never both primary once the timeouts have passed.
 14. **Always valid.** The configuration in use on any node passed validation on a primary.
 
 ### The simulator
@@ -200,7 +202,8 @@ short.
 16. Two links between the sides of a split heal in the same second.
 17. A node is restored from an old copy of its disk: one that had been primary and writes again
     before it meets the others, and one that never wrote anything.
-18. A node restarts alone while every other member is down, and must become primary.
+18. A node restarts alone while every other member is down. It waits for the settle time and then
+    becomes primary, or at once when an admin ends the wait. A cluster of one does not wait.
 19. A restarted node's heartbeats are accepted at once by nodes that saw its earlier ones.
 20. A node that missed a deletion returns after the journal was pruned. It takes a copy, and the
     item stays deleted.
@@ -211,16 +214,37 @@ short.
 23. An internet outage follows a change: nothing is reverted and a primary remains.
 24. The highest-weight node returns while writes keep arriving: the handover completes, and no write
     is lost or applied twice.
-25. A handover in which the link fails after the offer was sent, and one in which the primary is
-    killed while frozen.
+25. A handover in which the link fails after the offer was sent, one in which the primary is killed
+    while frozen, one in which the returning node restarts while the primary is frozen, and one in
+    which the acceptance arrives just after the freeze timeout.
 26. A handover that fails three times: the primary stays, and an alert is raised.
 27. A primary is killed after it answered a write and before it sent it. It returns, and the change
     is made again.
-28. The root password is reset from the shell of a standby, with a primary and without one.
+28. The root password is reset from the shell of a standby: with a primary, without one, and for
+    that node only.
 29. The former primary of the side that gave way fails straight after a split heals. Another node of
     its side delivers the changes.
 30. A standby's item is changed behind the journal's back. The next entry that touches it fails its
     check, and the standby takes a copy.
+31. A power cut: every node starts, and each hears the others only minutes later, in any order. No
+    node claims during the settle time, and no history forks. With a list refresh due on each.
+32. A higher-ranked node that was away claims alone after its settle time, and then meets the
+    primary, whose history is longer. It gives way despite its rank, catches up, and gets the role
+    by a handover. No node loads a copy.
+33. A node gives way after a split, and becomes primary before its changes were handled. It handles
+    its own saved file, and every change is in use or set aside.
+34. Large imports fill the journal. Its changes are pruned by bytes, a copy still fits, and a new
+    node can join.
+35. A change waits in a saved file whose values were pruned. It is listed as `too_old`, and an
+    error is logged.
+36. A standby cannot apply one changeset and can apply the next. Its snapshot is built from the
+    database, and it answers as the primary does.
+37. A client retries a create after the primary failed, on the new primary. The first primary
+    returns and offers its entry. The item exists once.
+38. A node with no direct link to the primary gave way after a split. Its offers reach the primary
+    through a neighbour, and it never loads a copy from a neighbour that has not yet given way.
+39. A form opened on one side of a split is saved after it heals, with its old `ETag`, when both
+    sides wrote the item at the same `seq`. The write is refused.
 
 ## Alternatives
 

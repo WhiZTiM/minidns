@@ -41,7 +41,8 @@ Whether a node may be primary is a separate question from whether it is healthy.
 - its configuration database is writable and passes its integrity check
 - it can apply every item type and schema in use
 - it has caught up since it last started or regained a path to other members after having none, and
-  the hold time has passed since then
+  the hold time has passed since then. A node that is primary is not tested again in this way:
+  when it meets another primary, rule 5 decides
 - it has not been removed from the cluster
 - it is not in safe mode, described in [0007](0007-cluster-health.md), unless no other member is
   eligible
@@ -58,9 +59,10 @@ every node. If it cannot be met within the taking-over timeout of rule 7, it cou
 turns up later is handled as a fork in [0006](0006-clustering-data.md). Two primaries that meet are
 handled by rule 5, not by this condition.
 
-With nobody reachable, the condition is met as soon as the startup wait in the election rules has
-passed, and the hold time is skipped. A node that restarts alone, or a cluster of one, can therefore
-become primary.
+With nobody reachable, a cluster of one meets the condition as soon as the startup wait in the
+election rules has passed. A node whose member list names other nodes waits for the settle time of
+rule 4 first. The hold time is skipped in both cases. A node that restarts alone can therefore become
+primary, but not in a hurry.
 
 Eligibility does not depend on whether upstreams answer or whether port 53 is open. An internet
 outage therefore does not leave the cluster without a primary, and an administrator can still add a
@@ -90,11 +92,11 @@ stateDiagram-v2
     standby --> primary: the primary handed over to me
     taking_over --> primary: holds every entry that extends its history, or timed out
     taking_over --> standby: a higher-ranked claimant appeared
-    primary --> standby: met a higher-ranked primary after a split
+    primary --> standby: met a primary that it gives way to
     primary --> handing_over: a higher-ranked standby is ready
     handing_over --> standby: the other node accepted
     handing_over --> primary: the handover failed
-    primary --> electing: store damaged or removed
+    primary --> electing: store damaged
     primary --> halted: halting condition
     standby --> halted: halting condition
     halted --> electing: condition cleared
@@ -112,17 +114,29 @@ There is no negotiation. Every node applies the same rules to what it hears in h
    or passed on by another node, and that heartbeat lists me among the nodes X has heard. Requiring
    both directions means a one-way link does not count.
 3. **Claim.** I claim primary if I am eligible, I follow no primary, no higher-ranked member is both
-   reachable and eligible, and I have been running for at least the failure timeout plus the dial timeout. The last
-   condition stops a node that has just started from claiming before it has heard anyone. A
-   higher-ranked reachable node that lacks only its hold time blocks my claim as if it were
-   eligible. Otherwise every cold start of the whole cluster would elect one node and replace it
+   reachable and eligible, and I have been running for at least the failure timeout plus the dial
+   timeout. The last condition stops a node that has just started from claiming before it has heard
+   anyone. A higher-ranked reachable node that lacks only its hold time blocks my claim as if it
+   were eligible. Otherwise every cold start of the whole cluster would elect one node and replace it
    seconds later.
-4. **Term.** On claiming, I take a term one higher than any I have seen, and store it on disk before
-   announcing it. A primary that sees a higher term and still qualifies under rule 3 takes a new term
-   above it. Without this, a higher-weight primary with a lower term would be ignored.
-5. **Two primaries.** When two primaries meet, which happens after a split, the lower-ranked one
-   steps down at once and follows the other. The other keeps accepting writes. A standby never makes
-   a primary step down by claiming: see rule 9.
+4. **Starting alone.** A node whose member list names other nodes, and that has heard none of them
+   since it started, does not claim until the **settle time** has passed. After a power cut the
+   switches and access points between the nodes can take minutes to come up, and a node that claims
+   in that time only has to give the role back. DNS is answered meanwhile, and only changes wait.
+   A cluster of one does not wait. See "Starting alone" below.
+5. **Two primaries.** When two primaries meet, which happens after a split, exactly one steps down
+   at once and follows the other. The other keeps accepting writes.
+   - Each sees the other's last `seq` and `chain` in its heartbeat, and the one with the higher
+     `seq` looks in its own journal. If it holds that `seq` with that `chain`, the other's history
+     is the start of its own, and nothing has forked. It then stays primary whatever its rank, and
+     tells the other to give way, in a message that is routed like an API request. The other steps
+     down when it receives that. It has nothing that the longer history lacks, and it gets the role
+     back by a handover if it ranks higher.
+   - In every other case, which is a fork or two equal histories, the lower-ranked one steps down.
+     A lower-ranked primary with the higher `seq` therefore looks in its journal before it steps
+     down. An entry older than the journal rows it keeps counts as a fork.
+
+   A standby never makes a primary step down by claiming: see rule 9.
 6. **Follow.** A node follows the highest-ranked reachable claimant. If there is none, it reports
    `no_primary`.
 7. **Fetch before writing.** A node that claims after an election refuses writes until it has
@@ -132,27 +146,50 @@ There is no negotiation. Every node applies the same rules to what it hears in h
    is the `taking over` state. A timeout bounds it, after which the primary proceeds. Entries that
    turn up later have forked from its history, and are made again or set aside as
    [0006](0006-clustering-data.md) describes.
-8. **Return.** A node that starts, or regains a path to other members after having none, declares
-   itself not eligible until it has caught up with the nodes it can reach and the hold time has
-   passed. Catching up first avoids serving old configuration, and the hold time prevents flapping.
+8. **Return.** A node that is not primary, and that starts or regains a path to other members
+   after having none, declares itself not eligible until it has caught up with the nodes it can
+   reach and the hold time has passed. Catching up first avoids serving old configuration, and the
+   hold time prevents flapping. A primary that regains a path stays eligible and stays primary,
+   unless rule 5 makes it give way.
 9. **Handover.** A standby that outranks the primary it follows does not claim. Once it is eligible,
    it asks the primary to hand the role over. See "Handover" below.
 
 While a node is in `electing`, it refuses writes with the retryable error `no_primary`. It does not
 queue them.
 
+#### Starting alone
+
+A node that was a member of a cluster with other nodes, and hears none of them after a start, cannot
+tell a dead cluster from a slow network. Claiming quickly is the wrong guess far more often: the
+node then writes on its own, the others appear a minute later, and histories have to be compared
+and sometimes merged for nothing.
+
+- **It waits for the settle time,** suggested at 5 minutes and set by `cluster.settle_time`. It
+  stays in `electing`. The error `no_primary` says that the node is waiting for the others, and for
+  how much longer.
+- **Nothing that writes to the journal runs meanwhile.** A list refresh that is due, and every other
+  scheduled job that would make a changeset, waits as well.
+- **The wait ends early when another member is heard.** The ordinary rules apply from then on.
+- **An admin can end the wait on that node,** with "Don't wait" in the UI, for the case that the
+  other nodes really are gone and a change is needed now. It is recorded in the log.
+- **It applies after every start,** and not when a running node loses its links: that node was
+  primary or was following one, and rule 3 already covers it.
+
+A primary that is alone in a cluster of several still writes as little as it can: see "Blocklist
+content" in [0006](0006-clustering-data.md).
+
 ```mermaid
 sequenceDiagram
     participant A as A, weight 200
     participant B as B, weight 100
     participant C as C, weight 50
-    Note over A,C: A is primary, term 7
+    Note over A,C: A is primary
     A->>B: heartbeat
     A->>C: heartbeat
     Note over A: A fails
     Note over B,C: no heartbeat from A for 8 s. B and C still hear each other
     Note over B,C: electing, writes refused with no_primary
-    B->>C: heartbeat, claims primary, term 8
+    B->>C: heartbeat, claims primary
     B->>C: fetch what C holds and B lacks
     Note over B: primary
     Note over C: standby of B
@@ -161,65 +198,86 @@ sequenceDiagram
     Note over A: hold time, 30 s, then eligible
     A->>B: ask for a handover
     Note over B: hands over, see Handover
-    Note over A: primary, term 9
+    Note over A: primary
     Note over B: standby of A
 ```
 
 ### Handover
 
-A higher-ranked node that returns takes the role back in an orderly way. The primary stays primary,
-and keeps accepting writes, until the other node holds its whole history. Only the last step stops
-writes, and only for a moment.
+A higher-ranked node that returns takes the role back in an orderly way. The primary stays primary
+until the other node holds its whole history. Writes stop only for the last step, and never for
+longer than the freeze timeout.
 
 ```mermaid
 sequenceDiagram
     participant H as pi-1, weight 200, returning
-    participant P as pi-2, weight 100, primary, term 8
+    participant P as pi-2, weight 100, primary
     participant S as pi-3, standby
     H->>P: follow the journal. Offer my extra changes if my history forked
     P->>P: make those changes again, or set them aside
     Note over H: caught up, hold time passed, eligible
     H->>P: handover request
+    Note over P: handing over: stop accepting writes, start the freeze timeout
     P->>S: heartbeat: handing over to pi-1
-    Note over P: still accepting writes
-    Note over P: pi-1 is only a few entries behind: stop accepting writes
-    P->>H: the last entries
+    P->>H: the entries pi-1 still lacks, if any
     H-->>P: ack, same seq and chain
-    P->>H: handover offer, term 9
-    H->>H: store term 9
+    P->>H: handover offer
     H-->>P: accept
-    Note over H: primary, term 9
+    Note over H: primary
     Note over P: standby of pi-1
-    H->>S: heartbeat: primary, term 9
+    H->>S: heartbeat: primary
 ```
 
 1. **Follow first.** The returning node follows the primary like any standby. If its history forked,
    it takes the primary's history and offers the primary its extra changes, as in
    [0006](0006-clustering-data.md). All of that happens at the acting primary, so the two nodes hold
    the same history before the role moves, and no other standby has to change anything.
-2. **Ask.** Once it is eligible, the node sends a handover request. The primary says in its heartbeat
-   that a handover is under way, so that every node's UI can show it.
-3. **Freeze.** When the node has acknowledged all but the last few entries, the primary enters
-   `handing over`. It refuses writes with the retryable error `handover`, sends what remains, and
-   waits for an acknowledgement of its last `seq` and `chain`.
-4. **Offer and accept.** The primary offers the role with the next term. The node stores that term
-   and accepts. From then on it is primary, and says so in its heartbeat. The former primary becomes
+2. **Ask.** Once it is eligible, the node sends a handover request.
+3. **Freeze.** The primary enters `handing over` and says so in its heartbeat, so that every node's
+   UI can show it. It refuses writes with the retryable error `handover`, sends whatever the node
+   still lacks, and waits for an acknowledgement of its last `seq` and `chain`. The node has
+   followed for the whole hold time by then, so as a rule there is nothing left to send.
+4. **Offer and accept.** The primary offers the role. The offer names the last `seq` and `chain`,
+   and the boot counter of the node as the primary last heard it. The node accepts only if it is
+   still eligible, holds that entry and has that boot counter, so an offer from before a restart is
+   refused. From then on it is primary, and says so in its heartbeat. The former primary becomes
    its standby when it sees the acceptance or that heartbeat.
 5. **The others follow** the new primary by rule 6. Their history does not change.
 
-What can go wrong:
+There is one path only. An earlier draft kept accepting writes until the node was a few entries
+behind, and froze first only on a second attempt. That shortens the pause under a load of writes
+that a home never has, at the price of a second path to build and test.
 
-| Failure | What happens |
+#### A freeze always ends
+
+A primary that has stopped accepting writes must never stay that way. Three rules see to it, and
+they hold for any state that refuses writes while it waits for another node:
+
+- **A freeze is held in memory only.** Nothing about it is written to disk, so a primary that
+  crashes, is killed or is restarted while frozen starts again unfrozen.
+- **Its deadline is set once, when it starts.** It is the freeze timeout, measured on the monotonic
+  clock, so a wrong wall clock cannot stretch it. Nothing extends it: not a heartbeat, and not
+  progress in sending entries.
+- **Every way out is listed.** If none of the events below comes first, the deadline does.
+
+| What happens while the primary is frozen | What the primary does |
 | --- | --- |
-| The node does not catch up or acknowledge within the freeze timeout, before an offer was sent | The primary accepts writes again and counts a failed attempt |
-| The node refuses the offer, for example because it is no longer eligible | The same |
-| The offer was sent and no answer came | The primary stays frozen until it hears the node's answer or heartbeat, or until the failure timeout says that the node is unreachable. In that case this is a split like any other: the primary takes a new term and accepts writes again. If the node did accept, the two meet later as two primaries, under rule 5 |
-| The primary fails during the handover | An ordinary election. The returning node is the highest-ranked eligible node, and claims |
+| The node accepts | Becomes its standby. The handover is done |
+| The node refuses, for example because it is no longer eligible | Accepts writes again. A failed attempt |
+| A heartbeat of the node carries a higher boot counter: it has restarted | Accepts writes again at once. A failed attempt |
+| The node becomes unreachable | Accepts writes again at once. A failed attempt |
+| The freeze timeout passes | Accepts writes again. A failed attempt |
+| The primary is stopped in an orderly way | Cancels the handover first, and tells the node |
+| The primary crashes or is restarted | Starts unfrozen. An ordinary election follows, and the returning node is the highest-ranked eligible node |
 
-After a failed attempt the node asks again, with increasing delays. From the second attempt on, the
-primary freezes first and sends everything that remains while frozen, so that a busy cluster cannot
-keep the node a few entries behind for ever. After three failed attempts the handover is given up.
-The primary stays primary, the operator alert `handover_failed` in
+An acceptance can cross the deadline: the node accepts, and the primary has just given up and
+accepts writes again. They then meet as two primaries under rule 5. If the former primary has
+written nothing since, the histories are equal and it steps down, which completes the handover. If
+it has, its history is the longer one, the node gives way, and the handover is tried again. In
+neither case has anything forked.
+
+After a failed attempt the node asks again, with increasing delays. After three failed attempts the
+handover is given up. The primary stays primary, the operator alert `handover_failed` in
 [0006](0006-clustering-data.md) is raised, and nothing more is tried until one of the two nodes
 restarts or their link is established again.
 
@@ -382,7 +440,6 @@ sequenceDiagram
   "cluster": "cl-5d0e",
   "members": [ "node-a", "node-b" ],
   "primary": "node-a",
-  "term": 7,
   "eligible": true,
   "head": { "seq": 104, "chain": "<sha-256>" },
   "your_boot": 213,
@@ -475,9 +532,10 @@ After joining, a node accepts connections only from listed members.
   too, because the node still knows it.
 - If the node is unreachable, or not known to have the same data as the primary, the UI warns that
   any changes made on it and not yet synced will not be replayed, and asks for confirmation.
-- When a removed node next connects, it is refused with `not_member`. If its own history is the
-  start of the rejecting node's, it knows it was removed: it halts, keeps its data readable and
-  offers an export, so that nothing is lost without a person seeing it.
+- When a removed node next connects, it is refused with `not_member`. The rejection says whether
+  the rejecting node holds the `seq` and `chain` that the node stated as its last entry. If it does,
+  the node's history is the start of the other's, and the node knows it was removed: it halts, keeps
+  its data readable and offers an export, so that nothing is lost without a person seeing it.
 - If the two histories have forked, for example because each side of a split removed the other,
   neither side halts. They are now two clusters. To bring them together, the nodes of one side join
   the other as new nodes, after exporting whatever was changed on their side meanwhile.
@@ -539,7 +597,9 @@ drop a connection.
 Each node sends a heartbeat to every neighbour at a fixed interval. A heartbeat carries:
 
 - the node's ID, boot counter and a sequence number
-- its state, its weight, the primary it follows, its term and whether it is eligible
+- its state, its weight, the primary it follows and whether it is eligible
+- whether its previous run ended with an orderly stop, so that the other nodes can show "restarted
+  after a crash" or "restarted" beside it
 - its health level and failing assertions
 - the nodes it has heard recently
 - the `seq` and `chain` of its last journal entry
@@ -577,13 +637,13 @@ done without discarding a change.
 | A link fails | Both ends retry with increasing delays. Heartbeats and requests go through other nodes meanwhile. |
 | The primary fails | The standbys still hear each other. The highest-ranked eligible one takes over. |
 | A node returns | It follows the journal as a standby, or takes a copy of the database. If it has the highest rank, the primary hands over to it after the hold time. |
-| Two primaries meet | The lower-ranked one steps down at once and follows the other. The nodes of its side hand their extra changes to the primary that stays. |
+| Two primaries meet | One steps down at once and follows the other: the one whose history is the start of the other's, and otherwise the lower-ranked one. After a fork, the nodes of its side hand their extra changes to the primary that stays. |
+| A node starts and hears nobody | It waits for the settle time before it claims, and answers DNS meanwhile. |
 | Data differs | Heartbeats carry the `seq` and `chain` of the last journal entry. A node that is behind asks for the rest, so a missed entry is repaired on the next heartbeat. |
 | A standby's database is damaged | It takes a copy of the database from a neighbour. |
 | A change was made on one side of a split | The primary that stays makes it again if nothing is in its way. Otherwise the change is set aside and the operator is told. |
 
-The cluster has converged when every reachable member reports the same primary, term, `seq` and
-`chain`.
+The cluster has converged when every reachable member reports the same primary, `seq` and `chain`.
 Each node shows this in its health.
 
 ### Halting conditions
@@ -594,6 +654,7 @@ cluster, **stops accepting writes** and says why. DNS continues from the last va
 | Condition | Scope | Cleared by |
 | --- | --- | --- |
 | No primary is known | Node, in `electing` | The election finishing |
+| The node started alone and is waiting for the others | Node, in `electing` | Hearing a member, the settle time passing, or an admin ending the wait |
 | A new primary has not yet fetched the entries that extend its history | Node, in `taking over` | The fetch finishing, or its timeout |
 | The primary is handing over | Node, in `handing over` | The handover finishing or failing |
 | No node is eligible | Cluster | Repairing or upgrading a node |
@@ -611,10 +672,10 @@ Resetting the root password from the node's shell is never blocked by a halting 
 ### Timing
 
 Suggested starting values: heartbeats every 2 seconds, failure after 8 seconds without one, a dial
-timeout of 5 seconds and a hold time of 30 seconds before a returning node takes over. With these,
-writes are refused for about 10 seconds when a primary fails: the failure timeout and the fetch of
-rule 7. A handover refuses writes for a second or two, and for no longer than its freeze timeout,
-suggested at 5 seconds.
+timeout of 5 seconds, a hold time of 30 seconds before a returning node takes over, and a settle
+time of 5 minutes for a node that starts alone. With these, writes are refused for about 10 seconds
+when a primary fails: the failure timeout and the fetch of rule 7. A handover refuses writes for
+well under a second as a rule, and never for longer than its freeze timeout, suggested at 5 seconds.
 
 ### Client failover
 
@@ -637,6 +698,13 @@ keepalived.
   The earlier draft. Writes were refused while the new primary collected what it lacked, and the
   role moved before anyone knew whether the node could hold it. A handover moves the role only
   between two nodes that hold the same history.
+- **An election term,** a counter raised at every claim and stored before announcing it, as in Raft.
+  An earlier draft had one. Nothing compared terms: rank picks the primary, the chain tells two
+  histories apart, and the boot counter orders heartbeats. It cost a stored number and a write to
+  disk before every claim.
+- **A node that starts alone claims after a few seconds.** The earlier draft. After a power cut a
+  node whose switch was still starting became primary, wrote a list manifest, and then took the role
+  from the real primary by rank, with a week-old history that every node had to load.
 - **Rank taken from the member list.** Two sides of a split can hold different lists, and would then
   rank each other differently. A weight stated in a heartbeat is the same number for everyone.
 - **Merging two established clusters.** It needs the state merge that
