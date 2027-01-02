@@ -115,7 +115,7 @@
   {#if upstreams?.watching && secondsLeft > 0}
     <Verdict kind="ok" title="Saved. Watching DNS for 60 seconds.">
       {upstreams.watching.change} If DNS stops working on a node in the next {secondsLeft} seconds, minidns undoes this
-      by itself. <a href="/cluster/health">Watch the checks</a>
+      by itself. <a href="/health/checks">Watch the checks</a>
     </Verdict>
   {:else if summary}
     <Verdict kind={summary.kind} title={summary.title}>
@@ -124,7 +124,7 @@
         {describeStrategy(onlyGroup)}
         {#if canChange}<a href="/upstreams/groups/{onlyGroup.id}">Change how they are asked</a>{/if}
       {:else}
-        {describeNodes(groups!)} <a href="/cluster/health">Open health</a>
+        {describeNodes(groups!)} <a href="/health/checks">Open health</a>
       {/if}
     </Verdict>
   {/if}

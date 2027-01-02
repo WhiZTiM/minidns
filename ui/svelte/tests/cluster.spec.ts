@@ -193,20 +193,24 @@ test('a single node can be joined by another cluster for a while', async ({ page
 })
 
 test('health shows what needs attention, for one node or for all', async ({ page }) => {
-  await page.goto('/cluster/health')
+  await page.goto('/health/checks')
   await expect(page.getByRole('row', { name: /pi-2 cannot reach Resolver B/ })).toBeVisible()
+  await expect(page.getByRole('row', { name: /Devices get answers/ })).toBeVisible()
+  await page.getByText('All checks').click()
   await page.getByRole('button', { name: 'Show all 17' }).click()
   await expect(page.getByRole('row', { name: /sys.clock/ })).toBeVisible()
   await page.getByLabel('Node', { exact: true }).click()
   await page.getByRole('option', { name: 'pi-1' }).click()
   await expect(page).toHaveURL(/node=pi-1/)
-  await expect(page.getByRole('row', { name: /pi-2 cannot reach Resolver B/ })).toHaveCount(0)
-  await page.getByRole('link', { name: 'Open nas-1' }).click()
+  const checks = page.getByRole('table', { name: 'Checks', exact: true })
+  await expect(checks.getByRole('row', { name: /nas-1 cannot be reached/ })).toBeVisible()
+  await expect(checks.getByRole('row', { name: /pi-2 cannot reach Resolver B/ })).toHaveCount(0)
+  await page.getByRole('link', { name: 'Open nas-1' }).first().click()
   await expect(page.getByRole('dialog', { name: 'nas-1' })).toContainText('No answer for 4 minutes')
 })
 
 test.describe('in safe mode', () => {
-  test.use({ start: '/cluster/health?state=safe-mode' })
+  test.use({ start: '/health/checks?state=safe-mode' })
 
   test('root applies a change again and leaves', async ({ page }) => {
     await page.getByRole('button', { name: 'Apply again: Memory' }).click()
@@ -296,7 +300,7 @@ test.describe('banners', () => {
 test.describe('on a phone', () => {
   test.use({ viewport: phone })
 
-  for (const path of ['/cluster', '/cluster/nodes/pi-2?state=quarantined', '/cluster/health?state=safe-mode', '/cluster/conflicts?state=conflicts']) {
+  for (const path of ['/cluster', '/cluster/nodes/pi-2?state=quarantined', '/health/checks?state=safe-mode', '/cluster/conflicts?state=conflicts']) {
     test(`nothing is wider than the screen on ${path}`, async ({ page }) => {
       await page.goto(path)
       await expect(page.getByRole('table')).not.toHaveCount(0)
@@ -313,7 +317,7 @@ test.describe('on a phone', () => {
   })
 
   test('the buttons of a reverted change are there', async ({ page }) => {
-    await page.goto('/cluster/health?state=safe-mode')
+    await page.goto('/health/checks?state=safe-mode')
     await expect(page.getByRole('button', { name: 'Apply again: Memory' })).toBeVisible()
   })
 })

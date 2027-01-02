@@ -45,8 +45,3 @@ export function getTicks({ times, period }: Measurements): { index: number; text
     }
   })
 }
-
-// findStep gives the step that a moment belongs to.
-export function findStep({ times }: Measurements, moment: number) {
-  return Math.max(0, times.findIndex((time) => moment <= time))
-}

@@ -173,11 +173,11 @@ async function getExampleProblems(answering: string[]): Promise<Check[]> {
       },
       {
         name: 'dns.self_query',
-        text: 'minidns fails its own test query',
+        text: 'pi-1 does not answer queries',
         nodes: ['pi-1'],
         result: 'bad',
         since: safeMode.at,
-        advice: { text: 'It should pass again when a resolver answers.' },
+        advice: { text: 'Nothing. It works again when a resolver answers.' },
       },
     )
   }
@@ -198,7 +198,7 @@ async function getExampleProblems(answering: string[]): Promise<Check[]> {
       nodes: [setBack.name],
       result: 'warn',
       since: setBack.setBack!.at,
-      advice: { text: 'A change stopped DNS there.', link: linkToNode(setBack.name) },
+      advice: { text: 'See which change stopped DNS there.', link: linkToNode(setBack.name) },
     })
   }
   if (fullDisk) {
@@ -208,7 +208,7 @@ async function getExampleProblems(answering: string[]): Promise<Check[]> {
       nodes: [fullDisk.node],
       result: 'bad',
       since: openedAt - 8 * minute,
-      advice: { text: `Make ${fullDisk.neededMB} MB free. DNS goes on, but nothing can be saved.` },
+      advice: { text: `Make ${fullDisk.neededMB} MB free. Until then nothing can be saved.` },
     })
   }
   const silent = nodes.find((node) => node.silentMinutes !== undefined)
@@ -231,7 +231,7 @@ async function getExampleProblems(answering: string[]): Promise<Check[]> {
         nodes: ['pi-2'],
         result: 'warn',
         since: openedAt - 6 * minute,
-        advice: { text: 'pi-2 asks Resolver A meanwhile.', link: openUpstreams },
+        advice: { text: 'Nothing for now. pi-2 asks Resolver A instead.', link: openUpstreams },
       },
       {
         name: 'blocklist.fresh',
@@ -239,7 +239,7 @@ async function getExampleProblems(answering: string[]): Promise<Check[]> {
         nodes: answering,
         result: 'warn',
         since: openedAt - 9 * 24 * 60 * minute,
-        advice: { text: 'It could not be fetched.', link: { text: 'Open blocklists', href: '/blocklists' } },
+        advice: { text: 'Check its address. The old copy still blocks.', link: { text: 'Open blocklists', href: '/blocklists' } },
       },
     )
   }

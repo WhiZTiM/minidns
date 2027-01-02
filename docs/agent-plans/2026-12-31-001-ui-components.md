@@ -50,6 +50,7 @@ which do. `src/dns/` also holds the "Why?" drawer, which is assembled from the o
 | [Form](#form) | Spacing, last row, save state and saving | 13 pages, in the page or in a drawer | `form` |
 | [TextField](#textfield) | One line of text, a password or a search | 14 pages | `input` |
 | [Select](#select) | One of many | 9 pages | Bits UI |
+| [MultiSelect](#multiselect) | Some or all of a few things | Health | Bits UI |
 | [Checkbox](#checkbox) | On or off | `blocklist-add`, `blocklists-list`, `query-log`, `setup-1` | `input` |
 | [RadioGroup](#radiogroup) | One of two to five fixed things | 11 pages | `fieldset` |
 | [Combobox](#combobox) | A field with suggestions, with or without chips | Search, `lookup`, `query-log`, ClientPicker | Bits UI |
@@ -57,7 +58,7 @@ which do. `src/dns/` also holds the "Why?" drawer, which is assembled from the o
 | [Drawer](#drawer) | One item of a list: see, add or edit it | Every page with a list | Bits UI |
 | [Dialog](#dialog) | A question that must be answered | `client-groups-in-use`, `cluster-remove`, `conflicts-confirm`, `users-demote`, `zone-delete` | Bits UI |
 | [Toasts](#toasts) | A message after a change, with "Undo" | `allowed-names-removed`, `blocklists-off` | HTML |
-| [Icon](#icon) | The 13 drawn icons, and 12 from Lucide for the menus | Inside the parts above | SVG |
+| [Icon](#icon) | The 13 drawn icons, and 13 from Lucide for the menus | Inside the parts above | SVG |
 | **`src/dns/`** | | | |
 | [ClientPicker](#clientpicker) | Groups, devices, addresses and ranges | `client-groups-group`, `record-*`, `routing-rules-rule` | Combobox |
 | [QuerySteps](#querysteps) | The five steps of a query | `lookup*`, `query-log-why`, dashboard | `ol` |
@@ -89,7 +90,7 @@ Plain HTML with the base style:
 | Ordered answers and "Try it" | `pages/record/`. The three `record-*` boards are one wide drawer, and "Try it" is a [Disclosure](#disclosure) in it, after the answers. Reordering, its keys and its announcements are written and tested there |
 | "New group" inside the client picker | Part of ClientPicker |
 | Chart, answer bar, device panel, node list | `pages/dashboard/` |
-| Line chart, row chart, trend in a cell, reading of a moment | `pages/cluster/charts/` |
+| Row chart, reading of a moment | `pages/health/charts/` |
 | Values on each node, in the drawer of a setting | `pages/settings/` |
 
 ## Layout
@@ -417,6 +418,13 @@ letters are not corrected in a name.
   `role="combobox"`, so that its name is the label and its value. A click on the label focuses it, and in
   Safari also opens the list.
 - The native element cannot have our list yet: Firefox does not support `appearance: base-select`.
+
+### MultiSelect
+
+- For a choice about a whole page, such as the nodes in the charts. It looks like a compact Select, and its
+  list has a box in front of each option and stays open.
+- All is the first option and the start. The first other option that is chosen replaces it, and without any
+  option all is chosen again, so a page never has nothing to show.
 
 ### Checkbox
 

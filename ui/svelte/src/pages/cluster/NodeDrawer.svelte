@@ -94,6 +94,7 @@
       {/if}
       <div><dt>Version</dt><dd>{node.version}</dd></div>
     </dl>
+    <p class="small"><a href="/health?nodes={encodeURIComponent(node.name)}">Open its charts</a></p>
   </div>
   {#if node.setBack}
     {const { by, at, key, setting, from, to } = $derived(node.setBack)}

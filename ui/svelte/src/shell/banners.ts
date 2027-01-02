@@ -26,7 +26,7 @@ export function getBanners(cluster: Cluster): Banner[] {
         `${formatChanges(safeMode.changeCount)} reverted because DNS stopped working on ${safeMode.node}. ` +
         'Only root can make changes.',
       role: 'root',
-      action: { text: 'Review', href: '/cluster/health' },
+      action: { text: 'Review', href: '/health/checks' },
     },
     conflicts && {
       kind: 'warn',
@@ -57,7 +57,7 @@ export function getBanners(cluster: Cluster): Banner[] {
       text:
         `The disk on ${fullDisk.node} is full. ` +
         `Changes can be saved again when there is ${fullDisk.neededMB} MB free.`,
-      action: { text: 'Open health', href: '/cluster/health' },
+      action: { text: 'Open health', href: '/health/checks' },
     },
     cluster.isOutOfDate && {
       kind: 'warn',

@@ -1,17 +1,7 @@
 import { expect, phone, test } from './fixtures'
 
 test.describe('of the cluster', () => {
-  test.use({ start: '/cluster/charts' })
-
-  test('say which node is behind, and lead to the charts of one node', async ({ page }) => {
-    await expect(page.getByRole('heading', { name: 'nas-1 is 1 change behind.' })).toBeVisible()
-    await expect(page.getByRole('row', { name: /^nas-1/ })).toContainText('No answer')
-    await page.getByRole('link', { name: 'pi-1' }).click()
-    await expect(page).toHaveURL('/cluster/charts?node=pi-1')
-    await expect(page.getByRole('heading', { name: 'pi-1 has plenty of room.' })).toBeVisible()
-    await page.goBack()
-    await expect(page.getByRole('heading', { name: 'Who was primary' })).toBeVisible()
-  })
+  test.use({ start: '/health/cluster' })
 
   test('the arrow keys read the same moment in every chart', async ({ page }) => {
     const made = page.getByRole('slider', { name: 'Made' })
@@ -25,43 +15,95 @@ test.describe('of the cluster', () => {
     await expect(link).toHaveAttribute('aria-valuetext', / ms, Now$/)
   })
 
-  test('pointing at what happened shows that moment', async ({ page }) => {
-    await page.getByRole('row', { name: /pi-1 restarted/ }).hover()
-    await expect(page.getByRole('slider', { name: 'pi-2', exact: true })).toHaveAttribute('aria-valuetext', /^Primary, /)
-    await expect(page.getByRole('slider', { name: 'pi-1', exact: true })).toHaveAttribute('aria-valuetext', /^No answer, /)
-  })
-
   test('can be read as a table, which has the period of the address', async ({ page }) => {
     await page.getByRole('button', { name: 'Show as table' }).click()
     const table = page.getByRole('table', { name: 'Measurements of the cluster' })
     await expect(table.getByRole('row')).toHaveCount(145)
     await page.getByRole('combobox', { name: 'Period' }).click()
     await page.getByRole('option', { name: 'Last hour' }).click()
-    await expect(page).toHaveURL('/cluster/charts?period=1h')
+    await expect(page).toHaveURL('/health/cluster?period=1h')
     await expect(table.getByRole('row')).toHaveCount(61)
   })
 })
 
-test('a node that does not answer has no charts', async ({ page }) => {
-  await page.goto('/cluster/charts?node=nas-1')
-  await expect(page.getByRole('heading', { name: 'nas-1 does not answer.' })).toBeVisible()
-  await expect(page.getByRole('slider')).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Show as table' })).toHaveCount(0)
+test.describe('of the nodes', () => {
+  test('have a row for every node, also for one that does not answer', async ({ page }) => {
+    await page.goto('/health')
+    await expect(page.getByRole('slider', { name: 'Answer time, pi-1' })).toHaveAttribute('aria-valuetext', / ms, Now$/)
+    await expect(page.getByRole('slider', { name: 'CPU, pi-2' })).toHaveAttribute('aria-valuetext', /%, Now$/)
+    await expect(page.getByRole('slider', { name: 'CPU, nas-1' })).toHaveAttribute('aria-valuetext', 'No answer, Now')
+  })
+
+  test('can be of one node, of more, or of all', async ({ page }) => {
+    await page.goto('/health')
+    const nodes = page.getByRole('combobox', { name: 'Nodes' })
+    const cpu = page.getByRole('slider', { name: 'CPU' })
+    await expect(cpu).toHaveCount(3)
+    await nodes.click()
+    await page.getByRole('option', { name: 'pi-1' }).click()
+    await expect(nodes).toHaveText('pi-1')
+    await expect(cpu).toHaveCount(1)
+    await page.getByRole('option', { name: 'pi-2' }).click()
+    await expect(nodes).toHaveText('pi-1, pi-2')
+    await expect(cpu).toHaveCount(2)
+    await page.reload()
+    await expect(cpu).toHaveCount(2)
+    await nodes.click()
+    await page.getByRole('option', { name: 'All nodes' }).click()
+    await expect(cpu).toHaveCount(3)
+    await expect(page).toHaveURL('/health')
+  })
+
+  test('without any chosen node are of all', async ({ page }) => {
+    await page.goto('/health?nodes=pi-2')
+    await page.getByRole('combobox', { name: 'Nodes' }).click()
+    await page.getByRole('option', { name: 'pi-2' }).click()
+    await expect(page.getByRole('combobox', { name: 'Nodes' })).toHaveText('All nodes')
+  })
+
+  test('a node that is not in the cluster is no choice', async ({ page }) => {
+    await page.goto('/health?nodes=gone')
+    await expect(page.getByRole('combobox', { name: 'Nodes' })).toHaveText('All nodes')
+  })
+
+  test('every row is equally high, and high enough to see a jump', async ({ page }) => {
+    await page.goto('/health')
+    const charts = page.getByRole('slider')
+    await expect(charts).toHaveCount(24)
+    const heights = await charts.evaluateAll((elements) => elements.map((chart) => chart.getBoundingClientRect().height))
+    expect(new Set(heights)).toEqual(new Set([68]))
+  })
+
+  test('a machine that does not tell its temperature says so', async ({ page }) => {
+    await page.goto('/health?state=fine')
+    const temperature = page.getByRole('slider', { name: 'Temperature, nas-1' })
+    await expect(temperature).toHaveAttribute('aria-valuetext', 'Not known, Now')
+  })
+
+  test('can be read as a table', async ({ page }) => {
+    await page.goto('/health')
+    await page.getByRole('button', { name: 'Show as table' }).click()
+    const table = page.getByRole('table', { name: 'Measurements of the nodes' })
+    await expect(table.getByRole('columnheader', { name: 'pi-2: CPU' })).toBeAttached()
+    await expect(table.getByRole('row')).toHaveCount(145)
+  })
+
+  test('the tabs keep the period', async ({ page }) => {
+    await page.goto('/health?period=7d')
+    await page.getByRole('link', { name: 'Cluster', exact: true }).last().click()
+    await expect(page).toHaveURL('/health/cluster?period=7d')
+    await expect(page.getByRole('combobox', { name: 'Period' })).toContainText('Last 7 days')
+  })
+
+  test('a single server has no tab about a cluster', async ({ page }) => {
+    await page.goto('/health?state=fresh')
+    await expect(page.getByRole('heading', { name: 'Machine', exact: true })).toBeVisible()
+    await expect(page.getByRole('slider', { name: 'CPU' })).toHaveCount(1)
+    await expect(page.getByRole('link', { name: 'Cluster', exact: true })).toHaveCount(1)
+  })
 })
 
-test('a machine that does not tell its temperature has no chart of it', async ({ page }) => {
-  await page.goto('/cluster/charts?node=nas-1&state=fine')
-  await expect(page.getByRole('slider', { name: 'CPU' })).toBeVisible()
-  await expect(page.getByRole('slider', { name: 'Temperature' })).toHaveCount(0)
-})
-
-test('a single node has its own charts at once', async ({ page }) => {
-  await page.goto('/cluster/charts?state=fresh')
-  await expect(page.getByRole('slider', { name: 'CPU' })).toBeVisible()
-  await expect(page.getByRole('combobox', { name: 'Node' })).toHaveCount(0)
-})
-
-for (const address of ['/cluster/charts', '/cluster/charts?node=pi-1']) {
+for (const address of ['/health', '/health/cluster']) {
   test(`nothing is wider than a phone: ${address}`, async ({ page }) => {
     await page.setViewportSize(phone)
     await page.goto(address)

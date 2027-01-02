@@ -2,7 +2,10 @@
 <script lang="ts" module>
   import type { NodeState, Values } from '../../../api/measurements'
 
-  export type ChartRow = { title: string; names: string[] } & (
+  export type ChartRow = {
+    title: string
+    names: string[]
+  } & (
     | { kind: 'line' | 'bars'; values: Values; format: (value: number | null) => string }
     | { kind: 'states'; values: NodeState[] }
   )
@@ -13,31 +16,42 @@
   import ChartFrame from '../../../ui/ChartFrame.svelte'
   import { drawLine, getScaleEnd } from './draw'
   import { readSteps, type Reading } from './reading.svelte'
-  import { findStep, formatMoment, getTicks } from './times'
+  import { formatMoment, getTicks } from './times'
 
   interface Props {
     title: string
+    note?: string
+    // For two of them beside each other.
+    isHalf?: boolean
     // Each has a title such as "Missing on pi-2", and the names of nodes in it.
     rows: ChartRow[]
-    // The least that the scale of the bars covers, so that a single change does not fill its row.
+    // For lines and bars, where a jump has to be seen.
+    isTall?: boolean
+    // The start of the scale.
+    from?: number
+    // The least that the scale covers, so that a small change does not fill its row.
     least?: number
+    // For rows that are not to be compared with each other.
+    hasOwnScales?: boolean
     measurements: Measurements
     reading: Reading
   }
-  let { title, rows, least = 0, measurements, reading }: Props = $props()
-
-  const height = 28
-  const bottom = 25
+  let { title, note, isHalf, isTall, from = 0, rows, least = 0, hasOwnScales, measurements, reading }: Props = $props()
 
   let width = $state(0)
 
+  const height = $derived(isTall ? 68 : 28)
+  const bottom = $derived(height - 3)
   const count = $derived(measurements.times.length)
   const slot = $derived(width / count)
   const ticks = $derived(getTicks(measurements).filter(({ index }) => index * slot < width - 32))
   const index = $derived(reading.index)
   const moment = $derived(index === null ? 'Now' : formatMoment(measurements.times[index], measurements.period))
-  // Lines are compared with each other. Bars of changes made and of changes missing are not.
-  const lineEnd = $derived(getScaleEnd(Math.max(...rows.filter(({ kind }) => kind === 'line').flatMap(getNumbers))))
+  const sharedEnd = $derived(getEnd(rows.flatMap(getNumbers)))
+
+  function getEnd(numbers: number[]) {
+    return Math.max(least, getScaleEnd(Math.max(0, ...numbers)))
+  }
 
   function getNumbers(row: ChartRow) {
     return row.kind === 'states' ? [] : row.values.map((value) => value ?? 0)
@@ -48,7 +62,7 @@
   }
 
   function getY(value: number, end: number) {
-    return bottom - (value / end) * 21
+    return bottom - ((Math.max(value, from) - from) / (end - from)) * (height - 7)
   }
 
   function describe(row: ChartRow) {
@@ -71,21 +85,22 @@
 <ChartFrame isFlush>
   {#snippet head()}
     <h3 class="caption">{title}</h3>
+    {#if note}<span class="secondary">{note}</span>{/if}
     <span class="moment caption">{moment}</span>
   {/snippet}
   {#each rows as row (row.title)}
-    {const end = $derived(row.kind === 'line' ? lineEnd : Math.max(least, ...getNumbers(row)))}
-    <div class="row-chart small">
+    {const end = $derived(hasOwnScales ? getEnd(getNumbers(row)) : sharedEnd)}
+    <div class={['row-chart small', { half: isHalf }]}>
       <span class="title">
         {#each splitTitle(row) as { word, isName }, place (place)}
           {#if isName}<code>{word}</code>{:else}{word}{/if}{' '}
         {/each}
       </span>
       <span class="value">{describe(row)}</span>
-      <div class="plot" bind:clientWidth={width}>
+      <div class="plot" style:height="{height}px" bind:clientWidth={width}>
         <svg
           role="slider"
-          aria-label={row.title}
+          aria-label="{title}, {row.title}"
           aria-valuemin={0}
           aria-valuemax={count - 1}
           aria-valuenow={index ?? count - 1}
@@ -95,9 +110,6 @@
           {height}
           {@attach readSteps(reading, count, () => width)}
         >
-          {#each measurements.events as event (event.at)}
-            <path class="event" d="M{Math.round(getX(findStep(measurements, event.at))) + 0.5} 0V{height}" />
-          {/each}
           {#if row.kind === 'states'}
             {#each getPieces(row.values) as piece (piece.start)}
               <rect
@@ -131,11 +143,11 @@
       </div>
     </div>
   {/each}
-  <div class="row-chart axis" aria-hidden="true">
+  <div class={['row-chart axis', { half: isHalf }]} aria-hidden="true">
     <div class="plot">
       <svg {width} height="18">
         {#each ticks as tick (tick.index)}
-          <path class="event" d="M{tick.index * slot} 0v5" />
+          <path class="tick" d="M{tick.index * slot} 0v5" />
           <text x={tick.index * slot + 4} y="13">{tick.text}</text>
         {/each}
       </svg>
@@ -170,7 +182,6 @@
     position: relative;
     grid-area: plot;
     min-width: 0;
-    height: 28px;
   }
 
   .axis {
@@ -185,12 +196,15 @@
     .row-chart {
       grid-template: 'title plot value' auto / 150px minmax(0, 1fr) 150px;
       align-items: center;
-      height: 36px;
-      padding: 0 12px;
+      padding: 4px 12px 3px;
+    }
+
+    .half {
+      grid-template-columns: 56px minmax(0, 1fr) 84px;
     }
 
     .axis {
-      height: 26px;
+      padding: 4px 12px;
     }
   }
 
@@ -208,7 +222,7 @@
     fill: none;
   }
 
-  .event {
+  .tick {
     stroke: var(--line-strong);
   }
 

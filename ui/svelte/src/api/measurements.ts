@@ -8,25 +8,23 @@ export type Values = (number | null)[]
 
 export type NodeState = 'Primary' | 'Standby' | 'No answer'
 
-// A node measures itself every few seconds. A step has the average, and for the CPU also the highest value.
+// A node measures itself every few seconds. A step has the average.
 export interface NodeMeasurements {
-  runningSince: number
   cpu: Values
-  cpuHighest: Values
   memoryMB: Values
   freeDiskGB: Values
-  writtenMB: Values
   // Left out on a machine that does not tell it, such as most virtual ones.
   temperature?: Values
-  // 99 of 100 answers are faster.
-  slowAnswerMs: Values
-  now: { cpu: number; memoryMB: number; freeDiskGB: number; temperature?: number; slowAnswerMs: number }
 }
 
-export interface ClusterEvent {
-  at: number
-  nodes: string[]
-  text: string
+// How a node answers queries.
+export interface DnsMeasurements {
+  queries: Values
+  failed: Values
+  // Half of the answers are faster.
+  usualMs: Values
+  // 99 of 100 answers are faster.
+  slowMs: Values
 }
 
 export interface Measurements {
@@ -37,6 +35,7 @@ export interface Measurements {
   memoryLimitMB: number
   // Without the nodes that do not answer, because each node keeps its own measurements.
   nodes: Record<string, NodeMeasurements>
+  dns: Record<string, DnsMeasurements>
   states: Record<string, NodeState[]>
   // Of the configuration, in each step.
   changes: number[]
@@ -45,8 +44,6 @@ export interface Measurements {
   usualDelayMs: number
   // How long a message takes there and back.
   links: { from: string; to: string; ms: Values }[]
-  // The newest first.
-  events: ClusterEvent[]
 }
 
 const steps: Record<Period, { count: number; minutes: number }> = {
@@ -129,41 +126,40 @@ export async function getMeasurements(period: Period): Promise<Measurements> {
     })
     const rise = (age: number) => (name === 'pi-1' && age < restart && age > restart - 240 ? (age - restart + 240) / 240 : 0)
     return {
-      runningSince: now - runningFor * minute,
       cpu,
-      cpuHighest: build((_, random, isUpdating) => 6 + random * 7 + (isUpdating ? 52 : 0)),
       memoryMB: build((age, random, isUpdating) => {
         return machine.memoryMB - 2 + random * 4 - rise(age) * 34 + (isUpdating ? 41 / Math.sqrt(stepMinutes / 10 + 1) : 0)
       }),
       freeDiskGB: build((age) => freeDiskGB + (age / day) * 0.045),
-      writtenMB: build((age, random, isUpdating) => {
-        return stepMinutes * 0.016 * (0.8 + getLoad(age) * 0.5 + random * 0.3) + (isUpdating ? 65 : 0)
-      }),
       temperature:
         machine.temperature === undefined
           ? undefined
           : build((age, random, isUpdating) => {
               return machine.temperature! + getLoad(age) * 3 + random * 1.4 + (isUpdating ? 5 : 0)
             }),
-      slowAnswerMs: build((_, random) => 24 + random * 16 + (random > 0.97 ? 55 : 0)),
-      now: {
-        cpu: 2.9,
-        memoryMB: machine.memoryMB,
-        freeDiskGB,
-        temperature: machine.temperature === undefined ? undefined : machine.temperature + 2,
-        slowAnswerMs: 34,
-      },
     }
   }
 
-  const events: ClusterEvent[] = [...silent].map(([name, minutes]) => {
-    return { at: minutes, nodes: [name], text: `${name} stopped answering` }
-  })
-  if (!isNew) events.push({ at: listUpdate, nodes: names, text: 'Blocklists updated' })
-  if (hasRestart) events.push({ at: restart, nodes: ['pi-1', 'pi-2'], text: 'pi-1 restarted, pi-2 took over' })
-  if (hasOutage) {
-    events.push({ at: outage.to, nodes: ['nas-1'], text: 'nas-1 is back, and caught up' })
-    events.push({ at: outage.from, nodes: ['nas-1'], text: 'nas-1 stopped answering' })
+  function measureDns(name: string): DnsMeasurements {
+    const seed = names.indexOf(name) * 53 + stepMinutes
+    const share = names.length === 1 ? 1 : name === cluster.primary ? 0.65 : 0.35
+
+    function build(salt: number, getValue: (age: number, random: number) => number): Values {
+      return ages.map((age, index) => {
+        const isOff = isNew ? age >= 12 : getState(name, age) === 'No answer'
+        return isOff ? null : getValue(age, vary(index + seed + salt))
+      })
+    }
+
+    return {
+      queries: build(0, (age, random) => Math.round(stepMinutes * 42 * share * getLoad(age) * (0.7 + random * 0.6))),
+      failed: build(200, (age, random) => {
+        if (hasRestart && isInStep(age, restart)) return 14
+        return random > 0.93 ? Math.ceil(random * stepMinutes * 0.3) : 0
+      }),
+      usualMs: build(400, (_, random) => 7 + random * 4),
+      slowMs: build(600, (_, random) => 24 + random * 16 + (random > 0.97 ? 55 : 0)),
+    }
   }
 
   const pairs = names.flatMap((from, index) => names.slice(index + 1).map((to) => ({ from, to })))
@@ -173,6 +169,7 @@ export async function getMeasurements(period: Period): Promise<Measurements> {
     times: ages.map((age) => now - age * minute),
     memoryLimitMB: 256,
     nodes: Object.fromEntries(names.filter((name) => !silent.has(name)).map((name) => [name, measure(name)])),
+    dns: Object.fromEntries(names.filter((name) => !silent.has(name)).map((name) => [name, measureDns(name)])),
     states: Object.fromEntries(names.map((name) => [name, ages.map((age) => getState(name, age))])),
     changes: ages.map((age) => changeAges.filter((changeAge) => isInStep(age, changeAge)).length),
     missingChanges: Object.fromEntries(standbys.map((name) => [name, ages.map((age) => countMissing(name, age))])),
@@ -186,7 +183,6 @@ export async function getMeasurements(period: Period): Promise<Measurements> {
         return (to === 'nas-1' ? 1.3 : 0.6) * (1 + random * 0.5 + (random > 0.975 ? 2 : 0))
       }),
     })),
-    events: events.filter(({ at }) => at < count * stepMinutes).map((event) => ({ ...event, at: now - event.at * minute })),
   })
 
   // From 0 to 1, as busy as people are at that time of the day.

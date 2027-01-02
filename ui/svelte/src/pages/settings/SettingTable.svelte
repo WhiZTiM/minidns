@@ -63,7 +63,7 @@
 {#snippet footer()}
   <p>
     Resolvers are under <a href="/upstreams">Upstreams</a>, nodes under <a href="/cluster">Cluster</a>, and what minidns
-    checks about itself under <a href="/cluster/health">Health</a>.
+    checks about itself under <a href="/health/checks">Health</a>.
   </p>
 {/snippet}
 

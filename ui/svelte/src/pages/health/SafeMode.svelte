@@ -8,7 +8,7 @@
   import Status from '../../ui/Status.svelte'
   import Table, { type Column } from '../../ui/Table.svelte'
   import Verdict from '../../ui/Verdict.svelte'
-  import CheckTable from './CheckTable.svelte'
+  import ProblemTable from './ProblemTable.svelte'
 
   interface Props {
     safeMode: SafeMode
@@ -105,7 +105,7 @@
     Reverting {changes} did not help, so {count === 1 ? 'it was' : 'they were'} probably not the cause. {safeMode.node}
     answers only the names it still remembers.
   </Verdict>
-  <CheckTable groups={[{ title: 'Failing now', checks: failing }]} />
+  <ProblemTable problems={failing} />
 {:else}
   <Verdict
     kind="bad"
@@ -113,7 +113,7 @@
     actions={isRoot ? leaveButton : undefined}
   >
     At {formatTime(safeMode.at)} {safeMode.reason}. minidns put back the settings from before, on every node, and DNS is
-    working again. <code class="caption">{safeMode.check}</code>
+    working again.
   </Verdict>
 {/if}
 <Section title={count === 1 ? 'The change that was reverted' : `The ${count} changes that were reverted`}>

@@ -11,28 +11,6 @@ export function drawLine(values: Values, getX: (index: number) => number, getY: 
     .join('')
 }
 
-// drawBand gives the area between two lines that have their gaps at the same places.
-export function drawBand(
-  low: Values,
-  high: Values,
-  getX: (index: number) => number,
-  getY: (value: number) => number,
-) {
-  const parts: number[][] = [[]]
-  low.forEach((value, index) => {
-    if (value === null) parts.push([])
-    else parts.at(-1)!.push(index)
-  })
-  return parts
-    .filter((part) => part.length > 1)
-    .map((part) => {
-      const top = part.map((index) => `${getX(index).toFixed(1)} ${getY(high[index]!).toFixed(1)}`)
-      const bottom = part.toReversed().map((index) => `${getX(index).toFixed(1)} ${getY(low[index]!).toFixed(1)}`)
-      return `M${[...top, ...bottom].join('L')}Z`
-    })
-    .join('')
-}
-
 // getScaleEnd rounds up to a number that is easy to read at the edge of a chart, and to halve.
 export function getScaleEnd(value: number) {
   const power = 10 ** Math.floor(Math.log10(value || 1))

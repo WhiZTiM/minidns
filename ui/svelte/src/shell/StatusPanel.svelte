@@ -86,7 +86,7 @@
               {/each}
             </ul>
             <div class="end">
-              <a href="/cluster" onclick={() => (isOpen = false)}>Open cluster</a>
+              <a href="/health" onclick={() => (isOpen = false)}>Open health</a>
               {#if blocking.pause && isAtLeast(me, 'editor')}
                 <Button onclick={resumeBlocking}>Resume ad blocking</Button>
               {/if}

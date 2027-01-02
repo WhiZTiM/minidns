@@ -13,6 +13,7 @@ import ZonesPage from './pages/local-dns/ZonesPage.svelte'
 import UpstreamsPage from './pages/upstreams/UpstreamsPage.svelte'
 import LookupPage from './pages/lookup/LookupPage.svelte'
 import ClusterPage from './pages/cluster/ClusterPage.svelte'
+import HealthPage from './pages/health/HealthPage.svelte'
 import SettingsPage from './pages/settings/SettingsPage.svelte'
 import TokensPage from './pages/users/TokensPage.svelte'
 import UsersPage from './pages/users/UsersPage.svelte'
@@ -34,6 +35,9 @@ const routes: Route[] = [
   { path: '/setup/resolver', page: ResolverStep, hasOwnFrame: true },
   { path: '/setup/blocking', page: BlockingStep, hasOwnFrame: true },
   { path: '/', page: Dashboard },
+  { path: '/health', page: HealthPage },
+  { path: '/health/checks', page: HealthPage },
+  { path: '/health/cluster', page: HealthPage },
   { path: '/query-log/:id?', page: QueryLogPage },
   { path: '/lookup', page: LookupPage },
   { path: '/blocklists/add', page: BlocklistsPage },
@@ -56,8 +60,6 @@ const routes: Route[] = [
   { path: '/local-dns/:zone/names/:name', page: ZonePage },
   { path: '/cluster', page: ClusterPage },
   { path: '/cluster/weights', page: ClusterPage },
-  { path: '/cluster/health', page: ClusterPage },
-  { path: '/cluster/charts', page: ClusterPage },
   { path: '/cluster/conflicts', page: ClusterPage },
   { path: '/cluster/add-node', page: ClusterPage },
   { path: '/cluster/nodes/:node', page: ClusterPage },

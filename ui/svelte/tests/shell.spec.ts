@@ -24,8 +24,8 @@ test('the status names the worst problem, counts the others and leads to each', 
   await expect(list).toBeHidden()
 
   await page.getByRole('button', { name: /^Degraded/ }).click()
-  await status.getByRole('link', { name: 'Open cluster' }).click()
-  await expect(page).toHaveURL(/\/cluster$/)
+  await status.getByRole('link', { name: 'Open health' }).click()
+  await expect(page).toHaveURL(/\/health$/)
 })
 
 test('all is well without a count', async ({ page }) => {

@@ -60,7 +60,10 @@
 {/snippet}
 
 <nav aria-label="Main" class={{ collapsed: isCollapsed }}>
-  {@render page('Dashboard', '/', 'layout-dashboard')}
+  <div>
+    {@render page('Dashboard', '/', 'layout-dashboard')}
+    {@render page('Health', '/health', 'activity')}
+  </div>
   {#each sections as section (section.title)}
     <div>
       <h3>{section.title}</h3>
