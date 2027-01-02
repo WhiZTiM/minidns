@@ -1,4 +1,11 @@
+import type { Page } from '@playwright/test'
 import { expect, phone, test } from './fixtures'
+
+// The name of a node in the legend under the CPU.
+function findInLegend(page: Page, name: string) {
+  const chart = page.locator('.chart').filter({ has: page.getByRole('heading', { name: 'CPU' }) })
+  return chart.getByRole('listitem').filter({ hasText: name })
+}
 
 test.describe('of the cluster', () => {
   test.use({ start: '/health/cluster' })
@@ -36,17 +43,16 @@ test.describe('of the nodes', () => {
 
   test('a node keeps its colour when others are hidden', async ({ page }) => {
     await page.goto('/health')
-    const getColor = () =>
-      page.getByRole('listitem').filter({ hasText: 'pi-2' }).first().locator('i').evaluate((key) => getComputedStyle(key).backgroundColor)
-    const color = await getColor()
+    const swatch = findInLegend(page, 'pi-2').locator('i')
+    const color = await swatch.evaluate((element) => getComputedStyle(element).backgroundColor)
     await page.goto('/health?nodes=pi-2')
-    await expect(page.getByRole('listitem').filter({ hasText: 'pi-1' })).toHaveCount(0)
-    expect(await getColor()).toBe(color)
+    await expect(findInLegend(page, 'pi-1')).toHaveCount(0)
+    await expect(swatch).toHaveCSS('background-color', color)
   })
 
   test('pointing at a node in a legend fades the others in every chart', async ({ page }) => {
     await page.goto('/health')
-    await page.getByRole('listitem').filter({ hasText: 'pi-1' }).first().hover()
+    await findInLegend(page, 'pi-1').hover()
     await expect(page.getByRole('slider', { name: 'CPU' }).locator('.faded')).toHaveCount(2)
     await page.getByRole('heading', { name: 'Health' }).hover()
     await expect(page.locator('.faded')).toHaveCount(0)
@@ -100,7 +106,7 @@ test.describe('of the nodes', () => {
 
   test('the tabs keep the period', async ({ page }) => {
     await page.goto('/health?period=7d')
-    await page.getByRole('link', { name: 'Cluster', exact: true }).last().click()
+    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Cluster' }).click()
     await expect(page).toHaveURL('/health/cluster?period=7d')
     await expect(page.getByRole('combobox', { name: 'Period' })).toContainText('Last 7 days')
   })
@@ -117,7 +123,7 @@ for (const address of ['/health', '/health/cluster']) {
   test(`nothing is wider than a phone: ${address}`, async ({ page }) => {
     await page.setViewportSize(phone)
     await page.goto(address)
-    await expect(page.getByRole('slider').first()).toBeVisible()
+    await expect(page.getByRole('slider')).not.toHaveCount(0)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(phone.width)
   })
 }

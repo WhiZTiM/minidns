@@ -4,7 +4,7 @@ import type { Attachment } from 'svelte/attachments'
 export class Reading {
   index = $state<number | null>(null)
   // The line that is pointed at in a legend.
-  name = $state<string | null>(null)
+  series = $state<string | null>(null)
 }
 
 // readSteps lets a pointer, a finger and the arrow keys choose a step of a chart. The steps share `getWidth`, which

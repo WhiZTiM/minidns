@@ -129,12 +129,24 @@ main {
   }
 }
 
-/* Space between things. The parts of a section, things that work together, lines of one thing, and buttons. */
+/* Space between things. Sections with a line between them, the parts of a section, things that work together, lines of
+   one thing, and buttons. */
 
 .stack {
   display: flex;
   flex-direction: column;
   gap: 24px;
+}
+
+.sections {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+.sections > * + * {
+  padding-top: 32px;
+  border-top: 1px solid var(--line-strong);
 }
 
 .related {

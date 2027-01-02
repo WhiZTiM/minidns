@@ -9,6 +9,7 @@
   import Section from '../src/ui/Section.svelte'
   import type { Save } from '../src/ui/types'
   import Verdict from '../src/ui/Verdict.svelte'
+  import Swatch from '../src/ui/Swatch.svelte'
   import { allowedQuery, blockedQuery, known, localQuery, longName } from './data'
   import Specimen from './Specimen.svelte'
 
@@ -105,3 +106,9 @@
     onClose={closeWhy}
   />
 {/if}
+
+<Specimen title="Swatch">
+  <p class="row small"><Swatch color="var(--bar-answered)" />Answered</p>
+  <p class="row small"><Swatch color="var(--danger-tint)" borderColor="var(--danger-line)" />No answer</p>
+  <p class="row small"><Swatch color="var(--series-1)" isLine />pi-1</p>
+</Specimen>

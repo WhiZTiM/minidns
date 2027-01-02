@@ -1,5 +1,6 @@
 <script lang="ts">
   import Combobox from '../src/ui/Combobox.svelte'
+  import MultiSelect from '../src/ui/MultiSelect.svelte'
   import Select from '../src/ui/Select.svelte'
   import TextField from '../src/ui/TextField.svelte'
   import { longName } from './data'
@@ -21,6 +22,9 @@
     { value: '24h', text: 'Last 24 hours' },
     { value: '7d', text: 'Last 7 days' },
   ]
+
+  let nodes = $state<string[]>([])
+  const nodeNames = ['pi-1', 'pi-2', 'nas-1']
 
   let client = $state('')
   const recentClients = [
@@ -59,6 +63,13 @@
   <Select label="Node" value="pi-1" options={[{ value: 'pi-1', text: 'pi-1' }]} disabled />
   <div class="row"><Select label="Range" isCompact bind:value={range} options={ranges} /></div>
   <div class="row"><Select label="Long" isCompact value="long" options={[{ value: 'long', text: longName }]} /></div>
+</Specimen>
+
+<Specimen title="MultiSelect">
+  <div class="row"><MultiSelect label="Nodes" unit="nodes" bind:value={nodes} options={nodeNames} /></div>
+  <div class="row">
+    <MultiSelect label="Zones" unit="zones" value={[longName]} options={[longName, 'example.com']} />
+  </div>
 </Specimen>
 
 <Specimen title="Combobox">

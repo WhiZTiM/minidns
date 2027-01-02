@@ -4,7 +4,7 @@
   import Button from '../../ui/Button.svelte'
   import ChartFrame from '../../ui/ChartFrame.svelte'
   import { isPhone } from '../../ui/isPhone'
-  import Swatch from './Swatch.svelte'
+  import Swatch from '../../ui/Swatch.svelte'
 
   interface Props {
     buckets: Stats['buckets']

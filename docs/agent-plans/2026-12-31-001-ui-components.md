@@ -58,6 +58,7 @@ which do. `src/dns/` also holds the "Why?" drawer, which is assembled from the o
 | [Drawer](#drawer) | One item of a list: see, add or edit it | Every page with a list | Bits UI |
 | [Dialog](#dialog) | A question that must be answered | `client-groups-in-use`, `cluster-remove`, `conflicts-confirm`, `users-demote`, `zone-delete` | Bits UI |
 | [Toasts](#toasts) | A message after a change, with "Undo" | `allowed-names-removed`, `blocklists-off` | HTML |
+| Swatch | The colour before a word in a chart or its legend | Dashboard, health | HTML |
 | [Icon](#icon) | The 13 drawn icons, and 13 from Lucide for the menus | Inside the parts above | SVG |
 | **`src/dns/`** | | | |
 | [ClientPicker](#clientpicker) | Groups, devices, addresses and ranges | `client-groups-group`, `record-*`, `routing-rules-rule` | Combobox |
@@ -102,6 +103,7 @@ A page has almost no CSS of its own. Each space has one owner:
 | Beside a page, its bar and its banners | 32, on a phone 16. The content is 1200 wide at most, and in the middle of a wide screen | `--page-edge` in `tokens.css` |
 | Between sections | 48, on a phone 32 | `main` in `base.css`, for Page and the dashboard |
 | Heading to content | 12, under a quiet heading 4 | Section |
+| Between sections with a line between them | 32 on both sides of the line | `class="sections"`, for the charts |
 | Between the parts of a section | 24 | `class="stack"` |
 | Between things that work together: fields, or a filter and its table | 16 | Form, or `class="related"` |
 | Between lines that belong together | 8 | `class="lines"` |
@@ -125,6 +127,8 @@ each field on a phone come with the first page that needs them (`lookup-phone`).
 - Sizes of type, and heights that hold text, are in `rem`, so they follow the font size set in the browser.
   Spaces are in `px`.
 - Fields have text of 16 px on a phone, which keeps it from zooming in.
+- `--series-1` to `--series-7` are only for the lines of a chart, in this order. A node keeps its colour when others
+  are hidden. The legend always has the name and the value, so that nobody needs the colour alone.
 - Spaces inside a component are written as numbers from the mockups' scale: 2, 4, 6, 8, 10, 12, 16, 20, 24.
 
 **Breakpoints** are 768 and 1120, and 1000 for tables. CSS cannot read a property in a media query,
@@ -218,11 +222,12 @@ when no row is left.
 **Class names.** Svelte scopes them. The earlier trouble with Bits UI came from letting it render the
 elements. We always use its `child` snippet, so that the element stands in our file and its class is
 scoped like any other. One style crosses files on purpose: `list.css`, the one look of the open list of
-Menu, Select and Combobox.
+Menu, Select, MultiSelect and Combobox.
 
-**Bits UI** is imported in four files only: `Modal.svelte` (internal, under Drawer, Dialog, the phone menu
-and signing in again), `Menu.svelte`, `Select.svelte` and `Combobox.svelte`. Lists and dialogs stay where
-they are in the document. A list is placed with `position: fixed`, so that a drawer does not cut it off.
+**Bits UI** is imported in five files only: `Modal.svelte` (internal, under Drawer, Dialog, the phone menu
+and signing in again), `Menu.svelte`, `Select.svelte`, `MultiSelect.svelte` and `Combobox.svelte`. Lists and
+dialogs stay where they are in the document. A list is placed with `position: fixed`, so that a drawer does not cut
+it off.
 This fails inside an element with `transform`, `filter` or `container-type`: a drawer and what is around it
 have none once it is open.
 

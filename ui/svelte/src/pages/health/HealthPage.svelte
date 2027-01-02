@@ -11,7 +11,7 @@
   import Page from '../../ui/Page.svelte'
   import ClusterCharts from './charts/ClusterCharts.svelte'
   import NodeCharts from './charts/NodeCharts.svelte'
-  import Overview from './Overview.svelte'
+  import Checks from './Checks.svelte'
   import SafeMode from './SafeMode.svelte'
 
   const frame = getFrame()
@@ -55,7 +55,7 @@
   {:else if route.path === '/health/cluster'}<ClusterCharts />
   {:else if health.data?.safeMode}
     <SafeMode safeMode={health.data.safeMode} checks={health.data.checks} {isRoot} onChanged={reload} />
-  {:else if health.data}<Overview health={health.data} />
+  {:else if health.data}<Checks health={health.data} />
   {:else if health.error}
     <EmptyState
       kind="failed"

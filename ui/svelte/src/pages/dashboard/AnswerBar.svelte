@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Stats } from '../../api/stats'
   import { formatCount, formatPercent } from '../../format'
-  import Swatch from './Swatch.svelte'
+  import Swatch from '../../ui/Swatch.svelte'
 
   let { stats }: { stats: Stats } = $props()
 

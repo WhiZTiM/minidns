@@ -45,7 +45,9 @@
   <Select.Trigger>
     {#snippet child({ props })}
       <!-- Its name is its label, and its text is read as its value. -->
-      <Button {...props} role="combobox" aria-label={label}>{text}<Icon name="chevron" size={14} /></Button>
+      <Button {...props} role="combobox" aria-label={label}>
+        <span class="text">{text}</span><Icon name="chevron" size={14} />
+      </Button>
     {/snippet}
   </Select.Trigger>
   <Select.Content strategy="fixed" sideOffset={6} collisionPadding={8} align="start" aria-label={label}>
@@ -63,6 +65,12 @@
 </Select.Root>
 
 <style>
+  .text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .options {
     min-width: max(200px, var(--bits-floating-anchor-width));
   }

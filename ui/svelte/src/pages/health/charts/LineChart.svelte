@@ -14,6 +14,7 @@
 <script lang="ts">
   import type { Measurements } from '../../../api/measurements'
   import ChartFrame from '../../../ui/ChartFrame.svelte'
+  import Swatch from '../../../ui/Swatch.svelte'
   import { drawLine, getScaleEnd } from './draw'
   import { readSteps, type Reading } from './reading.svelte'
   import { formatMoment, getTicks } from './times'
@@ -68,7 +69,7 @@
   }
 
   function isFaded(name: string) {
-    return reading.name !== null && reading.name !== name && series.some((one) => one.name === reading.name)
+    return reading.series !== null && reading.series !== name && series.some((one) => one.name === reading.series)
   }
 </script>
 
@@ -119,10 +120,10 @@
     {#each series as one (one.name)}
       <li
         class={{ faded: isFaded(one.name) }}
-        onpointerenter={() => (reading.name = one.name)}
-        onpointerleave={() => (reading.name = null)}
+        onpointerenter={() => (reading.series = one.name)}
+        onpointerleave={() => (reading.series = null)}
       >
-        <i style:background={one.color}></i>
+        <Swatch color={one.color} isLine />
         <span class="secondary">{one.name}</span>
         <strong>{describe(one)}</strong>
       </li>
@@ -221,13 +222,5 @@
 
   .legend .faded {
     opacity: 0.5;
-  }
-
-  i {
-    width: 14px;
-    height: 3px;
-    border-radius: 2px;
-    /* The colour is what it says. */
-    forced-color-adjust: none;
   }
 </style>

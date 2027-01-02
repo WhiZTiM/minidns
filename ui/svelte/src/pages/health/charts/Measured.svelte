@@ -31,22 +31,24 @@
 </script>
 
 {#if loaded.data}
-  <div class="controls">
-    <Select
-      label="Period"
-      isCompact
-      bind:value={() => period, (value: Period) => setQuery({ period: value === '24h' ? undefined : value })}
-      options={Object.entries(periods).map(([value, text]) => ({ value: value as Period, text }))}
-    />
-    {@render choice?.()}
-    <span class="switch small">
-      <Button look="link" onclick={() => (isTableShown = !isTableShown)}>
-        {isTableShown ? 'Show as charts' : 'Show as table'}
-      </Button>
-    </span>
+  <div class="related">
+    <div class="row">
+      <Select
+        label="Period"
+        isCompact
+        bind:value={() => period, (value: Period) => setQuery({ period: value === '24h' ? undefined : value })}
+        options={Object.entries(periods).map(([value, text]) => ({ value: value as Period, text }))}
+      />
+      {@render choice?.()}
+      <span class="switch small">
+        <Button look="link" onclick={() => (isTableShown = !isTableShown)}>
+          {isTableShown ? 'Show as charts' : 'Show as table'}
+        </Button>
+      </span>
+    </div>
+    {#if isTableShown}<ValueTable {label} columns={listValues(loaded.data)} measurements={loaded.data} />
+    {:else}<div class="sections">{@render charts(loaded.data)}</div>{/if}
   </div>
-  {#if isTableShown}<ValueTable {label} columns={listValues(loaded.data)} measurements={loaded.data} />
-  {:else}<div class="sections">{@render charts(loaded.data)}</div>{/if}
   <p class="small caption">Each node measures itself, and keeps the last 30 days.</p>
 {:else if loaded.error}
   <EmptyState
@@ -61,32 +63,6 @@
 {/if}
 
 <style>
-  .controls {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-    /* Closer to the charts than one section is to the next. */
-    margin-bottom: -24px;
-  }
-
-  @media (width < 768px) {
-    .controls {
-      margin-bottom: -12px;
-    }
-  }
-
-  .sections {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 32px;
-  }
-
-  .sections > :global(section + section) {
-    padding-top: 32px;
-    border-top: 1px solid var(--line-strong);
-  }
-
   .switch {
     margin-left: auto;
   }
