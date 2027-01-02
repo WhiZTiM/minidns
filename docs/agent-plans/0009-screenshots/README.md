@@ -1,6 +1,6 @@
 # Screenshots of the UI mockups
 
-These are pictures of the mockups for the minidns web UI ([RFC 0009](../../rfc/0009-ui-design.md)), one for each screen and each state of a screen: 159 in all. They are here so that the design can be read on GitHub without opening anything else. Click a picture to see it in full size.
+These are pictures of the mockups for the minidns web UI ([RFC 0009](../../rfc/0009-ui-design.md)), one for each screen and each state of a screen: 164 in all. They are here so that the design can be read on GitHub without opening anything else. Click a picture to see it in full size.
 
 The mockups themselves are in [`../0009/`](../0009/). Open [`../0009/index.html`](../0009/index.html) in a browser to see them; they work offline. Under each picture is the name of the mockup it was taken from, as a link to that file in `../0009/mockups/`. A picture is named like its mockup: `light/lookup.png` shows `light-lookup.dc.html`. The wireframes are not pictured here.
 
@@ -297,6 +297,22 @@ States:
 
 <table>
 <tr><td valign="top" width="274"><a href="light/health-node.png"><img src="light/health-node.png" width="258" alt="One node fails a check that the others pass"></a><br><sub>One node fails a check that the others pass · <a href="../0009/mockups/light-health-node.dc.html"><code>light-health-node</code></a></sub></td><td valign="top" width="274"><a href="light/health-fine.png"><img src="light/health-fine.png" width="258" alt="All checks pass"></a><br><sub>All checks pass · <a href="../0009/mockups/light-health-fine.dc.html"><code>light-health-fine</code></a></sub></td><td valign="top" width="274"><a href="light/health-watching.png"><img src="light/health-watching.png" width="258" alt="DNS is watched after a change"></a><br><sub>DNS is watched after a change · <a href="../0009/mockups/light-health-watching.dc.html"><code>light-health-watching</code></a></sub></td></tr>
+</table>
+
+### Charts
+
+<table>
+<tr><td valign="top" width="416"><a href="light/charts.png"><img src="light/charts.png" width="400" alt="Charts of the cluster, light"></a><br><sub>Charts of the cluster, light · <a href="../0009/mockups/light-charts.dc.html"><code>light-charts</code></a></sub></td><td valign="top" width="416"><a href="dark/charts.png"><img src="dark/charts.png" width="400" alt="Charts of the cluster, dark"></a><br><sub>Charts of the cluster, dark · <a href="../0009/mockups/dark-charts.dc.html"><code>dark-charts</code></a></sub></td></tr>
+</table>
+
+<table>
+<tr><td valign="top" width="416"><a href="light/charts-node.png"><img src="light/charts-node.png" width="400" alt="Charts of one node, light"></a><br><sub>Charts of one node, light · <a href="../0009/mockups/light-charts-node.dc.html"><code>light-charts-node</code></a></sub></td><td valign="top" width="416"><a href="dark/charts-node.png"><img src="dark/charts-node.png" width="400" alt="Charts of one node, dark"></a><br><sub>Charts of one node, dark · <a href="../0009/mockups/dark-charts-node.dc.html"><code>dark-charts-node</code></a></sub></td></tr>
+</table>
+
+On a phone:
+
+<table>
+<tr><td valign="top" width="236"><a href="phone/light-charts-phone.png"><img src="phone/light-charts-phone.png" width="220" alt="Charts of the cluster on a phone"></a><br><sub>Charts of the cluster on a phone · <a href="../0009/mockups/light-charts-phone.dc.html"><code>light-charts-phone</code></a></sub></td></tr>
 </table>
 
 ### Safe mode
