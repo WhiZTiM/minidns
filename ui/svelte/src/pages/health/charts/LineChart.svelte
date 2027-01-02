@@ -69,7 +69,8 @@
   }
 
   function isFaded(name: string) {
-    return reading.series !== null && reading.series !== name && series.some((one) => one.name === reading.series)
+    const { clearSeries } = reading
+    return clearSeries !== name && series.some((one) => one.name === clearSeries)
   }
 </script>
 
@@ -118,14 +119,19 @@
   </div>
   <ul class="legend small">
     {#each series as one (one.name)}
-      <li
-        class={{ faded: isFaded(one.name) }}
-        onpointerenter={() => (reading.series = one.name)}
-        onpointerleave={() => (reading.series = null)}
-      >
-        <Swatch color={one.color} isLine />
-        <span class="secondary">{one.name}</span>
-        <strong>{describe(one)}</strong>
+      <li>
+        <button
+          class={{ faded: isFaded(one.name) }}
+          type="button"
+          aria-pressed={reading.keptSeries === one.name}
+          onclick={() => reading.toggleSeries(one.name)}
+          onpointerenter={() => (reading.pointedSeries = one.name)}
+          onpointerleave={() => (reading.pointedSeries = null)}
+        >
+          <Swatch color={one.color} isLine />
+          <span class="secondary">{one.name}</span>
+          <strong>{describe(one)}</strong>
+        </button>
       </li>
     {/each}
   </ul>
@@ -207,20 +213,52 @@
   .legend {
     display: flex;
     flex-wrap: wrap;
-    gap: 4px 20px;
-    margin: 0;
-    padding: 4px 0 8px;
-    list-style: none;
+    gap: 4px 8px;
+    padding-bottom: 8px;
   }
 
-  .legend li {
+  button {
     display: flex;
     align-items: center;
     gap: 6px;
+    min-height: 1.75rem;
+    padding: 0 8px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-small);
+    background: none;
+    color: inherit;
+    font: inherit;
     font-variant-numeric: tabular-nums;
+    cursor: pointer;
   }
 
-  .legend .faded {
+  button:hover {
+    background: var(--hover);
+  }
+
+  button[aria-pressed='true'] {
+    border-color: var(--line-control);
+    background: var(--hover);
+  }
+
+  button.faded {
     opacity: 0.5;
+  }
+
+  @media (width < 768px) {
+    .legend {
+      gap: 0;
+    }
+
+    button {
+      min-height: 2.75rem;
+      padding: 0 4px;
+    }
+  }
+
+  @media (forced-colors: active) {
+    button[aria-pressed='false'] {
+      border-color: Canvas;
+    }
   }
 </style>

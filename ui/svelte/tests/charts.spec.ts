@@ -50,6 +50,28 @@ test.describe('of the nodes', () => {
     await expect(swatch).toHaveCSS('background-color', color)
   })
 
+  test('a node that is clicked in a legend stays clear until it is clicked again', async ({ page }) => {
+    await page.goto('/health')
+    const first = findInLegend(page, 'pi-1').getByRole('button')
+    const second = findInLegend(page, 'pi-2').getByRole('button')
+    const faded = page.getByRole('slider', { name: 'Free disk space' }).locator('.faded')
+    await first.click()
+    await page.getByRole('heading', { name: 'Health' }).hover()
+    await expect(first).toHaveAttribute('aria-pressed', 'true')
+    await expect(faded).toHaveCount(2)
+    await second.click()
+    await expect(first).toHaveAttribute('aria-pressed', 'false')
+    await expect(faded).toHaveCount(2)
+    await second.click()
+    await expect(second).toHaveAttribute('aria-pressed', 'false')
+    await expect(faded).toHaveCount(0)
+    await first.press('Enter')
+    await expect(faded).toHaveCount(2)
+    await page.reload()
+    await expect(first).toHaveAttribute('aria-pressed', 'false')
+    await expect(faded).toHaveCount(0)
+  })
+
   test('pointing at a node in a legend fades the others in every chart', async ({ page }) => {
     await page.goto('/health')
     await findInLegend(page, 'pi-1').hover()

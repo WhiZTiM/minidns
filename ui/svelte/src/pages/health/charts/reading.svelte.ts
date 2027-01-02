@@ -3,8 +3,17 @@ import type { Attachment } from 'svelte/attachments'
 // The step that somebody points at. All charts of a page share it, so that each shows the same moment.
 export class Reading {
   index = $state<number | null>(null)
-  // The line that is pointed at in a legend.
-  series = $state<string | null>(null)
+  // The lines that are pointed at, and clicked, in a legend. The other lines fade.
+  pointedSeries = $state<string | null>(null)
+  keptSeries = $state<string | null>(null)
+  clearSeries = $derived(this.pointedSeries ?? this.keptSeries)
+
+  // toggleSeries keeps a line clear until it is clicked again, or another one is.
+  toggleSeries(name: string) {
+    this.keptSeries = this.keptSeries === name ? null : name
+    // The pointer is still on it, and would hide that it was let go.
+    this.pointedSeries = null
+  }
 }
 
 // readSteps lets a pointer, a finger and the arrow keys choose a step of a chart. The steps share `getWidth`, which
