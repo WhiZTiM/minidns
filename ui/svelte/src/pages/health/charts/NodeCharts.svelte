@@ -1,14 +1,15 @@
-<!-- How fast each node answers, and what its machine has to do. Each chart has a row for every chosen node. -->
+<!-- How fast each node answers, and what its machine has to do. Each chart has a line for every chosen node. -->
 <script lang="ts">
   import type { Measurements, Values } from '../../../api/measurements'
   import { getFrame } from '../../../frame'
   import { route, setQuery } from '../../../routing.svelte'
   import MultiSelect from '../../../ui/MultiSelect.svelte'
   import Section from '../../../ui/Section.svelte'
+  import { getSeriesColor } from './draw'
+  import LineChart, { type Series } from './LineChart.svelte'
   import { listNodeValues } from './listValues'
   import Measured from './Measured.svelte'
   import { Reading } from './reading.svelte'
-  import RowChart, { type ChartRow } from './RowChart.svelte'
   import { stepNames } from './times'
   import { formatDegrees, formatGB, formatMB, formatMilliseconds, formatShare } from './units'
 
@@ -23,21 +24,15 @@
   })
   const names = $derived(chosen.length > 0 ? chosen : allNames)
 
-  function listRows(
-    { nodes, times }: Measurements,
-    getValues: (name: string) => Values | undefined,
-    format: (value: number) => string,
-    kind: 'line' | 'bars' = 'line',
-  ): ChartRow[] {
+  function listSeries({ nodes, times }: Measurements, getValues: (name: string) => Values | undefined): Series[] {
     return names.map((name) => {
       const values = nodes[name] && getValues(name)
-      const missing = nodes[name] ? 'Not known' : 'No answer'
       return {
-        title: name,
-        names: [name],
-        kind,
+        name,
+        // It stays the same when other nodes are chosen.
+        color: getSeriesColor(allNames.indexOf(name)),
         values: values ?? times.map(() => null),
-        format: (value) => (value === null ? (values ? 'No data' : missing) : format(value)),
+        missing: nodes[name] ? (values ? 'No data' : 'Not known') : 'No answer',
       }
     })
   }
@@ -56,65 +51,72 @@
   {/snippet}
   {#snippet charts(measurements)}
     {const { dns, nodes, memoryLimitMB } = $derived(measurements)}
-    {const shared = $derived({ measurements, reading, isHalf: true, isTall: true })}
+    {const shared = $derived({ measurements, reading })}
     {const step = $derived(`per ${stepNames[measurements.period]}`)}
     <Section title="DNS">
       <div class="charts">
-        <RowChart
+        <LineChart
           {...shared}
           title="Answer time"
           note="usual"
           least={20}
-          rows={listRows(measurements, (name) => dns[name].usualMs, formatMilliseconds)}
+          series={listSeries(measurements, (name) => dns[name].usualMs)}
+          format={formatMilliseconds}
         />
-        <RowChart
+        <LineChart
           {...shared}
           title="Slow answers"
           note="1 in 100 is slower"
-          rows={listRows(measurements, (name) => dns[name].slowMs, formatMilliseconds)}
+          series={listSeries(measurements, (name) => dns[name].slowMs)}
+          format={formatMilliseconds}
         />
-        <RowChart
+        <LineChart
           {...shared}
           title="Queries"
           note={step}
           least={10}
-          rows={listRows(measurements, (name) => dns[name].queries, String, 'bars')}
+          series={listSeries(measurements, (name) => dns[name].queries)}
+          format={String}
         />
-        <RowChart
+        <LineChart
           {...shared}
           title="Failed answers"
           note={step}
-          least={5}
-          rows={listRows(measurements, (name) => dns[name].failed, String, 'bars')}
+          least={10}
+          series={listSeries(measurements, (name) => dns[name].failed)}
+          format={String}
         />
       </div>
     </Section>
     <Section title={allNames.length > 1 ? 'Machines' : 'Machine'}>
       <div class="charts">
-        <RowChart
+        <LineChart
           {...shared}
           title="CPU"
-          least={12}
-          rows={listRows(measurements, (name) => nodes[name].cpu, formatShare)}
+          least={10}
+          series={listSeries(measurements, (name) => nodes[name].cpu)}
+          format={formatShare}
         />
-        <RowChart
+        <LineChart
           {...shared}
           title="Temperature"
           from={20}
           least={90}
-          rows={listRows(measurements, (name) => nodes[name].temperature, formatDegrees)}
+          series={listSeries(measurements, (name) => nodes[name].temperature)}
+          format={formatDegrees}
         />
-        <RowChart
+        <LineChart
           {...shared}
           title="Memory"
-          note="of {memoryLimitMB} MB"
-          least={memoryLimitMB}
-          rows={listRows(measurements, (name) => nodes[name].memoryMB, formatMB)}
+          limit={memoryLimitMB}
+          series={listSeries(measurements, (name) => nodes[name].memoryMB)}
+          format={formatMB}
         />
-        <RowChart
+        <LineChart
           {...shared}
           title="Free disk space"
-          rows={listRows(measurements, (name) => nodes[name].freeDiskGB, formatGB)}
+          series={listSeries(measurements, (name) => nodes[name].freeDiskGB)}
+          format={formatGB}
         />
       </div>
     </Section>

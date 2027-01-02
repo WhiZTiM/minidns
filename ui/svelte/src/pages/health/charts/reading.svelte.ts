@@ -3,6 +3,8 @@ import type { Attachment } from 'svelte/attachments'
 // The step that somebody points at. All charts of a page share it, so that each shows the same moment.
 export class Reading {
   index = $state<number | null>(null)
+  // The line that is pointed at in a legend.
+  name = $state<string | null>(null)
 }
 
 // readSteps lets a pointer, a finger and the arrow keys choose a step of a chart. The steps share `getWidth`, which

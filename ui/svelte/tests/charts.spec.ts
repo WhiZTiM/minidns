@@ -4,15 +4,15 @@ test.describe('of the cluster', () => {
   test.use({ start: '/health/cluster' })
 
   test('the arrow keys read the same moment in every chart', async ({ page }) => {
-    const made = page.getByRole('slider', { name: 'Made' })
-    const link = page.getByRole('slider', { name: 'pi-1 to pi-2' })
-    await expect(made).toHaveAttribute('aria-valuetext', '1 change, Now')
-    await made.press('ArrowLeft')
-    await expect(made).toHaveAttribute('aria-valuetext', /^0 changes, \d\d:\d\d$/)
-    const moment = (await made.getAttribute('aria-valuetext'))!.slice(-5)
-    await expect(link).toHaveAttribute('aria-valuetext', new RegExp(`ms, ${moment}$`))
-    await made.blur()
-    await expect(link).toHaveAttribute('aria-valuetext', / ms, Now$/)
+    const changes = page.getByRole('slider', { name: 'Changes' })
+    const role = page.getByRole('slider', { name: 'Node, pi-1' })
+    await expect(changes).toHaveAttribute('aria-valuetext', 'Made 1, Missing on pi-2 0, Missing on nas-1 1, Now')
+    await changes.press('ArrowLeft')
+    await expect(changes).toHaveAttribute('aria-valuetext', /^Made 0, .*, \d\d:\d\d$/)
+    const moment = (await changes.getAttribute('aria-valuetext'))!.slice(-5)
+    await expect(role).toHaveAttribute('aria-valuetext', `Primary, ${moment}`)
+    await changes.blur()
+    await expect(role).toHaveAttribute('aria-valuetext', 'Primary, Now')
   })
 
   test('can be read as a table, which has the period of the address', async ({ page }) => {
@@ -27,17 +27,35 @@ test.describe('of the cluster', () => {
 })
 
 test.describe('of the nodes', () => {
-  test('have a row for every node, also for one that does not answer', async ({ page }) => {
+  test('have a line for every node, and say when one does not answer', async ({ page }) => {
     await page.goto('/health')
-    await expect(page.getByRole('slider', { name: 'Answer time, pi-1' })).toHaveAttribute('aria-valuetext', / ms, Now$/)
-    await expect(page.getByRole('slider', { name: 'CPU, pi-2' })).toHaveAttribute('aria-valuetext', /%, Now$/)
-    await expect(page.getByRole('slider', { name: 'CPU, nas-1' })).toHaveAttribute('aria-valuetext', 'No answer, Now')
+    const cpu = page.getByRole('slider', { name: 'CPU' })
+    await expect(cpu).toHaveAttribute('aria-valuetext', /^pi-1 [\d.]+%, pi-2 [\d.]+%, nas-1 No answer, Now$/)
+    await expect(cpu.locator('.line')).toHaveCount(3)
+  })
+
+  test('a node keeps its colour when others are hidden', async ({ page }) => {
+    await page.goto('/health')
+    const getColor = () =>
+      page.getByRole('listitem').filter({ hasText: 'pi-2' }).first().locator('i').evaluate((key) => getComputedStyle(key).backgroundColor)
+    const color = await getColor()
+    await page.goto('/health?nodes=pi-2')
+    await expect(page.getByRole('listitem').filter({ hasText: 'pi-1' })).toHaveCount(0)
+    expect(await getColor()).toBe(color)
+  })
+
+  test('pointing at a node in a legend fades the others in every chart', async ({ page }) => {
+    await page.goto('/health')
+    await page.getByRole('listitem').filter({ hasText: 'pi-1' }).first().hover()
+    await expect(page.getByRole('slider', { name: 'CPU' }).locator('.faded')).toHaveCount(2)
+    await page.getByRole('heading', { name: 'Health' }).hover()
+    await expect(page.locator('.faded')).toHaveCount(0)
   })
 
   test('can be of one node, of more, or of all', async ({ page }) => {
     await page.goto('/health')
     const nodes = page.getByRole('combobox', { name: 'Nodes' })
-    const cpu = page.getByRole('slider', { name: 'CPU' })
+    const cpu = page.getByRole('slider', { name: 'CPU' }).locator('.line')
     await expect(cpu).toHaveCount(3)
     await nodes.click()
     await page.getByRole('option', { name: 'pi-1' }).click()
@@ -66,18 +84,10 @@ test.describe('of the nodes', () => {
     await expect(page.getByRole('combobox', { name: 'Nodes' })).toHaveText('All nodes')
   })
 
-  test('every row is equally high, and high enough to see a jump', async ({ page }) => {
-    await page.goto('/health')
-    const charts = page.getByRole('slider')
-    await expect(charts).toHaveCount(24)
-    const heights = await charts.evaluateAll((elements) => elements.map((chart) => chart.getBoundingClientRect().height))
-    expect(new Set(heights)).toEqual(new Set([68]))
-  })
-
   test('a machine that does not tell its temperature says so', async ({ page }) => {
     await page.goto('/health?state=fine')
-    const temperature = page.getByRole('slider', { name: 'Temperature, nas-1' })
-    await expect(temperature).toHaveAttribute('aria-valuetext', 'Not known, Now')
+    const temperature = page.getByRole('slider', { name: 'Temperature' })
+    await expect(temperature).toHaveAttribute('aria-valuetext', /nas-1 Not known, Now$/)
   })
 
   test('can be read as a table', async ({ page }) => {
