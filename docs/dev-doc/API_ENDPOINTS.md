@@ -103,7 +103,8 @@ The checks of the headers, all in `app/api/headers.go` and `etag.go`:
 | `X-Request-Id` | Ignored. The server always makes its own |
 
 The log has the pattern of the route, not the path. It never has headers, the query or the body, because those can hold
-secrets and the names that somebody looks up. Keep it that way in handlers.
+secrets and the names that somebody looks up. Keep it that way in handlers. Writes and answers from 500 on are logged at
+info. Reads that worked and refused requests are only logged at debug, because the UI asks every few seconds.
 
 ## What is still a stub
 

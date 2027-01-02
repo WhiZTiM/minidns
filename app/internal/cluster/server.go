@@ -1,17 +1,17 @@
 package cluster
 
 import (
-	"bytes"
 	"context"
 	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log"
 	"log/slog"
 	"net"
 	"net/http"
 	"time"
+
+	"github.com/WhiZTiM/minidns/app/internal/logging"
 )
 
 // shutdownTimeout is how long messages in progress may take to finish at shutdown.
@@ -42,7 +42,7 @@ func newServer(postOffice *PostOffice, members *Members, logger *slog.Logger) *S
 		WriteTimeout:      10 * time.Second,
 		IdleTimeout:       time.Minute,
 		MaxHeaderBytes:    16 << 10,
-		ErrorLog:          log.New(&serverErrorLog{logger}, "", 0),
+		ErrorLog:          logging.NewHTTPErrorLog(logger),
 	}
 
 	return s
@@ -115,20 +115,4 @@ func (s *Server) receiveMessage(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	w.Write(encoded)
-}
-
-// serverErrorLog logs the errors of the HTTP server. Failed TLS handshakes are only logged for debugging, because
-// a node with a wrong certificate causes one every few seconds.
-type serverErrorLog struct {
-	logger *slog.Logger
-}
-
-func (l *serverErrorLog) Write(message []byte) (int, error) {
-	level := slog.LevelWarn
-	if bytes.Contains(message, []byte("TLS handshake error")) {
-		level = slog.LevelDebug
-	}
-
-	l.logger.Log(context.Background(), level, string(bytes.TrimSpace(message)))
-	return len(message), nil
 }

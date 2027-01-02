@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/netip"
 	"slices"
 	"time"
@@ -43,6 +44,8 @@ type Upstream struct {
 	policy   DnsExchangePolicy
 	client   *dns.Client
 	metrics  *metrics.Set
+	logger   *slog.Logger
+	health   upstreamHealth
 }
 
 // UpstreamOption configures an [Upstream].
@@ -65,6 +68,12 @@ func WithMetrics(set *metrics.Set) UpstreamOption {
 	return func(u *Upstream) { u.metrics = set }
 }
 
+// WithLogger sets where to log that a server stopped answering queries from [Upstream.Forward], or answers again. By
+// default that is not logged.
+func WithLogger(logger *slog.Logger) UpstreamOption {
+	return func(u *Upstream) { u.logger = logger }
+}
+
 // NewUpstream returns a resolver with the given options applied over the defaults.
 func NewUpstream(opts ...UpstreamOption) *Upstream {
 	u := &Upstream{
@@ -72,6 +81,8 @@ func NewUpstream(opts ...UpstreamOption) *Upstream {
 		policy:   UDPFirst,
 		client:   dns.NewClient(),
 		metrics:  metrics.NewSet(),
+		logger:   slog.New(slog.DiscardHandler),
+		health:   upstreamHealth{failures: make(map[UpstreamResolver]int)},
 	}
 	for _, opt := range opts {
 		opt(u)
@@ -137,7 +148,11 @@ func (u *Upstream) Forward(ctx context.Context, query *dns.Msg) (*dns.Msg, error
 		reply, err := u.exchange(attemptCtx, server, forwarded)
 		cancel()
 		if err == nil {
+			u.health.recordAnswer(server, u.logger)
 			return reply, nil
+		}
+		if ctx.Err() == nil { // Otherwise the caller gave up, which says nothing about the server.
+			u.health.recordFailure(server, err, u.logger)
 		}
 		failed = append(failed, server)
 		errs = append(errs, fmt.Errorf("forward to %s: %w", server.Addr, err))

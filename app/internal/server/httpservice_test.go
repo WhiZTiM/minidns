@@ -1,11 +1,14 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"crypto/tls"
 	"io"
+	"log/slog"
 	"net"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 )
@@ -216,5 +219,32 @@ func TestHTTPServiceAddressInUse(t *testing.T) {
 			}
 			checkClosed(t, free.Addr().String())
 		})
+	}
+}
+
+func TestHTTPServiceLogsFailedHandshakesOnlyForDebugging(t *testing.T) {
+	var logged bytes.Buffer // Read after the server has stopped.
+	s := NewHTTPService(
+		HTTPConfig{HTTPSAddr: "127.0.0.1:0"},
+		http.HandlerFunc(answerWithPath),
+		WithLogger(slog.New(slog.NewTextHandler(&logged, &slog.HandlerOptions{Level: slog.LevelDebug}))),
+	)
+	if err := s.Listen(); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	served := make(chan error, 1)
+	go func() { served <- s.Run(ctx) }()
+
+	if conn, err := tls.Dial("tcp", s.secure.Addr().String(), nil); err == nil {
+		conn.Close()
+		t.Error("the generated certificate was trusted")
+	}
+	cancel()
+	if err := wait(t, served); err != nil {
+		t.Error(err)
+	}
+	if !strings.Contains(logged.String(), `level=DEBUG msg="http: TLS handshake error`) {
+		t.Errorf("log = %s", &logged)
 	}
 }

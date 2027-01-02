@@ -6,12 +6,20 @@ import (
 	"os"
 
 	"github.com/spf13/cobra"
+
+	"github.com/WhiZTiM/minidns/app/internal/logging"
 )
 
 func main() {
-	logger := slog.New(slog.NewTextHandler(os.Stderr, nil))
-	if err := newRootCmd().Execute(); err != nil {
-		logger.Error("command failed", "error", err)
+	stderr := logging.NewQueuedWriter(os.Stderr)
+	cmd := newRootCmd()
+	cmd.SetErr(stderr) // Commands log to it.
+	err := cmd.Execute()
+	if err != nil {
+		slog.New(slog.NewTextHandler(stderr, nil)).Error("command failed", "error", err)
+	}
+	stderr.Close()
+	if err != nil {
 		os.Exit(1)
 	}
 }

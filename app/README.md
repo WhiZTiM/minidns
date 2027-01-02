@@ -44,6 +44,8 @@ The API answers only if the `Host` header is `localhost`, an address of the syst
 `--http-allowed-host` for each. Nobody can sign in yet, so everything but the description is refused. Only with `--dev`,
 and only if every HTTP and HTTPS listener is on a loopback IP address, whoever reaches the API is root.
 
+The log goes to standard error. If nobody reads it, entries are dropped and counted, and the server goes on.
+
 In a container with a memory limit, the server keeps its own memory below 80% of it where it can. Set `GOMEMLIMIT`,
 such as `GOMEMLIMIT=100MiB`, to choose another limit, or to have one outside a container.
 

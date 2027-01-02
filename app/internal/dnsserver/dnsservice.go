@@ -181,7 +181,7 @@ func (s *DNSService) answerQuery(ctx context.Context, w dns.ResponseWriter, quer
 	reply := dnsutil.SetReply(query)
 	reply.RecursionAvailable = true
 	if err != nil {
-		s.logger.Warn("query failed", "error", err)
+		s.logger.Debug("query failed", "error", err) // The resolver logs when a server stops answering.
 		s.sendReply(w, reply, dns.RcodeServerFailure)
 		return
 	}

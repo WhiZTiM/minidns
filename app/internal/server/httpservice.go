@@ -10,6 +10,8 @@ import (
 	"net"
 	"net/http"
 	"time"
+
+	"github.com/WhiZTiM/minidns/app/internal/logging"
 )
 
 // shutdownTimeout is how long requests in progress may take to finish at shutdown. It is longer than the 5
@@ -56,7 +58,7 @@ func NewHTTPService(config HTTPConfig, handler http.Handler, opts ...HTTPService
 		WriteTimeout:      10 * time.Second,
 		IdleTimeout:       time.Minute,
 		MaxHeaderBytes:    16 << 10,
-		ErrorLog:          slog.NewLogLogger(s.logger.Handler(), slog.LevelWarn),
+		ErrorLog:          logging.NewHTTPErrorLog(s.logger),
 	}
 	return s
 }

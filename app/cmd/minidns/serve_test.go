@@ -1,12 +1,25 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"net"
+	"os"
+	"os/exec"
 	"strings"
 	"testing"
+	"time"
 )
+
+// TestMain lets a test run minidns as a process of its own: this program, with MINIDNS_RUN_MAIN set.
+func TestMain(m *testing.M) {
+	if os.Getenv("MINIDNS_RUN_MAIN") != "" {
+		main()
+		return
+	}
+	os.Exit(m.Run())
+}
 
 // Every case fails to start, and the error shows which address the command chose. The addresses are in use, so
 // nothing is served.
@@ -68,5 +81,30 @@ func TestServeClusterListenerIsIgnored(t *testing.T) {
 	}
 	if !strings.Contains(stderr.String(), "--cluster-listener is ignored") {
 		t.Errorf("no warning in %q", stderr.String())
+	}
+}
+
+// Without protection, the first entry after the reader of the log is gone ends the process with SIGPIPE.
+func TestServeOutlivesTheReaderOfItsLog(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, os.Args[0], "serve", "--http-listener", "127.0.0.1:0")
+	cmd.Env = append(os.Environ(), "MINIDNS_RUN_MAIN=1")
+	stderr, err := cmd.StderrPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	log := bufio.NewScanner(stderr)
+	for log.Scan() && !strings.Contains(log.Text(), "listening") {
+	}
+	stderr.Close()
+	if err := cmd.Process.Signal(os.Interrupt); err != nil { // It logs that it shuts down.
+		t.Fatal(err)
+	}
+	if err := cmd.Wait(); err != nil {
+		t.Errorf("minidns did not stop cleanly: %v", err)
 	}
 }

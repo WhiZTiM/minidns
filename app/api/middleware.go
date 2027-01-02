@@ -3,6 +3,7 @@ package api
 import (
 	"crypto/rand"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"runtime/debug"
 	"slices"
@@ -96,11 +97,23 @@ func (a *API) logRequest(next http.Handler) http.Handler {
 			if isAborted {
 				attrs = append(attrs, "aborted", true)
 			}
-			a.logger.Info("API request", attrs...)
+			a.logger.Log(req.Context(), requestLogLevel(state, isAborted), "API request", attrs...)
 		}()
 		next.ServeHTTP(w, req)
 		isAborted = false
 	})
+}
+
+// requestLogLevel leaves reads that worked and requests that were refused to debugging. The UI asks every few seconds,
+// also after its session has ended.
+func requestLogLevel(state *requestState, isAborted bool) slog.Level {
+	status := state.response.status
+	isRead := state.route != nil && !state.route.IsWrite
+	isRefused := status >= 400 && status < 500
+	if !isAborted && (isRefused || isRead && status < 500) {
+		return slog.LevelDebug
+	}
+	return slog.LevelInfo
 }
 
 // panicError is what a handler panicked with.

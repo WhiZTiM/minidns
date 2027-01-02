@@ -43,6 +43,8 @@ func newServeCmd() *cobra.Command {
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			logger := slog.New(slog.NewTextHandler(cmd.ErrOrStderr(), nil))
+			// Otherwise the server ends when the program that reads its log does.
+			signal.Ignore(syscall.SIGPIPE)
 			limitMemory(logger)
 
 			if dev && config.HTTPAddr == "" && config.HTTPSAddr == "" {
@@ -92,7 +94,10 @@ func newServeCmd() *cobra.Command {
 			if dnsAddr != "" {
 				services = append(services, dnsserver.NewDNSService(
 					dnsAddr,
-					resolver.NewUpstream(resolver.WithMetrics(metricsSet)),
+					resolver.NewUpstream(
+						resolver.WithLogger(logger),
+						resolver.WithMetrics(metricsSet),
+					),
 					dnsserver.WithLogger(logger),
 					dnsserver.WithMetrics(metricsSet),
 				))

@@ -35,7 +35,8 @@ func TestRequestID(t *testing.T) {
 
 func TestLogHasNothingPrivate(t *testing.T) {
 	var log bytes.Buffer
-	a := newTestAPI(t, asUser(RoleRoot), WithLogger(slog.New(slog.NewTextHandler(&log, nil))))
+	everything := &slog.HandlerOptions{Level: slog.LevelDebug}
+	a := newTestAPI(t, asUser(RoleRoot), WithLogger(slog.New(slog.NewTextHandler(&log, everything))))
 	handler := a.NewHandler([]Route{{Method: "POST", Path: "/zones/{zone}", Handler: answerOK, Role: RoleEditor, IsWrite: true}})
 	recorder := send(handler, newTestRequest("POST", "/zones/private-1?token=private-2", "private-3",
 		"Authorization: Bearer private-4", "Cookie: session=private-5", "X-CSRF-Token: private-6", "Idempotency-Key: private-7"))
@@ -52,6 +53,45 @@ func TestLogHasNothingPrivate(t *testing.T) {
 		if !strings.Contains(got, want) {
 			t.Errorf("no %q in %s", want, got)
 		}
+	}
+}
+
+func TestRequestLogLevel(t *testing.T) {
+	answerWith := func(status int) Handler {
+		return func(w http.ResponseWriter, _ *http.Request) error {
+			w.WriteHeader(status)
+			return nil
+		}
+	}
+	abort := func(http.ResponseWriter, *http.Request) error { panic(http.ErrAbortHandler) }
+	for name, tt := range map[string]struct {
+		handler Handler
+		isWrite bool
+		want    string
+	}{
+		"read":          {answerWith(200), false, "DEBUG"},
+		"refused read":  {answerWith(403), false, "DEBUG"},
+		"failed read":   {answerWith(503), false, "INFO"},
+		"aborted read":  {abort, false, "INFO"},
+		"write":         {answerWith(200), true, "INFO"},
+		"refused write": {answerWith(409), true, "DEBUG"},
+		"failed write":  {answerWith(503), true, "INFO"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var log bytes.Buffer
+			everything := &slog.HandlerOptions{Level: slog.LevelDebug}
+			a := newTestAPI(t, asUser(RoleRoot), WithLogger(slog.New(slog.NewTextHandler(&log, everything))))
+			handler := a.NewHandler([]Route{{
+				Method: "POST", Path: "/a", Handler: tt.handler, Role: RoleEditor, IsWrite: tt.isWrite,
+			}})
+			func() {
+				defer func() { _ = recover() }() // An aborted request panics all the way, as net/http expects.
+				send(handler, newTestRequest("POST", "/a", ""))
+			}()
+			if !strings.Contains(log.String(), "level="+tt.want+` msg="API request"`) {
+				t.Errorf("not logged as %s: %s", tt.want, &log)
+			}
+		})
 	}
 }
 
