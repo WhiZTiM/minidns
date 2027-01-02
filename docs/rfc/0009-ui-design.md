@@ -138,9 +138,9 @@ At most one is shown in full, in this order, with "and 1 more" beside it:
 | Order | Condition | Text | Action |
 | --- | --- | --- | --- |
 | 1 | This node cannot be reached | "Lost contact with pi-2. Retrying." | Links to the other nodes' addresses |
-| 2 | Safe mode | "2 changes were reverted because DNS stopped working on pi-1. Only root can make changes." | Review |
+| 2 | Safe mode | "pi-1 only forwards: it failed to start 3 times. Local names and blocking are off there." | Review |
 | 3 | Changes that were set aside | "2 changes made on pi-2 while it was disconnected were not applied." | Review |
-| 3a | A quarantined node | "pi-2 is using its last working configuration, because a change stopped DNS there." | Review |
+| 3a | DNS stopped after a change | "DNS stopped answering on pi-1 after 'Change upstream quad9', a minute ago." | Undo |
 | 3b | A handover was given up | "pi-1 could not take over as primary. pi-2 is still the primary." | Details |
 | 4 | No primary | "The cluster is choosing a primary. Changes can be saved again in a few seconds." | None. It clears itself |
 | 5 | Another halting condition | The reason and what clears it, from the API | Depends on the condition |
@@ -455,10 +455,9 @@ from the query log, with a field for the name.
   others, terms and journal positions.
 - Each node shows two separate things: its health, and whether it could be primary. A node whose
   upstreams are all down is unhealthy and can still be primary. A node that cannot be primary says
-  why: still syncing, an older version, a damaged database, or quarantined.
-- A **quarantined** node is one that a change broke. It is answering from its last good
-  configuration. Its row names the change and offers root two actions: revert that change for the
-  cluster, or open the node's overrides.
+  why: still syncing, an older version, a damaged database, or in safe mode.
+- A node in **safe mode** only forwards, because its process failed to start several times. Its
+  row says since when, and offers "Start normally" to an admin.
 
 Adding a node is one form that takes the node's address and weight. It says before the user confirms
 that the new node's own configuration, users included, will be replaced by the cluster's. Progress
@@ -496,21 +495,24 @@ the buttons.
 
 Problems are in plain words, with the assertion's name below for searching and scripts.
 
-After an automatic revert, a banner and the Health tab name the assertion that failed and the node,
-and list every change that was reverted. A revert covers all changes still within their 60 seconds,
-so there may be several, and some were reverted only because they were recent. Each has its own
-actions:
+**When DNS stops after a change.** If a check that depends on the configuration starts to fail
+within a minute of a change, the banner and the Health tab name that change and the node, and offer
+"Undo". Nothing is undone unless someone chooses it, because the pairing can be wrong: the internet
+may have failed just then.
 
-- "Apply again" re-applies a change that was not the cause.
-- "Edit and try again" opens the normal form with the failed values filled in.
-- "Leave safe mode" keeps the restored configuration and lets other users make changes again.
-- If the cluster still fails after the revert, the heading becomes "Safe mode: DNS is still
-  failing", and failing checks take the place of the explanation.
+**When a risky change does not answer.** Saving an upstream, an upstream group, a routing rule or
+the default group is refused if nothing answers through it. The form stays open and says what was
+tried: "quad9 (192.0.2.53, DoT) did not answer within 2 seconds." Beside "Try again" is "Save
+anyway", for an upstream that is down for the moment.
 
-**During probation.** For 60 seconds after a change to upstreams, rules or settings, the
-confirmation message stays and reads "Saved. Watching DNS for 60 seconds." It then becomes "Saved"
-or the page above. Record and name edits get the plain "Saved", to avoid noise in the most common
-task.
+**Safe mode.** A node whose process failed to start three times only forwards. Its page says so at
+the top: "pi-1 is in safe mode. It forwards every query, so the internet works. Local names and
+blocking are off on this node." Below that:
+
+- What is known about the failed starts, with the times.
+- The configuration pages, which work as usual, so that the cause can be repaired.
+- "Start normally", for an admin. If the node fails again, it is back in safe mode after the next
+  start, and the page says that this happened.
 
 ### Settings
 
@@ -551,7 +553,7 @@ flowchart LR
     res -- "retryable, or<br/>no response" --> retry["Form stays open:<br/>Try again"]
     retry -- "same key if<br/>nothing was edited" --> save
     res -- "fields are wrong, or<br/>changed by someone else" --> fix["Form stays open:<br/>errors or both versions"] --> save
-    res -- "safe mode<br/>or halted" --> wait["Form stays open:<br/>what has to be settled first"]
+    res -- "halted" --> wait["Form stays open:<br/>what has to be settled first"]
 ```
 
 **When a write is refused**, the form stays open with everything in it:
@@ -562,7 +564,8 @@ flowchart LR
 | Timeout, or no response | "We do not know whether this was saved." with "Try again". The same idempotency key makes this safe |
 | `version_mismatch` | "Sam changed this while you were editing." Shows both versions, with "Use theirs" and "Keep editing mine" |
 | `validation_failed` | Errors next to the fields, and focus moves to the first one |
-| `safe_mode`, `halted` | The matching banner's text and link. No "Try again", as trying again will not help |
+| `halted` | The matching banner's text and link. No "Try again", as trying again will not help |
+| `check_failed` | What was tried and what came back, with "Try again" and "Save anyway" |
 | `forbidden` | "Your role no longer allows this." |
 | `unauthenticated` | A sign-in dialog over the form. After signing in the form is as it was |
 | `rate_limited` | "Try again" after the time in `Retry-After` |
@@ -668,7 +671,7 @@ Below about 768 px:
 | MVP | Shell without cluster parts, setup, a small dashboard, pausing blocking, Lookup, Blocklists, Allowed and blocked, Local DNS with the simple editor, Upstreams without rules |
 | v1 | Query log, Client groups, answers by client, routing rules, Users, Settings, Health and safe mode for one node |
 | v2 | Cluster page, status control with nodes, node selector, node overrides, banners for writes, changes that were not applied, blocking schedules, import from Pi-hole |
-| v3 | Cluster-wide safe mode, totals across nodes |
+| v3 | Totals across nodes |
 
 ### Criteria for the framework
 

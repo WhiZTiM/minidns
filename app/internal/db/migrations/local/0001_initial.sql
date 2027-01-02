@@ -1,12 +1,9 @@
 -- The first schema of local.db. What each table and column is for is in app/sql-schema.sql.
 
 CREATE TABLE node_state (
-  id                INTEGER PRIMARY KEY CHECK (id = 1),
-  boot_counter      INTEGER NOT NULL DEFAULT 0 CHECK (boot_counter >= 0),
-  highest_term      INTEGER NOT NULL DEFAULT 0 CHECK (highest_term >= 0),
-  good_entry        TEXT,
-  quarantined_entry TEXT,
-  CHECK (quarantined_entry IS NULL OR good_entry IS NOT NULL)
+  id           INTEGER PRIMARY KEY CHECK (id = 1),
+  boot_counter INTEGER NOT NULL DEFAULT 0 CHECK (boot_counter >= 0),
+  highest_term INTEGER NOT NULL DEFAULT 0 CHECK (highest_term >= 0)
 ) STRICT;
 
 CREATE TABLE process_start (

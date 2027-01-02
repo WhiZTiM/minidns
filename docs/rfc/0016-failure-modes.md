@@ -83,12 +83,11 @@ flowchart LR
 | The SD card is wearing out or failing | Damaged files | Integrity check, read errors | Few writes by design. A standby takes a copy of the database from the primary. A single node restores from an export |
 | `cluster.db` is damaged on a standby | Cannot apply changes | `store.integrity` | Take a copy of the database from a neighbour. Keep serving the snapshot in memory meanwhile |
 | `cluster.db` is damaged on the primary | Cannot write | `store.integrity` | Step down. Another node takes over and this one takes a copy |
-| `cluster.db` is damaged on a single node | Configuration lost | `store.integrity` | Start from the newest automatic backup of `cluster.db` in the data directory, in safe mode. Otherwise restore from an export |
+| `cluster.db` is damaged on a single node | Configuration lost | `store.integrity` | Start from the newest automatic backup of `cluster.db` in the data directory, and say how old it is. With no backup, start in safe mode and restore from an export |
 | `local.db` is lost | Statistics lost | Startup | Create it again. Configuration is not affected |
-| The last known good entry is gone from the journal, after a copy was loaded or many changes | A node that a change breaks cannot go back | `cluster.quarantined` | It keeps the configuration it has and says so. The other nodes answer |
 | Power is lost during a write | A partial write | Database journal | Transactions. Files are replaced by rename |
 | Memory runs out | The process is killed | `sys.memory`, the soft limit | Fixed budgets, the cache shrinks first, `file` mode for blocklists. The service manager restarts the process |
-| The process crashes repeatedly | DNS is down on this node | Crash counter at startup | Start from the configuration at the last known good journal entry, worked out from the journal, in safe mode. Clients use the other DNS server |
+| The process crashes repeatedly | DNS is down on this node | Crash counter at startup | After three failed starts, start in safe mode: forward every query, with no local names and no blocking, and keep the UI up for the repair. Clients that have another DNS server use it |
 | The clock is wrong or jumps | Wrong TTLs, TLS failures to upstreams | `sys.clock` | The order of the journal does not use clocks. Certificate dates are not checked between nodes. Durations use the monotonic clock |
 | A board with no clock battery starts with only DoT or DoH upstreams | Certificates look invalid, so nothing resolves, so the time is never set | `sys.clock`, `dns.upstream.any` | Not solved. Give such a node one plain upstream, or an address for its time server. See the known gaps |
 | A node is restored from an old disk image or VM snapshot | It holds an old configuration, and perhaps changes nobody else has | Its last journal entry is behind the primary's, or has forked from it | If it is behind, it catches up. If it wrote anything after the restore, it hands those changes to the primary like one side of a split. It cannot bring back a deleted item, because nodes never exchange rows |
@@ -98,7 +97,7 @@ flowchart LR
 | Failure | Effect | Detected by | Compensation |
 | --- | --- | --- | --- |
 | An invalid change | None | Validation before commit | Refused with the reason |
-| A valid change that breaks DNS | DNS fails | Assertions that depend on configuration, during probation | If the primary fails: it reverts everything still on probation and the cluster enters safe mode. If only a standby fails: that node serves from its last known good and asks root |
+| A valid change that breaks DNS | DNS fails | A check before saving, for upstreams, groups and routing rules. Afterwards, assertions that depend on configuration | The write is refused unless it is sent as unchecked. If DNS fails after a change, the UI names the change and offers to undo it. Nothing is reverted automatically |
 | An outage is mistaken for a bad change | A good change is reverted | | Only a changeset that touched the kind of data the failing assertion depends on is blamed. The revert is listed and can be applied again |
 | A change that locks the administrator out | No access to the UI | | Listen addresses are static and cannot be changed remotely. Root reset from the shell |
 | A wrong node override | One node misbehaves | That node's assertions | As for any change. Removing the override is an ordinary write through the primary |
@@ -151,10 +150,10 @@ These have no full answer yet:
 
 1. A single node with a failed disk and no export loses its configuration.
 2. Forged answers from an upstream are not detected until local DNSSEC validation exists.
-3. A change that breaks DNS only for some clients, or only after the probation period, is not caught
-   by safe mode.
-4. If every node applies a bad change and every node then crashes in a loop, recovery depends on each
-   node's own last known good entry, and on the changes after it still being in its journal.
+3. A change that breaks DNS and that nobody is watching, such as one made by a script, stays until a
+   person undoes it. Only upstreams, groups and routing rules are tried before they are saved.
+4. If every node applies a bad change and every node then crashes in a loop, every node forwards
+   only, and local names and blocking are off until a person repairs the configuration.
 5. A blocklist that blocks something important is found only when a user reports it.
 6. Two primaries can each acknowledge a conflicting write. The data is kept and shown, but one user
    will see their change set aside.

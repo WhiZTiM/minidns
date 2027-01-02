@@ -192,7 +192,8 @@ short.
     and while it loads a copy of the database.
 11. Eight nodes with random partitions and healing for a simulated day.
 12. Each side of a split adds a node. Neither addition is applied on the other side without a person.
-13. A changeset that breaks DNS on one node: safe mode and revert.
+13. A node whose process fails to start three times: it forwards only, follows the journal and is
+    not primary while another member is eligible.
 14. Mixed versions: a newer primary writes an item type an older standby does not know, and an older
     standby is offered a copy with a newer schema.
 15. A blocklist update during a split.
@@ -205,8 +206,9 @@ short.
     item stays deleted.
 21. Two sides of a split each make a change that is valid alone and invalid together: one deletes a
     client group, the other uses it. The second is set aside as invalid.
-22. A change breaks DNS on the primary, and another change follows it within the probation period.
-23. An internet outage follows an unrelated change: nothing is reverted and a primary remains.
+22. A change to an upstream that does not answer: refused with `check_failed`, and saved with
+    `unchecked`. A revert of it restores the values from before.
+23. An internet outage follows a change: nothing is reverted and a primary remains.
 24. The highest-weight node returns while writes keep arriving: the handover completes, and no write
     is lost or applied twice.
 25. A handover in which the link fails after the offer was sent, and one in which the primary is

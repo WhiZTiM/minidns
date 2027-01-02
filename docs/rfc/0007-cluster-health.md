@@ -2,14 +2,18 @@
 
 - Status: Draft
 - Author: TBD
-- Date: 2026-12-26
+- Date: 2027-01-02
 
 ## Summary
 
 Each node continuously evaluates a set of **assertions**, small named rules about itself and the
 cluster. Their results give the node a health level: healthy, degraded or unhealthy. Health feeds the
-UI and an endpoint for external checks. **Safe mode** uses some of the same assertions to revert a
-configuration change that breaks DNS.
+UI and an endpoint for external checks.
+
+A configuration change that breaks DNS is handled with four small measures and no automatic revert:
+a risky change is tried before it is saved, every change can be undone, the UI names the change
+after which DNS stopped working, and a node whose process keeps crashing starts in **safe mode**,
+where it only forwards.
 
 Health does not decide which node is primary. That is eligibility, in
 [0005](0005-clustering-design.md).
@@ -17,8 +21,9 @@ Health does not decide which node is primary. That is eligibility, in
 ## Motivation
 
 When DNS misbehaves, the whole network appears to be down, including the path to the UI that would be
-used to fix it. The system therefore has to notice by itself that something is wrong, say what, and
-undo a change that caused it.
+used to fix it. The system therefore has to notice by itself that something is wrong and say what.
+It must make the change that caused it easy to find and to undo, and it must keep the household's
+internet working while a person does that.
 
 ## Proposal
 
@@ -33,8 +38,8 @@ on a timer, and again after every configuration change.
 | `major` | DNS works but part of the product does not |
 | `minor` | Something needs attention eventually |
 
-Examples. The last column says whether a configuration change can cause the assertion to fail, which
-matters for safe mode.
+Examples. The last column says whether a configuration change can cause the assertion to fail. The
+UI uses it to name the change after which an assertion started to fail.
 
 | Assertion | Severity | Rule | From configuration |
 | --- | --- | --- | --- |
@@ -57,7 +62,7 @@ matters for safe mode.
 | `cluster.set_aside` | major | No change that was set aside after a split awaits a decision | No |
 | `cluster.undelivered` | major | This node holds no changes that a primary has still to answer for | No |
 | `cluster.handover` | minor | No handover to a higher-ranked node was given up | No |
-| `cluster.quarantined` | major | This node is serving from its last known good configuration, or would be and cannot | No |
+| `sys.safe_mode` | critical | The node is not in safe mode, where it only forwards | No |
 | `cluster.members` | major | At most eight members, and no member unreachable for long | No |
 | `cluster.versions` | minor | All members can apply all item types and schemas in use | No |
 | `sys.clock` | minor | The clock is plausible, checked against other members | No |
@@ -127,136 +132,147 @@ member is unhealthy.
 `/healthz` and `/metrics` always answer for the node that received them and are never routed.
 `/healthz` reveals only the level. Prometheus reads each node of a cluster separately.
 
-### Safe mode
+### Changes that break DNS
 
-Safe mode protects against a configuration change that is valid but breaks DNS, such as pointing
-every upstream at an address that does not answer. A change that would fail validation never gets
-this far.
+Some changes are valid and still break DNS, such as pointing every upstream at an address that does
+not answer. A change that would fail validation never gets this far.
 
-**Probation.** Every changeset is on probation for a short period after the primary applies it, 60
-seconds by default. A changeset becomes **good** when its probation ends without it being blamed,
-whether or not later changesets have arrived meanwhile. The journal in
-[0006](0006-clustering-data.md) holds the previous value of every item that a changeset changed, and
-it is replicated, so any node that becomes primary can revert those still on probation.
+minidns is run at home by the person who made the change, who is usually looking at the UI when it
+goes wrong. The measures below are chosen for that: they stop the common mistake before it is saved,
+and otherwise make the cause obvious and the way back one click. Nothing is reverted automatically.
+"Alternatives" says why.
 
-**Blame.** A changeset is blamed on a node only when all of these hold:
+| Measure | What it covers |
+| --- | --- |
+| A check before saving | A new upstream, group or rule that does not answer |
+| Undo | Any change, found afterwards to be wrong |
+| Naming the change | DNS stops working soon after a change |
+| Containing a failure | A change that the program cannot apply, or a query that it cannot answer |
+| Safe mode | A process that crashes again and again at start |
 
-- an assertion marked "from configuration" starts to fail
-- that assertion was passing on the node immediately before it applied the change
-- the changeset changed an item of a kind that the assertion declares
-- the node applied the change as it happened, and not while catching up after an absence
+#### A check before saving
 
-An internet outage that follows an edit to a record therefore blames nothing. One that follows an
-edit to an upstream can still be blamed wrongly, so the revert is always visible and easy to undo, as
-described below.
+A change to how names are forwarded is tried before it is accepted. The primary does this as part of
+the write:
 
-**When the primary is the one that fails.** The primary reverts by itself:
+| Changed | Tried |
+| --- | --- |
+| An upstream | A query is sent to it as it would be after the change |
+| An upstream group, a routing rule, or `dns.upstream.default` | The group that queries would go to has at least one upstream that answers |
 
-1. It writes one **revert**: a changeset that restores the previous values of every item changed by
-   the changesets still on probation. It is validated like any write.
-2. The revert reaches the standbys like any other changeset, so the cluster converges on data that
-   works.
-3. The cluster enters safe mode. The safe mode state is a replicated item, so it survives a change
-   of primary.
+- If the check fails, the write is refused with `check_failed`, and the response says what was tried
+  and what came back. Nothing is saved.
+- The same request with `unchecked=true` saves it anyway. That is needed: an upstream may be down
+  for the moment, or the internet may be down and the change is the repair.
+- The check has a short timeout for each upstream, and upstreams are tried at the same time.
+- An import is checked once, as a whole.
+- It runs on the primary only. A standby on another part of the network may not reach the same
+  upstream, and shows that as `dns.upstream.any` on that node.
 
-All nodes run the same configuration. A change that is broken everywhere therefore breaks the
-primary too, and this rule catches it.
+Other kinds of change are not tried. A record, a filter entry or a client group cannot stop DNS as a
+whole.
 
-```mermaid
-sequenceDiagram
-    participant U as Admin
-    participant P as Primary
-    participant S as Standby
-    U->>P: change, changeset 42
-    P->>P: validate, commit, swap snapshot, start probation
-    P->>S: sync changeset 42
-    S->>S: swap snapshot
-    Note over P: dns.upstream.any starts failing on the primary
-    P->>P: write changeset 43, which restores the old values
-    P->>S: sync changeset 43
-    P->>P: swap snapshot, assertions pass
-    S->>S: swap snapshot
-    Note over P,S: safe mode, only root may write
-    U->>P: root reviews, edits and tries again, or leaves safe mode
-```
+#### Undo
 
-**When only a standby fails.** A change that breaks one standby and not the primary is specific to
-that node. Reverting it for the whole cluster would be wrong, so the standby **quarantines** itself:
+Every changeset in the journal holds the value of each item before the change, as
+[0006](0006-clustering-data.md) defines. A **revert** is a new changeset that writes those values
+back.
 
-1. It rebuilds its snapshot from its own last known good configuration and serves from that. DNS
-   recovers at once on this node.
-2. It keeps following the journal, so its data stays in step with the cluster. Only the snapshot it
-   serves from is older.
-3. It raises `cluster.quarantined`, naming the changeset, and reports it in its heartbeat. Every
-   node's UI shows a banner that offers root two actions: revert the changeset for the cluster, or
-   fix the node, for example with a node override. If later changesets have changed the same
-   items, the revert restores only the items that nothing has changed since, lists the rest, and
-   is validated like any write.
-4. It leaves quarantine when a later configuration passes on it.
+- It is offered in the message that follows a save, and for any changeset on the audit page whose
+  changes the journal still holds.
+- It is validated like any write and needs the role that the change itself needed.
+- If a later changeset has changed one of the same items, the revert restores only the items that
+  nothing has changed since, and lists the rest.
+- A change that was written as several changesets, such as an import, is reverted as one, newest
+  first.
 
-A quarantined node is not eligible to be primary. The one exception is when no other node is
-eligible: it may then take over. It reverts nothing by itself, because the changeset it quarantined
-may be old and have later work built on it. It enters safe mode, keeps serving from its last known
-good configuration, and leaves the decision to root.
+#### Naming the change
 
-**Last known good.** Each node remembers, in `local.db`, the newest journal entry under which its own
-assertions passed for a probation period. It keeps no copy of that configuration. When it needs it,
-for quarantine or at startup, it works it out in memory: the items as they are, with the `before`
-values of every later journal entry put back, newest first. `cluster.db` is not changed, so the node
-keeps following the journal.
+When an assertion marked "from configuration" starts to fail on a node within a minute of that node
+applying a changeset, and the changeset changed an item of a kind that the assertion declares, the
+node reports the changeset with the failing assertion.
 
-The mark is local and is not synced. If the entry it names is no longer in the node's journal, or
-the changes after it were removed, the node has nothing to go back to. That can happen after it took
-a copy of the database, or after more than the kept number of changesets. The node then keeps the
-configuration it has, reports `cluster.quarantined` as failing with that reason, and leaves the rest
-to root and to the other nodes.
+The UI shows it as a banner: "DNS stopped answering on pi-1 after 'Change upstream quad9', a minute
+ago", with "Undo". Nothing happens unless a person chooses it. The pairing can be wrong, for example
+when the internet fails just after an upstream was edited, and a person can tell.
 
-**In safe mode:**
+#### Containing a failure
 
-- Only root can write.
-- The UI shows which changesets were reverted, which assertion failed and on which node. Changesets
-  that were reverted only because they shared the probation period with the blamed one are listed,
-  each with an offer to apply it again.
-- Root leaves safe mode explicitly, or by applying a new change that passes probation.
+- **A changeset that cannot be applied to the snapshot** leaves the snapshot as it was. The primary
+  tries this before it commits, so there the write is refused. A standby that cannot apply what the
+  primary accepted, which should only happen between versions, keeps answering from the snapshot it
+  has and fails `dns.snapshot.valid`, naming the changeset.
+- **A failure while answering one query** ends that query and no other. It is counted and logged.
 
-**Startup.** If the process has exited abnormally several times within a few minutes, it starts from
-the last known good configuration, quarantined. This covers a change that crashes the process before
-probation can act.
+After these two, a configuration can only stop the process by exhausting memory or by a fault in the
+runtime.
 
-**Limits.**
+#### Safe mode
 
-- A revert is never reverted automatically. If the cluster is still failing afterwards, it stays in
-  safe mode and waits for a person.
-- A revert never touches users, tokens, session signing keys, cluster members or weights. Restoring
-  one of those would give back access that someone had deliberately removed, or change who is
-  primary. Changes to them are not subject to probation.
-- If a split is in progress, the revert is an ordinary changeset, and is handled like one when the
-  split heals.
-- Blocklist updates are not changesets. A list that fails to compile is simply not swapped in.
+Safe mode is for a process that keeps dying at start, whatever the cause. Each node counts its own
+starts in `local.db`. If the last three all ended without running for a few minutes and without a
+clean stop, the next start is in safe mode. The decision counts starts and does not compare times,
+because the clock of a board that has just started is often wrong.
+
+In safe mode the node does as little as possible and keeps the internet working:
+
+- **DNS forwards every query.** There are no local names, no blocking and no rules by client. The
+  configuration is not loaded into the DNS engine at all.
+- **The upstreams** are those of the default upstream group, if the configuration can be read. If it
+  cannot, they are the resolvers that the operating system has, leaving out this node's own
+  addresses.
+- **The API and the UI work as usual,** with the usual roles, so that the configuration can be
+  repaired. Every page shows that the node is in safe mode and why.
+- **`sys.safe_mode` fails,** so the node is unhealthy, `/healthz` fails and a virtual IP moves to
+  another node.
+- **In a cluster the node keeps following the journal,** so its data stays in step. It is not
+  eligible to be primary while another member is.
+
+The node leaves safe mode when an admin chooses "Start normally", or when the process is restarted
+after something was changed. If it dies again in the same way, it is in safe mode again at the next
+start.
+
+What household members see in safe mode is the internet without ad blocking, and local names that do
+not resolve. That is much less than what they see when DNS is down.
+
+A single node whose `cluster.db` is damaged starts from its newest automatic backup
+([0006](0006-clustering-data.md)) and says how old it is. With no backup it starts in safe mode.
 
 ## Alternatives
 
 - **Health from heartbeats only.** A node can exchange heartbeats perfectly while its DNS socket is
   closed.
 - **Health decides who is primary.** See [0005](0005-clustering-design.md). It leaves no primary
-  during an internet outage, and a primary that is unhealthy could not write the revert that would
-  make it healthy again.
-- **Any failing node reverts the change for the cluster.** A standby with a local fault, such as
-  another program on port 53, would undo a good change for everyone.
-- **One changeset on probation at a time**, refusing other writes meanwhile. Reverts are then exact,
-  but the second of two quick edits is refused for a minute.
-- **Revert to each node's own last known good.** Nodes would revert to different points. The
-  replicated journal gives the cluster one definition of what is reverted.
-- **Require confirmation of every change**, as some routers do: revert unless the user clicks "keep"
-  within a minute. Reliable, but tedious for routine edits. It could be offered for risky settings.
+  during an internet outage, and a primary that is unhealthy could not accept the change that
+  would make it healthy again.
+- **Automatic revert.** An earlier draft put every changeset on probation for 60 seconds. If an
+  assertion then started to fail on the primary, the primary reverted everything on probation, and
+  the cluster entered a mode in which only root could write. It protects a change that nobody is
+  watching, which is rare at home. Its judgement can be wrong: an internet outage just after an
+  upstream was edited reverts a good change and locks the cluster. It also needed rules for blame,
+  for several changes on probation together and for applying the innocent ones again.
+- **A standby that quarantines itself.** In the same draft, a standby that a change broke answered
+  from an older configuration while the cluster used the new one. All nodes run the same
+  configuration, so a change that breaks one node alone is unusual, and a node that must differ has
+  node overrides. The cost was two nodes of one cluster answering differently, and a further
+  condition on who may be primary.
+- **Starting from the last known good configuration** after repeated crashes, worked out from the
+  journal. It keeps local names and blocking, but helps only when a recent change is the cause, and
+  each node must keep a mark that can go stale. Forwarding needs no history and also covers a
+  damaged database.
+- **Confirming every risky change**, as some routers do: revert unless the user clicks "keep" within
+  a minute. Reliable, and tedious. The check before saving catches the same mistakes without a
+  second click.
 
 ## Open questions
 
-1. Is 60 seconds the right probation period? Some failures, such as memory growth, appear later.
+1. Which other changes deserve a check before saving? A blocklist that would block a name that
+   the household depends on is a candidate.
 2. Should an unhealthy node stop answering DNS, so that clients fail over to another server, or keep
    answering as well as it can? The proposal is to keep answering.
 3. Should `/healthz` return a failure for `degraded` 2, so that a virtual IP moves away sooner?
 4. What should `sys.clock` do on a single node, where there is nothing to compare with?
-5. Should an upstream outage be told apart from a bad upstream setting before blaming a changeset
-   that changed upstreams, for example by checking whether the upstreams from before the change
-   still answer?
+5. Should a node in safe mode have upstreams of its own in `config.yaml`, for when the configuration
+   cannot be read and the operating system's resolver is the node itself?
+6. Is three failed starts the right number, and should the node also try a normal start again by
+   itself after some hours?

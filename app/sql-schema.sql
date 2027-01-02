@@ -1,4 +1,4 @@
--- minidns: SQLite schema, sixth draft for review. Nothing in the code uses it yet.
+-- minidns: SQLite schema, seventh draft for review. Nothing in the code uses it yet.
 --
 -- It follows RFC 0006 as revised on 2027-01-02, which is a draft. How nodes follow the journal, copy
 -- the database and heal after a split is described there and not repeated here.
@@ -182,9 +182,6 @@ CREATE TABLE item (
 --                        { "cluster_id": "..." }
 --   cluster_member       [v2]   id: node ID
 --                        { "name": "pi-2", "weight": 10, "address": "pi-2.home.example.com:6813" }
---   safe_mode            [v1]   id: "safe_mode".  Exists while safe mode is on
---                        { "entered_at": 0, "node": "...", "assertion": "dns.upstream.any",
---                          "revert_changeset": "..." }
 --   set_aside            [v2]   id: the id of the changeset that could not be made again.  SECRET in part
 --                        { "node": "...", "author": "ada", "at": 0, "summary": "Change nas",
 --                          "reason": "changed_since" | "invalid" | "depends" | "membership" | "too_old",
@@ -226,7 +223,6 @@ CREATE TABLE item (
 --   sys.download.stall_timeout       30s        blocklist.stallTimeout
 --   sys.download.timeout             10m        blocklist.downloadTimeout
 --   cluster.heartbeat.interval       2s         RFC 0005
---   safe_mode.probation              60s        RFC 0007
 --   clients.retention                30d        proposed, see client in local.db
 --   stats.top.size                   25         proposed, see stat_bucket. From 10 to 255
 --   querylog.memory.entries          10000      proposed, RFC 0004
@@ -255,7 +251,7 @@ CREATE TABLE item (
 --             kind      user     a person or a token, through the API
 --                       system   minidns itself, such as the list_manifest items after a refresh
 --                       reset    the root password, from a node's shell (RFC 0013)
---                       revert   an undo, by a person or by safe mode (RFC 0007). "reverts" names it
+--                       revert   an undo, by a person (RFC 0007). "reverts" names it
 --                       replay   a change from another history, made again here after a split
 --                       aside    such a change that could not be made. It writes a set_aside item
 --             A standby does not check kind, so a newer primary may use one that it does not know.
@@ -279,8 +275,6 @@ CREATE TABLE item (
 --     needs one takes a copy of the database. Rows are deleted beyond the last 50,000: until then
 --     seq, id and chain let a node that was away find the last entry that it shares with the
 --     primary. Both numbers are suggestions.
---   * Whether an entry is still in probation (RFC 0007) is not stored. Each node knows it about
---     itself: it is every entry after node_state.good_entry, in local.db.
 CREATE TABLE journal (
   -- The place in the history, going up by one. After a split a node gives up its own entries from
   -- where the histories parted, and the primary's take those numbers.
@@ -314,30 +308,15 @@ PRAGMA user_version = 1;
 --   * highest_term is the highest election number that this node has seen or claimed, saved before
 --     it claims to be primary.
 --
--- Two marks for safe mode (RFC 0007). They name journal entries by id, because a seq can come to
--- mean another entry after a split:
---   * good_entry is the newest entry under which DNS was seen to work on this node for a probation
---     period. Every later entry is still on probation here.
---   * quarantined_entry is set while this node answers from the configuration as it was at
---     good_entry, and names the entry that broke DNS here.
--- There is no stored copy of that older configuration. Go works it out in memory: the items as they
--- are, with the "before" of every journal entry after good_entry put back, newest first. cluster.db
--- is not changed by this. If good_entry is no longer in the journal, or the changes after it were
--- removed, there is nothing to go back to: the node keeps the configuration it has and says so.
---
 -- Good to know. local.db may be lost, and may lose its last write in a power failure. Neither number
 -- is trusted alone for that reason. In the handshake a member says the highest boot counter that it
 -- has seen from this node, and this node carries on above it. A term is also at least the term of
 -- the last journal entry, and a term claimed twice does no harm to the data: the chain tells two
--- histories apart, not the term (RFC 0005, RFC 0006). Without good_entry, the configuration that
--- the node has counts as good.
+-- histories apart, not the term (RFC 0005, RFC 0006).
 CREATE TABLE node_state (
-  id                INTEGER PRIMARY KEY CHECK (id = 1),
-  boot_counter      INTEGER NOT NULL DEFAULT 0 CHECK (boot_counter >= 0),
-  highest_term      INTEGER NOT NULL DEFAULT 0 CHECK (highest_term >= 0),
-  good_entry        TEXT,                   -- a journal id in cluster.db. NULL: none yet
-  quarantined_entry TEXT,                   -- a journal id. NULL: not quarantined
-  CHECK (quarantined_entry IS NULL OR good_entry IS NOT NULL)
+  id           INTEGER PRIMARY KEY CHECK (id = 1),
+  boot_counter INTEGER NOT NULL DEFAULT 0 CHECK (boot_counter >= 0),
+  highest_term INTEGER NOT NULL DEFAULT 0 CHECK (highest_term >= 0)
 ) STRICT;
 
 -- ================================================================================================
@@ -349,15 +328,16 @@ CREATE TABLE node_state (
 -- What it is. A short log of the last few times the minidns process started on this node, and
 -- whether each start went on to run normally.
 --
--- What it is for. Noticing a crash loop. If the newest few starts all ended without settling and
--- without a clean stop, the configuration is probably what kills the process, and the next start
--- answers from the configuration at node_state.good_entry instead (RFC 0016).
+-- What it is for. Noticing a crash loop. If the newest three starts all ended without settling and
+-- without a clean stop, the next start is in safe mode: the node forwards every query, with no
+-- local names and no blocking, and keeps the UI up for the repair (RFC 0007). Whether a start is in
+-- safe mode is not stored. It follows from the rows before it.
 --
 -- Example. Three crashes in a row, then the start that is running now:
 --   id 88, started_at ..., stopped_at NULL, settled 0      crashed
 --   id 89, started_at ..., stopped_at NULL, settled 0      crashed
 --   id 90, started_at ..., stopped_at NULL, settled 0      crashed
---   id 91, started_at ..., stopped_at NULL, settled 0      running, from the last good entry
+--   id 91, started_at ..., stopped_at NULL, settled 0      running, in safe mode
 --
 -- Good to know. The decision counts rows, it does not compare times. The wall clock of a board that
 -- has just started is often wrong, so the times are for display, and at most a second opinion.

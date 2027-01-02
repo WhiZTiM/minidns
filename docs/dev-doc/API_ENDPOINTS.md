@@ -115,7 +115,7 @@ secrets and the names that somebody looks up. Keep it that way in handlers.
 | `forgetfulIdempotencyStore` | **It lets requests through: a retry is applied twice** | A lookup in the journal of `cluster.db` |
 | `routeToNode` | A request for another node gets `node_unreachable` | The relay over the cluster link, [RFC 0005](../rfc/0005-clustering-design.md) |
 
-Safe mode, a halted cluster and the limit on logins have no step yet. The first two belong after the role, and the limit
+A halted cluster and the limit on logins have no step yet. The first belongs after the role, and the limit
 in the handler of the login, which knows the user.
 
 With `--cluster-peer` there is no primary yet, so a request without `X-Host: self` gets `no_primary`.

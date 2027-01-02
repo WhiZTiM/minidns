@@ -25,11 +25,11 @@ system would be more to build, test and explain than this need justifies.
 | `viewer` | Someone who wants to look | Read DNS data, statistics, health and cluster state |
 | `editor` | Someone who manages names | Everything a viewer can, and change zones, records, client groups, blocklists and allowed or blocked names |
 | `admin` | Someone who runs the service | Everything an editor can, and change upstreams, routing rules, settings and node overrides, manage users up to admin, read the audit log, export and import |
-| `root` | The owner | Everything an admin can, and manage cluster membership and weights, apply or discard changes that were set aside, leave safe mode, manage other root and admin users |
+| `root` | The owner | Everything an admin can, and manage cluster membership and weights, apply or discard changes that were set aside, manage other root and admin users |
 
 ```mermaid
 flowchart LR
-    subgraph root["root: cluster membership, set-aside changes, safe mode, admins"]
+    subgraph root["root: cluster membership, set-aside changes, admins"]
         subgraph admin["admin: upstreams, rules, settings, users, audit, export"]
             subgraph editor["editor: zones, records, client groups, blocklists, names"]
                 viewer["viewer: read DNS data,<br/>statistics, health"]
@@ -47,8 +47,7 @@ flowchart LR
 | Create and remove viewers and editors | | | yes | yes |
 | Create and remove admins | | | | yes |
 | Add or remove nodes, change weights | | | | yes |
-| Apply or discard changes that were set aside, leave safe mode | | | | yes |
-| Write while in safe mode | | | | yes |
+| Apply or discard changes that were set aside | | | | yes |
 
 - Whether viewers can read the query log is a setting, off by default, because the log shows what
   everyone in the house looks at.
@@ -109,7 +108,7 @@ makes again, and one that would remove or demote the last root is set aside as i
 ### Audit log
 
 Every write records who made it, from which address, through which node, and which changeset it
-produced. Automatic actions such as a safe mode revert are recorded with the system as the author. The
+produced. Actions that minidns takes by itself, such as recording a refreshed list, are recorded with the system as the author. The
 audit log is kept with the changeset journal, which is replicated, and is readable by admin and root.
 
 ### Export and import

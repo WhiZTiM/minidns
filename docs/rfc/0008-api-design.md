@@ -63,9 +63,9 @@ flowchart LR
 | Diagnosis | `POST /dns/lookup` |
 | Settings | `/config`, `/config/{key}`, `/config/{key}/nodes/{node}` |
 | Cluster | `/cluster`, `/cluster/nodes`, `/cluster/nodes/{id}`, `POST /cluster/joinable`, `/cluster/joins/{id}`, `/cluster/set-aside`, `POST /cluster/set-aside/{id}/apply`, `POST /cluster/set-aside/{id}/discard` |
-| Health | `/health`, `/cluster/health`, `/safe-mode` |
+| Health | `/health`, `/cluster/health`, `GET /safe-mode`, `POST /safe-mode/leave` |
 | Observation | `/stats`, `/querylog`, `/cluster/stats`, `/cluster/querylog` |
-| Administration | `/users`, `/users/{name}`, `/tokens`, `/audit`, `/changesets`, `/changesets/{id}/revert`, `/changesets/{id}/reapply` |
+| Administration | `/users`, `/users/{name}`, `/tokens`, `/audit`, `/changesets`, `POST /changesets/{id}/revert` |
 | Backup | `GET /export`, `POST /import` |
 
 All paths above are under `/api/v1`. `GET /healthz` and `GET /metrics` are outside it
@@ -130,9 +130,15 @@ Some endpoints deserve a note:
 - **Joining.** `POST /cluster/joinable` lets this node be joined for a limited time, and needs root.
   `POST /setup/join` does the same on a fresh node, and needs the setup code. `/cluster/joins/{id}`
   reports the steps of a join in progress.
-- **Changesets.** `POST /changesets/{id}/reapply` applies again one changeset that an automatic
-  revert undid, as a new changeset on probation. Reverting the revert would bring back all of them,
-  the faulty one included.
+- **Changesets.** `POST /changesets/{id}/revert` writes back the values from before that changeset,
+  as a new changeset, as [0007](0007-cluster-health.md) describes. It needs the role that the change
+  needed. Items that a later changeset has changed are left alone and listed in the response.
+- **A check before saving.** A write to an upstream, an upstream group, a routing rule or
+  `dns.upstream.default` is tried first. If nothing answers, it is refused with `check_failed`, and
+  `details` says what was tried. The same request with `?unchecked=true` saves it anyway.
+- **Safe mode.** `GET /safe-mode` says whether the node that received the request only forwards,
+  since when and after which failed starts. `POST /safe-mode/leave` starts it normally, and needs
+  admin. Both are answered by the node that received them unless `X-Host` names another.
 - **Changes set aside.** `/cluster/set-aside` lists the changes that the primary could not make
   again after a split, as [0006](0006-clustering-data.md) describes: for each, the author, the node,
   the reason, the value in use and the value that was wanted. `apply` makes the change as a new,
@@ -232,9 +238,9 @@ totals are never shown as complete:
 | --- | --- |
 | 400 | `invalid_request`, `validation_failed` |
 | 401 | `unauthenticated` |
-| 403 | `forbidden`, `safe_mode` |
+| 403 | `forbidden` |
 | 404 | `not_found`, `unknown_node` |
-| 409 | `write_requires_primary`, `in_use` |
+| 409 | `write_requires_primary`, `in_use`, `check_failed` |
 | 412 | `version_mismatch` |
 | 413 | `too_large` |
 | 429 | `rate_limited` |

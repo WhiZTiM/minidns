@@ -72,7 +72,6 @@ Every configured thing is one row of the table `item`: a type, an ID, and a valu
 | Users, API tokens, session signing keys | The user name, or the ID |
 | Cluster members and weights | The node ID |
 | Blocklist content manifests | The subscription |
-| Safe mode state | One item |
 | Changes that were set aside after a split | The ID of the changeset |
 
 - **IDs are natural keys.** Where two things must not share a name, the name is the ID. Two sides of
@@ -87,7 +86,7 @@ Every configured thing is one row of the table `item`: a type, an ID, and a valu
   it does not know. See "Mixed versions".
 
 Not replicated: static configuration, the cluster key, node keys, the DNS cache, statistics, the
-query log and each node's mark of its last known good journal entry. Health is carried in heartbeats.
+query log and each node's count of its own starts. Health is carried in heartbeats.
 
 ### The journal
 
@@ -279,7 +278,7 @@ sequenceDiagram
 **A backup on the node itself.** The same online backup also protects a node that has nobody to copy
 from. Each node writes its `cluster.db` to a backup file in the data directory, at most once a day
 and only if the journal has moved since the last one, and keeps the newest. A single node whose
-`cluster.db` is damaged starts from that file, in safe mode, and says how old it is. In a cluster
+`cluster.db` is damaged starts from that file and says how old it is. In a cluster
 the file is not needed, because a neighbour's copy is newer. This replaces the whole copy of the
 configuration that `local.db` used to hold, which was rewritten after every change.
 
@@ -455,8 +454,7 @@ All nodes therefore block from identical lists, and only one of them needs to re
 If both sides of a split fetched, the manifest in the primary's history is used, because either copy
 is a valid list. Manifests from the other side are dropped and not set aside.
 
-A manifest is not subject to probation in [0007](0007-cluster-health.md). A list that fails to
-compile is simply not swapped in.
+A list that fails to compile is simply not swapped in.
 
 ### Mixed versions
 

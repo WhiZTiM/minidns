@@ -43,7 +43,8 @@ Whether a node may be primary is a separate question from whether it is healthy.
 - it has caught up since it last started or regained a path to other members after having none, and
   the hold time has passed since then
 - it has not been removed from the cluster
-- it is not quarantined by safe mode, described in [0007](0007-cluster-health.md)
+- it is not in safe mode, described in [0007](0007-cluster-health.md), unless no other member is
+  eligible
 
 **Caught up** means that the node holds the history of the primary it follows: the same `seq` and
 `chain` of the last journal entry, as defined in [0006](0006-clustering-data.md). Heartbeats carry
@@ -93,7 +94,7 @@ stateDiagram-v2
     primary --> handing_over: a higher-ranked standby is ready
     handing_over --> standby: the other node accepted
     handing_over --> primary: the handover failed
-    primary --> electing: store damaged, removed or quarantined
+    primary --> electing: store damaged or removed
     primary --> halted: halting condition
     standby --> halted: halting condition
     halted --> electing: condition cleared
@@ -244,8 +245,8 @@ A few requests are always served by the node that received them, whatever the he
 they must work when there is no primary: setup, logging in and out, reading the current session,
 allowing the node to be joined, and `/healthz`. Logging in creates a signed session and writes
 nothing to the replicated data. Looking up how a name would be answered defaults to the node that
-received the request and not to the primary, and accepts a node name, so that a quarantined node can
-be compared with the others.
+received the request and not to the primary, and accepts a node name, so that one node can be
+compared with the others.
 
 ```mermaid
 sequenceDiagram
@@ -596,7 +597,6 @@ cluster, **stops accepting writes** and says why. DNS continues from the last va
 | A new primary has not yet fetched the entries that extend its history | Node, in `taking over` | The fetch finishing, or its timeout |
 | The primary is handing over | Node, in `handing over` | The handover finishing or failing |
 | No node is eligible | Cluster | Repairing or upgrading a node |
-| Safe mode is active | Writes other than those by root | See [0007](0007-cluster-health.md) |
 | The node learned that it was removed from the cluster | That node | Joining as a new node |
 
 A halted node keeps trying to heal: it keeps its links, keeps following the journal, and leaves

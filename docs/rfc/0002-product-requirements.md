@@ -123,8 +123,8 @@ flowchart LR
 | Phase | Contents |
 | --- | --- |
 | MVP | One node. Forwarding to several upstreams over UDP and TCP, cache, custom zones and records, blocklists and allowlist within the memory budget, pausing blocking, API with the cluster envelope, root user, a minimal UI, health endpoint. Storage is already items with a journal, and the clock and transport are already swappable. |
-| v1 | Rules by client (split horizon), upstream groups by domain or client, upstream DoT and DoH, users and roles, statistics and query log, Prometheus metrics, export and import, assertions and single-node safe mode, a complete UI. |
-| v2 | Clustering: join, election by weight, request routing, sync, blocklist distribution, cluster health. Because splits will happen as soon as clustering exists, v2 also includes handing a split's changes to the primary, the list of changes that were set aside, the handover to a returning node, operator alerts in their first form, automatic revert by the primary and quarantine of a standby. The simulation harness gates this release. Apart from clustering, v2 adds serving DoT to clients, blocking on a schedule, and import from Pi-hole. |
+| v1 | Rules by client (split horizon), upstream groups by domain or client, upstream DoT and DoH, users and roles, statistics and query log, Prometheus metrics, export and import, assertions, the check before saving, undo and safe mode, a complete UI. |
+| v2 | Clustering: join, election by weight, request routing, sync, blocklist distribution, cluster health. Because splits will happen as soon as clustering exists, v2 also includes handing a split's changes to the primary, the list of changes that were set aside, the handover to a returning node and operator alerts in their first form. The simulation harness gates this release. Apart from clustering, v2 adds serving DoT to clients, blocking on a schedule, and import from Pi-hole. |
 | v3 | Rolling upgrade checks, cluster key rotation, cluster-wide statistics. |
 | v4 | Serving DoH to clients, local DNSSEC validation, and whatever earlier phases showed to be missing. |
 
