@@ -6,7 +6,8 @@ Status: draft. Nothing is started. [Seven decisions](#decisions-needed) shape pa
 This plan turns the [review of the Go code](../agent-research/2026-12-31-009-go-code-review.md) into
 work. The review covers commit `15811c0`. Finding numbers such as M1 and D2 refer to it, and it holds the
 evidence for each. Three commits that came later (`app/api/`, the moved router) are not covered by either
-document.
+document. 2027-01-02: the review calls the configuration database `config.db`. It is `cluster.db` now
+([ADR 0003](../adr/0003-sqlite-for-storage.md)), and this plan uses the new name.
 
 There are two parts. [Fixes](#fixes) repairs what the review found. [Tools and practices](#tools-and-practices)
 is about not needing such a review to find the next ones.
@@ -43,7 +44,7 @@ Step 6 can wait for the cache, which needs the same key.
 | # | Finding | Files | Change | Test that proves it | Size |
 | --- | --- | --- | --- | --- | --- |
 | 10 | D2 | `app/internal/db/migrations_test.go` | `TestMigrationsKeepTheRules`: no embedded migration has `BEGIN`, `COMMIT`, `END`, `ROLLBACK`, `SAVEPOINT`, `VACUUM`, `ATTACH`, `PRAGMA user_version` or `PRAGMA foreign_keys` as a statement | Give the checking function a migration with `COMMIT` in it: it must be refused. A trigger with `BEGIN ... END`: it must pass | S |
-| 11 | D4 | `app/internal/db/database_test.go`, `db_test.go`, `migrations_test.go` | Pin four behaviours: `cache_size`, the idle time of read connections, `config.db` closed when `local.db` fails, and a migration that another connection has applied in the meantime. Find out whether the order in `Database.Close` matters, and fix the comment or add the test | Each new test fails when its line of code is changed back, as tried in the review | M |
+| 11 | D4 | `app/internal/db/database_test.go`, `db_test.go`, `migrations_test.go` | Pin four behaviours: `cache_size`, the idle time of read connections, `cluster.db` closed when `local.db` fails, and a migration that another connection has applied in the meantime. Find out whether the order in `Database.Close` matters, and fix the comment or add the test | Each new test fails when its line of code is changed back, as tried in the review | M |
 | 12 | D3 | `app/internal/db/db.go`, `app/cmd/minidns/serve.go` | After [decision 1](#decisions-needed): move a newer `local.db` aside like a damaged one, and let `serve` answer DNS when only `local.db` cannot be opened | `TestOpenRefusesNewerDatabase` changes for `local.db`. A test of `serve` with a `local.db` that is a directory: DNS answers, and a warning is logged | M |
 | 13 | D1 | `app/internal/db/database.go`, `db.go` | After [decision 2](#decisions-needed): `db.IsDamaged(err)`, a marker file that `Databases.ReportDamage` writes for `local.db`, and `Open` moves a marked `local.db` aside | The review's zeroed-pages case: the first `Open` works, a query fails and is reported, the second `Open` gives an empty `local.db` and keeps `local.db.damaged` | M |
 | 14 | D6 | `app/internal/db/db.go` | An exclusive lock on `minidns.lock` in the data directory, held until `Close` | A second `Open` on the same directory fails with an error that says another minidns uses it | S |
@@ -389,7 +390,9 @@ package takes about an hour.
 
 1. **What should `serve` do when only `local.db` cannot be opened** (D3)? Proposed: move a `local.db` from
    a newer version aside like a damaged one, and for any other error start DNS without statistics and
-   log a warning at every start. The alternative is to refuse to start, as now.
+   log a warning at every start. The alternative is to refuse to start, as now. Since 2027-01-02 `local.db` also
+   holds the log of starts from which a node knows that it keeps crashing
+   ([RFC 0007](../rfc/0007-cluster-health.md)). Without the file it cannot enter safe mode.
 2. **How should a damaged `local.db` be found** (D1)? Proposed: when a query on it fails with damage,
    mark it and replace it at the next start. In addition, or instead: `PRAGMA quick_check` in the
    background after each start, which needs a measurement on an SD card first.

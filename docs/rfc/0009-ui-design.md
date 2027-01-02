@@ -457,7 +457,7 @@ from the query log, with a field for the name.
   upstreams are all down is unhealthy and can still be primary. A node that cannot be primary says
   why: still syncing, an older version, a damaged database, or in safe mode.
 - A node in **safe mode** only forwards, because its process failed to start several times. Its
-  row says since when, and offers "Start normally" to an admin.
+  row says since when, and its drawer offers "Start normally" to an admin.
 
 Adding a node is one form that takes the node's address and weight. It says before the user confirms
 that the new node's own configuration, users included, will be replaced by the cluster's. Progress

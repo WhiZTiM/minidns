@@ -48,7 +48,7 @@ without anyone in the house noticing. When something does need attention, the UI
 | A standby fails | Clients use the other DNS server. The UI shows the node as unreachable. Nothing else changes. |
 | The primary fails | The standby with the highest weight takes over within seconds. Writes are refused during the change, with a clear message. |
 | A split heals | One primary stays. Changes made on the other side are made again by themselves where nothing is in their way. The rest are listed with who made them, each with "Apply anyway", and the operator is told. |
-| A bad change | A change that stops DNS from working is reverted automatically, and the UI explains what happened. |
+| A bad change | A change to where names are forwarded is tried before it is saved. If DNS stops after a change, the UI names the change and undoes it in one click. |
 | Upgrade | Replace the binary one node at a time. Mixed versions keep working. |
 | Back up and restore | Export configuration as one JSON file. Import it into a fresh node. |
 | Lost password | Reset the root password with a command on the node itself. |

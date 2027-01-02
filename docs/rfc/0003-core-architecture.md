@@ -78,7 +78,7 @@ C4Container
     BiRel(clu, peers, "Heartbeats, journal entries")
     Rel(cfg, eng, "New snapshot, swapped atomically")
     Rel(hl, eng, "Observes")
-    Rel(hl, clu, "Eligibility, revert")
+    Rel(hl, clu, "Eligibility")
     UpdateLayoutConfig($c4ShapeInRow="3", $c4BoundaryInRow="1")
 ```
 

@@ -2,6 +2,10 @@
 
 Status: done. RFC 0009 has not been changed, see the [last section](#what-rfc-0009-would-need).
 
+2027-01-02: the Conflicts page and safe mode, which the rule names as pages, have since been replaced by "Changes
+that were not applied" and by a node that only forwards, see [RFC 0009](../rfc/0009-ui-design.md). An item is no
+longer locked by a conflict, so "Save" is not disabled for that reason.
+
 The maintainer likes how Blocklists opens an item in a drawer on the right, and wants every page to work
 that way. This covers the pages in `ui/svelte`, its components, the [mockups](0009/), their
 [screenshots](0009-screenshots/README.md) and the Claude Design artifact.

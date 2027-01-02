@@ -98,7 +98,7 @@ flowchart LR
 | --- | --- | --- | --- |
 | An invalid change | None | Validation before commit | Refused with the reason |
 | A valid change that breaks DNS | DNS fails | A check before saving, for upstreams, groups and routing rules. Afterwards, assertions that depend on configuration | The write is refused unless it is sent as unchecked. If DNS fails after a change, the UI names the change and offers to undo it. Nothing is reverted automatically |
-| An outage is mistaken for a bad change | A good change is reverted | | Only a changeset that touched the kind of data the failing assertion depends on is blamed. The revert is listed and can be applied again |
+| An outage is mistaken for a bad change | The UI names a good change as the likely cause | | Only a changeset that touched the kind of data the failing assertion depends on is named. Nothing is undone unless a person chooses it |
 | A change that locks the administrator out | No access to the UI | | Listen addresses are static and cannot be changed remotely. Root reset from the shell |
 | A wrong node override | One node misbehaves | That node's assertions | As for any change. Removing the override is an ordinary write through the primary |
 | An accidental mass deletion | Data lost | | Changeset history and revert. Export for backup |
@@ -158,7 +158,7 @@ These have no full answer yet:
 6. Two primaries can each acknowledge a conflicting write. The data is kept and shown, but one user
    will see their change set aside.
 7. A board without a clock battery that has only encrypted upstreams cannot set its time.
-8. A change to upstreams that is followed by an unrelated outage can still be reverted wrongly.
+8. A change to upstreams that is followed by an unrelated outage is still named as the likely cause.
 9. A change that a primary acknowledged and had not yet sent is lost if that node's disk is lost
    before it returns.
 

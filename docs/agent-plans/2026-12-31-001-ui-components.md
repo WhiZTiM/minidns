@@ -3,6 +3,12 @@
 Status: done. What remains: checks by hand with VoiceOver and on a phone. The pages are in
 [their own plan](2026-12-31-002-ui-pages.md). Properties are in the files, and here is only the behaviour.
 
+2027-01-02: two things here have since been replaced by [RFC 0009](../rfc/0009-ui-design.md). The ClientPicker
+no longer offers a typed address "As typed": a rule names client groups only, and the field finds a group or
+makes one in place ("Choosing clients"). The Conflicts page, for which Comparison was considered, is now "Changes
+that were not applied", with boards named `not-applied*`. The work that follows is in
+[the plan of the pages](2026-12-31-002-ui-pages.md#behind-the-rfcs).
+
 This plan describes the shared components of the web UI: what each is for, its properties and its
 behaviour. The look comes from the [mockups](0009/index.html), which are easiest to read as
 [pictures](0009-screenshots/README.md). Behaviour comes from [RFC 0009](../rfc/0009-ui-design.md) and

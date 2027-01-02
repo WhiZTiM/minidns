@@ -1,8 +1,22 @@
 # RFC review: what changed and what needs a decision
 
 Status: in progress. The review is finished and its straightforward results are in the RFCs. The
-decisions in "Needs the owner's decision" are open, and the mockups in "Mockups that need a
-follow-up" have not been updated.
+decisions in "Needs the owner's decision" are open, apart from 13, 14 and 15, which later designs
+have overtaken. "Mockups that need a follow-up" lists what the mockups still have to show.
+
+2027-01-02: parts of this record describe designs that have since been replaced. The text below is
+kept as it was written, with a dated note where a decision was overtaken.
+
+- **Cluster data.** Version vectors, siblings, reigns, incarnations, deletion markers, the table of
+  repairs, conflicts that root settles and merge reports are gone. Only the primary writes, and every
+  change is one entry in a journal that standbys follow. After a split the primary's history stands,
+  and the other side's changes are made again or set aside. Two established clusters can no longer be
+  merged. See [0005](../rfc/0005-clustering-design.md) and [0006](../rfc/0006-clustering-data.md).
+- **Safe mode.** Probation, blame, the automatic revert, quarantine and a mode in which only root can
+  write are gone. There is a check before saving, an undo by a person, and a node that only forwards
+  after three failed starts. See [0007](../rfc/0007-cluster-health.md).
+- **Client groups.** A rule names client groups only, never an address or a CIDR. See
+  [0010](../rfc/0010-dns-engine.md).
 
 ## What this is
 
@@ -303,6 +317,8 @@ Ordered by how much other work waits on each.
 - **Who.** The correctness reviewer accepts this. The earlier draft locked the dataset, which is
   simpler to explain and blocks more.
 - **Would change.** 0006 conflicts, 0009 conflicts.
+- **2027-01-02: overtaken.** There are no conflicts to settle, and nothing is locked. A change that
+  cannot be made again after a split is set aside, and the primary's value stays in use (0006).
 
 ### 14. Keeping the last root after a merge
 
@@ -311,12 +327,16 @@ Ordered by how much other work waits on each.
 - **Now.** Kept automatically, with a banner on every page. This may restore an account that
   someone removed on purpose.
 - **Would change.** 0006, 0013.
+- **2027-01-02: overtaken.** A split can no longer end without a root user. The primary checks each
+  change that it makes again, and one that would remove or demote the last root is set aside (0013).
 
 ### 15. A failing standby
 
 - **Question.** Should one standby that fails after a change revert the change for the cluster?
 - **Now.** No. That node is quarantined and root is asked.
 - **Would change.** 0007.
+- **2027-01-02: overtaken.** Nothing is reverted automatically and no node is quarantined. The UI
+  names the change after which DNS stopped on the node and offers "Undo" (0007).
 
 ### 16. The root reset as a write without a primary
 
@@ -325,6 +345,9 @@ Ordered by how much other work waits on each.
 - **Now.** Applied in round 2 as the correctness reviewer proposed, and unchecked since. The
   alternative is a reset that works on one node only until the cluster is whole.
 - **Would change.** 0013, 0006.
+- **2027-01-02.** The rule stands in a new form, and still needs the owner's answer. The reset is a
+  changeset of the kind `reset`, and the primary always applies it after a split (0013, and open
+  question 3 of 0006).
 
 ### 17. Smaller questions
 
@@ -369,6 +392,7 @@ Ordered by how much other work waits on each.
 3. **An alias for some clients only.** Product and UI asked for it and it was applied in round 2.
    The correctness reviewer had signed off the older rule, one alias for the whole name, and has not
    seen the new one. The row in 0006 for "an alias and another record both apply" changed with it.
+   2027-01-02: the table with that row is gone from 0006.
 4. **Lookup on another node.** The UI wants a node selector on Lookup, and 0008 now allows a node
    name. The correctness reviewer had it served only by the receiving node, so that it works with
    no primary. It still does by default.
@@ -380,20 +404,28 @@ Not a disagreement, but unchecked: every fix applied after the second replies, a
 The mockups are local copies of Claude Design artifacts under [0009](0009/). Each screen exists as
 `wireframes/wire-X`, `mockups/light-X` and `mockups/dark-X`. None was changed in this review.
 
+2027-01-02: all mockups were [redrawn on 2026-12-30](2026-12-30-001-mockup-redesign.md), after this
+list was written, so check a row against the board before working on it. The rows for `safe-mode`,
+`shell-states`, `cluster` and `conflicts` asked for the old designs and have been rewritten, and the
+last three rows are new. They follow [0009](../rfc/0009-ui-design.md).
+
 Needed now:
 
 | Screen | Change |
 | --- | --- |
 | `setup-1` | Add the setup code first, with where to find it, and the choice to join a cluster |
-| `safe-mode` | List several reverted changes, each with "Apply again". It blames pi-2, a standby; it must be the primary, pi-1 |
-| `shell-states` | The same pi-2 error, and plural text. Narrower conflict banner. Add the quarantine banner |
-| `cluster` | Add "Could be primary" with the reason if not, and a quarantined node with its two actions |
+| `safe-mode` | A node that only forwards, because it failed to start three times: what is known about the failed starts, and "Start normally" for an admin. No reverted changes |
+| `shell-states` | Banners for a node in safe mode, changes that were not applied, DNS that stopped after a change (with "Undo") and a handover that was given up. No conflict or quarantine banner |
+| `cluster` | "Could be primary" with the reason if not, and a node in safe mode with "Start normally". No quarantined node |
 | `node-add` | Say that the new node's configuration, users included, is replaced. Add "not waiting to be joined" |
-| `conflicts` | Name sides "the side that ended with pi-1". Link the merge report. Lock only the listed items |
+| `conflicts`, now `not-applied` | Becomes "Changes that were not applied", in the tab "Not applied": one row for each change with the reason, the value in use beside the wanted one, "Apply anyway" and "Discard". Nothing is locked, and there are no sides to choose and no merge report |
 | `blocklist-add` | "Applies to" becomes three choices |
 | `query-log` | "Matching line" shows list syntax. Show the stored entry and whether it covers subdomains |
 | `settings` | Cache size says "Default 32MB". The default is `auto`, shown with the resulting size |
 | `upstreams` | "Default" says "Uses the first one that works". The default strategy is `fastest` |
+| `client-groups-in-use` | Count what uses the group, and offer "Delete group and its rules" and "Move rules to another group…" |
+| `record-helpers`, `routing-rules-rule`, and other boards where clients are chosen | The field finds a client group or makes one in place. A typed address is never added to the rule itself |
+| `upstreams-server`, `routing-rules-rule` | The refusal when nothing answers, with what was tried, "Try again" and "Save anyway" |
 
 Waiting on a decision:
 
@@ -418,8 +450,9 @@ routing all use the same words and rules.
 
 ## Next steps
 
-1. The owner decides items 1 to 3, which fix the storage format and the record editor.
-2. Have the correctness reviewer read the round 2 changes, and 0002, 0012, 0015 and 0016.
+1. The owner decides items 1 to 3, which fix what an item holds and the record editor.
+2. Have a correctness reviewer read 0005, 0006 and 0007 as rewritten on 2027-01-02, the round 2
+   changes that remain in 0008, 0010 and 0013, and 0002, 0012, 0015 and 0016.
 3. Update the mockups listed under "Needed now".
-4. Write ADRs for the storage format, the cluster protocol and the DNS library once their RFCs are
-   accepted.
+4. Write ADRs for the cluster protocol and the DNS library once their RFCs are accepted. The ADR for
+   storage exists, [0003](../adr/0003-sqlite-for-storage.md), and is still proposed.

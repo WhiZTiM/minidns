@@ -4,6 +4,11 @@ Status: done. All mockups were redrawn on 2026-12-30, and [pictures of them](000
 were added. The wireframes and the RFCs were left as they are: the owner still has to decide on them.
 The questions below were answered as recommended for now. The rest of this file is the plan as written.
 
+2027-01-02: the designs behind two of the pages have since been replaced. Conflicts is now "Changes
+that were not applied", and safe mode is a node that only forwards after three failed starts. See
+"Changes that were not applied" and "Health and safe mode" in [RFC 0009](../rfc/0009-ui-design.md).
+Choosing clients and deleting a client group that is in use changed there too.
+
 The dashboard mockups in [0009](0009/index.html) have a new design, described in its
 [specification](0009/mockups/light-dashboard-specification.dc.html). The other 28 screens of each
 theme (the shell and 27 pages) still have the old one. This plan is about the mockups, not about

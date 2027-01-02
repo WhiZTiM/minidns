@@ -32,7 +32,7 @@
    "x": 0,
    "y": 0,
    "w": 1280,
-   "h": 4264,
+   "h": 4535,
    "title": "minidns UI: all screens",
    "page": "overview",
    "is_interactive": true,
@@ -61,7 +61,7 @@
    "x": 1830,
    "y": 0,
    "w": 1280,
-   "h": 766,
+   "h": 946,
    "title": "App shell: status and banners",
    "page": "wireframes",
    "is_interactive": true,
@@ -286,12 +286,12 @@
    "is_interactive": true,
    "expand": "fill"
   },
-  "wireframes/wire-conflicts.dc.html": {
+  "wireframes/wire-not-applied.dc.html": {
    "x": 2720,
    "y": 8713,
    "w": 1280,
-   "h": 805,
-   "title": "Conflict resolution",
+   "h": 741,
+   "title": "Changes that were not applied",
    "page": "wireframes",
    "is_interactive": true,
    "expand": "fill"
@@ -311,7 +311,7 @@
    "y": 8713,
    "w": 1280,
    "h": 720,
-   "title": "Safe mode after a revert",
+   "title": "Safe mode: a node that only forwards",
    "page": "wireframes",
    "is_interactive": true,
    "expand": "fill"
@@ -971,12 +971,12 @@
    "is_interactive": true,
    "expand": "fill"
   },
-  "mockups/light-upstreams-watching.dc.html": {
+  "mockups/light-upstreams-check-failed.dc.html": {
    "x": 5440,
    "y": 16460,
    "w": 1280,
-   "h": 727,
-   "title": "Upstreams: after a change",
+   "h": 760,
+   "title": "Upstreams: a new resolver did not answer",
    "page": "mockups-light",
    "is_interactive": true,
    "expand": "fill"
@@ -1200,12 +1200,12 @@
    "is_interactive": true,
    "expand": "fill"
   },
-  "mockups/light-cluster-quarantined.dc.html": {
+  "mockups/light-cluster-safe-mode.dc.html": {
    "x": 4080,
    "y": 19939,
    "w": 1280,
    "h": 727,
-   "title": "Cluster: a node on its last working settings",
+   "title": "Cluster: a node in safe mode",
    "page": "mockups-light",
    "is_interactive": true,
    "expand": "fill"
@@ -1260,49 +1260,49 @@
    "is_interactive": true,
    "expand": "fill"
   },
-  "mockups/light-conflicts.dc.html": {
+  "mockups/light-not-applied.dc.html": {
    "x": 0,
    "y": 20954,
    "w": 1280,
-   "h": 1483,
-   "title": "Conflicts",
+   "h": 1107,
+   "title": "Changes that were not applied",
    "page": "mockups-light",
    "is_interactive": true,
    "expand": "fill"
   },
-  "mockups/light-conflicts-separately.dc.html": {
+  "mockups/light-not-applied-discard.dc.html": {
    "x": 1360,
    "y": 20954,
    "w": 1280,
-   "h": 1585,
-   "title": "Conflicts: choose separately",
+   "h": 1072,
+   "title": "Changes that were not applied: discard",
    "page": "mockups-light",
    "is_interactive": true,
    "expand": "fill"
   },
-  "mockups/light-conflicts-confirm.dc.html": {
+  "mockups/light-not-applied-apply.dc.html": {
    "x": 2720,
    "y": 20954,
    "w": 1280,
-   "h": 1483,
-   "title": "Conflicts: confirm",
+   "h": 1107,
+   "title": "Changes that were not applied: apply anyway",
    "page": "mockups-light",
    "is_interactive": true,
    "expand": "fill"
   },
-  "mockups/light-conflicts-reader.dc.html": {
+  "mockups/light-not-applied-reader.dc.html": {
    "x": 4080,
    "y": 20954,
    "w": 1280,
-   "h": 1290,
-   "title": "Conflicts: for someone who is not root",
+   "h": 1055,
+   "title": "Changes that were not applied: for someone who is not root",
    "page": "mockups-light",
    "is_interactive": true,
    "expand": "fill"
   },
   "mockups/light-settings.dc.html": {
    "x": 0,
-   "y": 29382,
+   "y": 28920,
    "w": 1280,
    "h": 779,
    "title": "Settings",
@@ -1312,7 +1312,7 @@
   },
   "mockups/light-settings-edit.dc.html": {
    "x": 1360,
-   "y": 29382,
+   "y": 28920,
    "w": 1280,
    "h": 850,
    "title": "Settings: a value being changed",
@@ -1322,7 +1322,7 @@
   },
   "mockups/light-settings-node.dc.html": {
    "x": 2720,
-   "y": 29382,
+   "y": 28920,
    "w": 1280,
    "h": 940,
    "title": "Settings: a value for one node",
@@ -1332,7 +1332,7 @@
   },
   "mockups/light-settings-password.dc.html": {
    "x": 4080,
-   "y": 29382,
+   "y": 28920,
    "w": 1280,
    "h": 779,
    "title": "Settings: your password",
@@ -1342,7 +1342,7 @@
   },
   "mockups/light-settings-keys.dc.html": {
    "x": 5440,
-   "y": 29382,
+   "y": 28920,
    "w": 1280,
    "h": 833,
    "title": "Settings: all settings, by key",
@@ -1352,7 +1352,7 @@
   },
   "mockups/light-users.dc.html": {
    "x": 6800,
-   "y": 29382,
+   "y": 28920,
    "w": 1280,
    "h": 727,
    "title": "Users",
@@ -1362,7 +1362,7 @@
   },
   "mockups/light-users-user.dc.html": {
    "x": 8160,
-   "y": 29382,
+   "y": 28920,
    "w": 1280,
    "h": 727,
    "title": "Users: one user open",
@@ -1372,7 +1372,7 @@
   },
   "mockups/light-users-add.dc.html": {
    "x": 9520,
-   "y": 29382,
+   "y": 28920,
    "w": 1280,
    "h": 727,
    "title": "Users: add a user",
@@ -1382,7 +1382,7 @@
   },
   "mockups/light-users-token.dc.html": {
    "x": 10880,
-   "y": 29382,
+   "y": 28920,
    "w": 1280,
    "h": 727,
    "title": "Users: a new token",
@@ -1392,7 +1392,7 @@
   },
   "mockups/light-users-token-open.dc.html": {
    "x": 12240,
-   "y": 29382,
+   "y": 28920,
    "w": 1280,
    "h": 727,
    "title": "Users: one token open",
@@ -1402,7 +1402,7 @@
   },
   "mockups/light-users-demote.dc.html": {
    "x": 13600,
-   "y": 29382,
+   "y": 28920,
    "w": 1280,
    "h": 727,
    "title": "Users: take root from a user",
@@ -1412,7 +1412,7 @@
   },
   "mockups/light-parts.dc.html": {
    "x": 0,
-   "y": 30762,
+   "y": 30300,
    "w": 1600,
    "h": 2425,
    "title": "Parts 1: forms, controls and reading",
@@ -1420,15 +1420,15 @@
   },
   "mockups/light-parts-lists.dc.html": {
    "x": 1680,
-   "y": 30762,
+   "y": 30300,
    "w": 1600,
-   "h": 5116,
+   "h": 5021,
    "title": "Parts 2: lists, dialogs and states",
    "page": "mockups-light"
   },
   "mockups/light-parts-phone.dc.html": {
    "x": 3360,
-   "y": 30762,
+   "y": 30300,
    "w": 390,
    "h": 2611,
    "title": "Parts on a phone",
@@ -1756,19 +1756,19 @@
    "is_interactive": true,
    "expand": "fill"
   },
-  "mockups/dark-conflicts.dc.html": {
+  "mockups/dark-not-applied.dc.html": {
    "x": 0,
    "y": 17662,
    "w": 1280,
-   "h": 1483,
-   "title": "Conflicts",
+   "h": 1107,
+   "title": "Changes that were not applied",
    "page": "mockups-dark",
    "is_interactive": true,
    "expand": "fill"
   },
   "mockups/dark-settings.dc.html": {
    "x": 0,
-   "y": 21924,
+   "y": 21548,
    "w": 1280,
    "h": 779,
    "title": "Settings",
@@ -1778,7 +1778,7 @@
   },
   "mockups/dark-users.dc.html": {
    "x": 1360,
-   "y": 21924,
+   "y": 21548,
    "w": 1280,
    "h": 727,
    "title": "Users",
@@ -1788,7 +1788,7 @@
   },
   "mockups/dark-parts.dc.html": {
    "x": 0,
-   "y": 23143,
+   "y": 22767,
    "w": 1600,
    "h": 2425,
    "title": "Parts 1: forms, controls and reading",
@@ -1796,15 +1796,15 @@
   },
   "mockups/dark-parts-lists.dc.html": {
    "x": 1680,
-   "y": 23143,
+   "y": 22767,
    "w": 1600,
-   "h": 5116,
+   "h": 5021,
    "title": "Parts 2: lists, dialogs and states",
    "page": "mockups-dark"
   },
   "mockups/dark-parts-phone.dc.html": {
    "x": 3360,
-   "y": 23143,
+   "y": 22767,
    "w": 390,
    "h": 2611,
    "title": "Parts on a phone",
@@ -1813,7 +1813,7 @@
   },
   "mockups/light-health.dc.html": {
    "x": 0,
-   "y": 22979,
+   "y": 22501,
    "w": 1280,
    "h": 1899,
    "title": "Health",
@@ -1823,7 +1823,7 @@
   },
   "mockups/light-health-highlighted.dc.html": {
    "x": 1360,
-   "y": 22979,
+   "y": 22501,
    "w": 1280,
    "h": 1899,
    "title": "Health: one node kept highlighted",
@@ -1833,7 +1833,7 @@
   },
   "mockups/light-health-choose.dc.html": {
    "x": 2720,
-   "y": 22979,
+   "y": 22501,
    "w": 1280,
    "h": 1899,
    "title": "Health: choose nodes",
@@ -1843,7 +1843,7 @@
   },
   "mockups/light-health-node.dc.html": {
    "x": 4080,
-   "y": 22979,
+   "y": 22501,
    "w": 1280,
    "h": 1899,
    "title": "Health: one node",
@@ -1853,7 +1853,7 @@
   },
   "mockups/light-health-cluster.dc.html": {
    "x": 5440,
-   "y": 22979,
+   "y": 22501,
    "w": 1280,
    "h": 1547,
    "title": "Health: the cluster",
@@ -1863,7 +1863,7 @@
   },
   "mockups/light-health-phone.dc.html": {
    "x": 6800,
-   "y": 22979,
+   "y": 22501,
    "w": 390,
    "h": 3382,
    "title": "Health on a phone",
@@ -1873,7 +1873,7 @@
   },
   "mockups/light-health-checks.dc.html": {
    "x": 0,
-   "y": 26521,
+   "y": 26043,
    "w": 1280,
    "h": 846,
    "title": "Health: checks",
@@ -1883,7 +1883,7 @@
   },
   "mockups/light-health-checks-all.dc.html": {
    "x": 1360,
-   "y": 26521,
+   "y": 26043,
    "w": 1280,
    "h": 1438,
    "title": "Health: all checks",
@@ -1893,7 +1893,7 @@
   },
   "mockups/light-health-checks-fine.dc.html": {
    "x": 2720,
-   "y": 26521,
+   "y": 26043,
    "w": 1280,
    "h": 727,
    "title": "Health: nothing needs attention",
@@ -1901,19 +1901,19 @@
    "is_interactive": true,
    "expand": "fill"
   },
-  "mockups/light-health-checks-watching.dc.html": {
+  "mockups/light-health-after-change.dc.html": {
    "x": 4080,
-   "y": 26521,
+   "y": 26043,
    "w": 1280,
-   "h": 727,
-   "title": "Health: watching after a change",
+   "h": 1011,
+   "title": "Health: DNS stopped after a change",
    "page": "mockups-light",
    "is_interactive": true,
    "expand": "fill"
   },
   "mockups/light-health-checks-phone.dc.html": {
    "x": 5440,
-   "y": 26521,
+   "y": 26043,
    "w": 390,
    "h": 1041,
    "title": "Health: checks on a phone",
@@ -1923,9 +1923,9 @@
   },
   "mockups/light-safe-mode.dc.html": {
    "x": 0,
-   "y": 28119,
+   "y": 27641,
    "w": 1280,
-   "h": 727,
+   "h": 803,
    "title": "Safe mode",
    "page": "mockups-light",
    "is_interactive": true,
@@ -1933,27 +1933,27 @@
   },
   "mockups/light-safe-mode-failing.dc.html": {
    "x": 1360,
-   "y": 28119,
+   "y": 27641,
    "w": 1280,
-   "h": 823,
-   "title": "Safe mode: DNS is still failing",
+   "h": 839,
+   "title": "Safe mode: it failed again",
    "page": "mockups-light",
    "is_interactive": true,
    "expand": "fill"
   },
   "mockups/light-safe-mode-reader.dc.html": {
    "x": 2720,
-   "y": 28119,
+   "y": 27641,
    "w": 1280,
-   "h": 727,
-   "title": "Safe mode: for someone who is not root",
+   "h": 751,
+   "title": "Safe mode: for someone who is not an admin",
    "page": "mockups-light",
    "is_interactive": true,
    "expand": "fill"
   },
   "mockups/dark-health.dc.html": {
    "x": 0,
-   "y": 19585,
+   "y": 19209,
    "w": 1280,
    "h": 1899,
    "title": "Health",
@@ -1963,7 +1963,7 @@
   },
   "mockups/dark-health-highlighted.dc.html": {
    "x": 1360,
-   "y": 19585,
+   "y": 19209,
    "w": 1280,
    "h": 1899,
    "title": "Health: one node kept highlighted",
@@ -1973,7 +1973,7 @@
   },
   "mockups/dark-health-cluster.dc.html": {
    "x": 2720,
-   "y": 19585,
+   "y": 19209,
    "w": 1280,
    "h": 1547,
    "title": "Health: the cluster",
@@ -1983,7 +1983,7 @@
   },
   "mockups/dark-health-checks.dc.html": {
    "x": 4080,
-   "y": 19585,
+   "y": 19209,
    "w": 1280,
    "h": 846,
    "title": "Health: checks",
@@ -1993,9 +1993,9 @@
   },
   "mockups/dark-safe-mode.dc.html": {
    "x": 5440,
-   "y": 19585,
+   "y": 19209,
    "w": 1280,
-   "h": 727,
+   "h": 803,
    "title": "Safe mode",
    "page": "mockups-dark",
    "is_interactive": true,
@@ -2029,7 +2029,7 @@
   "wireframes/wire-allowed-names.dc.html",
   "wireframes/wire-cluster.dc.html",
   "wireframes/wire-node-add.dc.html",
-  "wireframes/wire-conflicts.dc.html",
+  "wireframes/wire-not-applied.dc.html",
   "wireframes/wire-health.dc.html",
   "wireframes/wire-safe-mode.dc.html",
   "wireframes/wire-settings.dc.html",
@@ -2098,7 +2098,7 @@
   "mockups/light-upstreams-node.dc.html",
   "mockups/light-upstreams-single.dc.html",
   "mockups/light-upstreams-server.dc.html",
-  "mockups/light-upstreams-watching.dc.html",
+  "mockups/light-upstreams-check-failed.dc.html",
   "mockups/light-routing-rules.dc.html",
   "mockups/light-routing-rules-rule.dc.html",
   "mockups/light-routing-rules-empty.dc.html",
@@ -2121,16 +2121,16 @@
   "mockups/light-cluster.dc.html",
   "mockups/light-cluster-node.dc.html",
   "mockups/light-cluster-advanced.dc.html",
-  "mockups/light-cluster-quarantined.dc.html",
+  "mockups/light-cluster-safe-mode.dc.html",
   "mockups/light-cluster-remove.dc.html",
   "mockups/light-cluster-off.dc.html",
   "mockups/light-node-add.dc.html",
   "mockups/light-node-add-progress.dc.html",
   "mockups/light-node-add-failed.dc.html",
-  "mockups/light-conflicts.dc.html",
-  "mockups/light-conflicts-separately.dc.html",
-  "mockups/light-conflicts-confirm.dc.html",
-  "mockups/light-conflicts-reader.dc.html",
+  "mockups/light-not-applied.dc.html",
+  "mockups/light-not-applied-discard.dc.html",
+  "mockups/light-not-applied-apply.dc.html",
+  "mockups/light-not-applied-reader.dc.html",
   "mockups/light-health.dc.html",
   "mockups/light-health-highlighted.dc.html",
   "mockups/light-health-choose.dc.html",
@@ -2140,7 +2140,7 @@
   "mockups/light-health-checks.dc.html",
   "mockups/light-health-checks-all.dc.html",
   "mockups/light-health-checks-fine.dc.html",
-  "mockups/light-health-checks-watching.dc.html",
+  "mockups/light-health-after-change.dc.html",
   "mockups/light-health-checks-phone.dc.html",
   "mockups/light-safe-mode.dc.html",
   "mockups/light-safe-mode-failing.dc.html",
@@ -2192,7 +2192,7 @@
   "mockups/dark-allowed-names.dc.html",
   "mockups/dark-cluster.dc.html",
   "mockups/dark-node-add.dc.html",
-  "mockups/dark-conflicts.dc.html",
+  "mockups/dark-not-applied.dc.html",
   "mockups/dark-health.dc.html",
   "mockups/dark-health-highlighted.dc.html",
   "mockups/dark-health-cluster.dc.html",
@@ -2328,7 +2328,7 @@
   },
   "light-s7": {
    "x": 0,
-   "y": 29122,
+   "y": 28660,
    "text": "Settings",
    "kind": "title1",
    "maxW": 14880,
@@ -2336,7 +2336,7 @@
   },
   "light-s8": {
    "x": 0,
-   "y": 30502,
+   "y": 30040,
    "text": "Shared parts",
    "kind": "title1",
    "maxW": 3750,
@@ -2400,7 +2400,7 @@
   },
   "dark-s7": {
    "x": 0,
-   "y": 21664,
+   "y": 21288,
    "text": "Settings",
    "kind": "title1",
    "maxW": 2640,
@@ -2408,7 +2408,7 @@
   },
   "dark-s8": {
    "x": 0,
-   "y": 22883,
+   "y": 22507,
    "text": "Shared parts",
    "kind": "title1",
    "maxW": 3750,
@@ -2416,7 +2416,7 @@
   },
   "light-health": {
    "x": 0,
-   "y": 22719,
+   "y": 22241,
    "text": "Health",
    "kind": "title1",
    "maxW": 7190,
@@ -2424,7 +2424,7 @@
   },
   "dark-health": {
    "x": 0,
-   "y": 19325,
+   "y": 18949,
    "text": "Health",
    "kind": "title1",
    "maxW": 6720,
